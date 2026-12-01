@@ -10,6 +10,7 @@ import {
   defensePower,
   fitIntoVault,
   isBullying,
+  isCounterStance,
   isDirection,
   isShielded,
   isStance,
@@ -38,6 +39,7 @@ import {
   updatePlayerStatement,
 } from '../player';
 import { LANDMARK_TILES } from '../world';
+import { bumpStatement } from '../daily';
 
 export const world = new Hono<AppEnv>();
 
@@ -150,6 +152,15 @@ world.post('/scout/move', async (c) => {
     .bind(scout.sector_id, live.id, next.x - 1, next.x + 1, next.y - 1, next.y + 1)
     .all<PlayerRow>();
   const seen = nearby.results.filter((b) => manhattan(next.x, next.y, b.x, b.y) <= 1);
+  let fresh = 0;
+  if (seen.length > 0) {
+    const known = await db
+      .prepare(`SELECT target_id FROM scouts_intel WHERE player_id = ? AND expires_at > ? AND target_id IN (${seen.map(() => '?').join(', ')})`)
+      .bind(live.id, now, ...seen.map((b) => b.id))
+      .all<{ target_id: string }>();
+    const knownIds = new Set(known.results.map((k) => k.target_id));
+    fresh = seen.filter((b) => !knownIds.has(b.id)).length;
+  }
 
   const moved: ScoutRow = { ...scout, x: next.x, y: next.y, moves_used: scout.moves_used + 1 };
   const statements: D1PreparedStatement[] = [
@@ -161,6 +172,8 @@ world.post('/scout/move', async (c) => {
       .bind(live.id, moved.sector_id, moved.x, moved.y, moved.moves_used, moved.period_id),
     db.prepare('UPDATE players SET scouts_used = ? WHERE id = ?').bind(moved.moves_used, live.id),
   ];
+  const bump = bumpStatement(db, live.id, moved.period_id, { moves: 1, scouted: fresh });
+  if (bump) statements.push(bump);
   for (const b of seen) {
     const t = materialize(b, { now, boost: { producerVhp: null, maxVhp: 1 }, seasonId: seasonId(c.env) });
     statements.push(
@@ -184,7 +197,7 @@ world.post('/scout/move', async (c) => {
     );
   }
   await db.batch(statements);
-  return c.json({ ok: true, scout: { x: moved.x, y: moved.y, movesLeft: scoutMovesLeft(moved) }, scouted: seen.map((b) => b.id) });
+  return c.json({ ok: true, scout: { x: moved.x, y: moved.y, movesLeft: scoutMovesLeft(moved) }, scouted: seen.map((b) => b.id), newlyScouted: fresh });
 });
 
 export interface ReportBody {
@@ -374,6 +387,13 @@ world.post('/raids', async (c) => {
       ...unlockStatements(db, d, now),
     );
   }
+  const won = outcome.winner === 'attacker';
+  const bump = bumpStatement(db, a.id, a.period_id, {
+    raids: 1,
+    wins: won ? 1 : 0,
+    counter_wins: won && isCounterStance(outcome, revenge) ? 1 : 0,
+  });
+  if (bump) statements.push(bump);
   if (revengeRaidId) {
     statements.push(db.prepare('UPDATE raids SET revenge_used = 1 WHERE id = ? AND revenge_used = 0').bind(revengeRaidId), guardStatement(db));
   }

@@ -15,13 +15,19 @@ import type { Env } from './env';
 import { readFlags, seasonId } from './flags';
 import { type BoostInfo, type PlayerRow, boostsFor, raidsLeft } from './player';
 import { shortAddress } from './wallet';
+import { type DailyRow, dailyView } from './daily';
+
+export interface MeExtras {
+  daily: DailyRow;
+  drillDone: boolean;
+}
 
 export function levelOf(p: PlayerRow, type: BuildingType): number {
   return p[`${type}_lvl` as const];
 }
 
 /** Everything the top bar and Base screen need. Exact Core is only ever shown to its owner. */
-export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env, now: number, unread: number) {
+export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env, now: number, unread: number, extras: MeExtras) {
   const boosts = boostsFor(p, boost);
   const { resetAt, periodId } = resetInfo(now);
   return {
@@ -32,6 +38,8 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
     flags: readFlags(env),
     unreadReports: unread,
     checkedInToday: p.last_seen_period_id === periodId,
+    daily: dailyView(periodId, extras.daily, p.node_core_lvl),
+    drillDone: extras.drillDone,
     player: {
       id: p.id,
       name: p.display_name,
@@ -60,6 +68,7 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
       adoptedProducerId: p.adopted_producer_id,
       canChangeProducer: !(p.adopted_producer_id && p.adopted_period_id === periodId),
       skin: p.equipped_skin,
+      firstRaidWin: p.first_raid_win === 1,
       revision: p.revision,
     },
   };

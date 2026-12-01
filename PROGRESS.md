@@ -37,3 +37,8 @@ Check: pass (lint, typecheck, 99 tests, raid smoke)
 Push: Carl approved pushing in this session, so the branch is pushed and a pull request opened. Nothing is deployed.
 
 Not verified here: wallet sign-in against a real Kondor wallet, and producer VHP against a live Koinos RPC (both need Carl's own setup). Both paths have unit tests with fakes.
+
+## 2026-12-01 — v2 Phase 1 (V1.1–V1.6)
+What changed: guided first session, training drill (`POST /api/drill`), daily missions (`daily_progress` table, `POST /api/missions/:index/claim`, counters bumped inside the upgrade, scout and raid batches), vault meter and upgrade hint, raid preview bars and replay, circuit-board restyle. New migration `0002_missions.sql` (the practice build applies it on every boot). Upgrades stay instant (Carl, 2026-12-01).
+Check: pass (lint, typecheck, 113 tests, raid smoke). Played the drill, upgrades, scout and first raid end to end in the practice build in a headless browser.
+Deploy note: the Cloudflare database needs `npx wrangler d1 migrations apply nodehold --remote` once before this version goes live.

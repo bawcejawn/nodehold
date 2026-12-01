@@ -30,14 +30,6 @@ export function useGame(): GameState {
 
 const HOW_SEEN_KEY = 'nodehold.howItWorksSeen';
 
-function readSeen(): boolean {
-  try {
-    return localStorage.getItem(HOW_SEEN_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
 export function markHowItWorksSeen(): void {
   try {
     localStorage.setItem(HOW_SEEN_KEY, '1');
@@ -84,10 +76,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     refresh().catch((e: unknown) => setToast(e instanceof Error ? e.message : 'Could not load.'));
   }, [refresh]);
-
-  useEffect(() => {
-    if (signedIn && !readSeen()) setShowHowItWorks(true);
-  }, [signedIn]);
 
   // Re-render once a second so the Core counter and reset timer move.
   useEffect(() => {

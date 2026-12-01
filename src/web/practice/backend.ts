@@ -4,6 +4,7 @@
 import initSqlJs, { type Database } from 'sql.js';
 import wasmUrl from 'sql.js/dist/sql-wasm-browser.wasm?url';
 import schema from '../../../migrations/0001_init.sql?raw';
+import schemaV2 from '../../../migrations/0002_missions.sql?raw';
 import seed from '../../../scripts/seed-local.sql?raw';
 import { Hono } from 'hono';
 import { app } from '../../worker/app';
@@ -103,6 +104,8 @@ async function boot(): Promise<Env> {
     db.exec(schema);
     db.exec(seed);
   }
+  // Later migrations use IF NOT EXISTS, so they are safe to run on every boot.
+  db.exec(schemaV2);
   let pending = false;
   const save = () => {
     if (pending) return;
