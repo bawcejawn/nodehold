@@ -61,6 +61,8 @@ export interface MeResponse {
   checkedInToday: boolean;
   daily: DailyView;
   drillDone: boolean;
+  overclock: { readyAt: number; core: number };
+  rookieUntil: number | null;
   player: {
     id: string;
     name: string;
@@ -201,6 +203,7 @@ export interface Report {
 export interface RaidResponse {
   ok: boolean;
   replayed: boolean;
+  refunded?: boolean;
   report: Omit<Report, 'id' | 'unread' | 'createdAt' | 'revengeAvailable'>;
 }
 

@@ -1,7 +1,17 @@
 import { Hono } from 'hono';
-import { DRILL_REWARD_CORE, checkClaim, fitIntoVault, isStance, periodDay, resolveDrill, vaultCapacity } from '../../game';
+import {
+  DRILL_REWARD_CORE,
+  OVERCLOCK_COOLDOWN_MS,
+  checkClaim,
+  fitIntoVault,
+  generatorCorePerHour,
+  isStance,
+  periodDay,
+  resolveDrill,
+  vaultCapacity,
+} from '../../game';
 import { ApiError, checkRevision, loadLive, readJson } from '../common';
-import { loadDaily, loadDrillDone } from '../daily';
+import { loadDaily, loadDrillDone, loadOverclockAt } from '../daily';
 import type { AppEnv } from '../env';
 import { StaleRevisionError, guardStatement, runGuardedBatch, updatePlayerStatement } from '../player';
 
@@ -95,4 +105,36 @@ missions.post('/drill', async (c) => {
     rewardCore,
     firstWin: outcome.winner === 'attacker' && !already,
   });
+});
+
+/** POST /api/overclock { revision }: collect one hour of Generator output now, once every 3 hours. */
+missions.post('/overclock', async (c) => {
+  const body = await readJson(c);
+  const db = c.env.DB;
+  const now = c.var.now;
+  const { row, live } = await loadLive(c, true);
+  checkRevision(body, row, false);
+  const last = await loadOverclockAt(db, live.id);
+  if (now - last < OVERCLOCK_COOLDOWN_MS) {
+    throw new ApiError(400, 'not_ready', 'Overclock is still cooling down.', { readyAt: last + OVERCLOCK_COOLDOWN_MS });
+  }
+  const core = generatorCorePerHour(live.generator_lvl);
+  const after = { ...live, core: fitIntoVault(live.core, core, vaultCapacity(live.vault_lvl)) };
+  try {
+    await runGuardedBatch(db, [
+      db
+        .prepare(
+          `INSERT INTO timers (player_id, overclock_at) VALUES (?, ?)
+           ON CONFLICT(player_id) DO UPDATE SET overclock_at = excluded.overclock_at WHERE timers.overclock_at <= ?`,
+        )
+        .bind(live.id, now, now - OVERCLOCK_COOLDOWN_MS),
+      guardStatement(db),
+      updatePlayerStatement(db, row, after),
+      guardStatement(db),
+    ]);
+  } catch (err) {
+    if (err instanceof StaleRevisionError) throw new ApiError(409, 'stale', 'That changed in another tab. Please try again.');
+    throw err;
+  }
+  return c.json({ ok: true, core, coreKept: after.core - live.core, readyAt: now + OVERCLOCK_COOLDOWN_MS, revision: row.revision + 1 });
 });

@@ -14,6 +14,33 @@ const LAYOUT: (BuildingType | null)[] = [
   null, 'pulse_beacon', null,
 ];
 
+function OverclockButton() {
+  const { me, refresh, say, serverNow } = useGame();
+  const [busy, setBusy] = useState(false);
+  if (!me) return null;
+  const wait = me.overclock.readyAt - serverNow();
+  async function go() {
+    if (!me) return;
+    setBusy(true);
+    try {
+      const r = await api<{ core: number; coreKept: number }>('POST', '/overclock', { revision: me.player.revision });
+      say(r.coreKept < r.core ? `Overclock: +${n(r.coreKept)} Core (Vault full, ${n(r.core - r.coreKept)} lost).` : `Overclock: +${n(r.core)} Core.`);
+    } catch (e) {
+      say(e instanceof Error ? e.message : 'Overclock failed.');
+    } finally {
+      await refresh().catch(() => undefined);
+      setBusy(false);
+    }
+  }
+  return wait > 0 ? (
+    <p className="overclock muted small">Overclock ready in {duration(wait)}: collect an hour of Core at once.</p>
+  ) : (
+    <button type="button" className="btn primary wide overclock" disabled={busy} onClick={go}>
+      Overclock: collect +{n(me.overclock.core)} Core now
+    </button>
+  );
+}
+
 export function BaseScreen() {
   const { refresh, say, liveCore, me } = useGame();
   const coach = useCoachStep();
@@ -78,6 +105,7 @@ export function BaseScreen() {
             )}{' '}
             · the first {p.vault.protectPct}% is safe from raids
           </p>
+          <OverclockButton />
         </section>
       )}
       <h1 className="screen-title">Your base</h1>

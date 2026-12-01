@@ -5,7 +5,17 @@ import { STANCE_NAMES, localTime, n } from '../format';
 
 type R = RaidResponse['report'] | Report;
 
-export function RaidResult({ report, onClose, closeLabel = 'Back to map' }: { report: R; onClose: () => void; closeLabel?: string }) {
+export function RaidResult({
+  report,
+  onClose,
+  closeLabel = 'Back to map',
+  refunded = false,
+}: {
+  report: R;
+  onClose: () => void;
+  closeLabel?: string;
+  refunded?: boolean;
+}) {
   const mine = report.role === 'attacker';
   const won = (mine && report.winner === 'attacker') || (!mine && report.winner === 'defender');
   const title = mine ? (won ? 'Raid won' : 'Raid held off') : won ? 'You defended' : 'You were raided';
@@ -37,7 +47,13 @@ export function RaidResult({ report, onClose, closeLabel = 'Back to map' }: { re
         </ul>
       ) : (
         <ul className="result-list">
-          <li>{mine ? 'No loot this time. The attempt is spent.' : `Your defense earned ${n(report.defenseRewardCore)} Core.`}</li>
+          <li>
+            {mine
+              ? refunded
+                ? 'No loot this time. Rookie retry: you got the attempt back.'
+                : 'No loot this time. The attempt is spent.'
+              : `Your defense earned ${n(report.defenseRewardCore)} Core.`}
+          </li>
           {mine && <li>They earned {n(report.defenseRewardCore)} Core for holding.</li>}
           <li>No new shield.</li>
         </ul>

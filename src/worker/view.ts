@@ -1,6 +1,8 @@
 import {
   BUILDING_NAMES,
   BUILDING_TYPES,
+  OVERCLOCK_COOLDOWN_MS,
+  ROOKIE_MS,
   type BuildingType,
   beaconPulsePerHour,
   checkUpgrade,
@@ -20,6 +22,7 @@ import { type DailyRow, dailyView } from './daily';
 export interface MeExtras {
   daily: DailyRow;
   drillDone: boolean;
+  overclockAt: number;
 }
 
 export function levelOf(p: PlayerRow, type: BuildingType): number {
@@ -40,6 +43,11 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
     checkedInToday: p.last_seen_period_id === periodId,
     daily: dailyView(periodId, extras.daily, p.node_core_lvl),
     drillDone: extras.drillDone,
+    overclock: {
+      readyAt: extras.overclockAt + OVERCLOCK_COOLDOWN_MS,
+      core: generatorCorePerHour(p.generator_lvl),
+    },
+    rookieUntil: p.created_at + ROOKIE_MS > now ? p.created_at + ROOKIE_MS : null,
     player: {
       id: p.id,
       name: p.display_name,

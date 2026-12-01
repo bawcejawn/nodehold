@@ -11,6 +11,9 @@ import {
   fitIntoVault,
   isBullying,
   isCounterStance,
+  isRookie,
+  outpostLootFloor,
+  OUTPOST_SHIELD_MS,
   CACHE_REWARD_PULSE,
   cacheRewardCore,
   isDirection,
@@ -344,9 +347,16 @@ world.post('/raids', async (c) => {
     defenderProtectPct: vaultProtectPct(defender.vault_lvl),
   });
 
+  // Rookie retry: a new player's lost raid on a computer outpost does not use the attempt.
+  const refunded = outcome.winner === 'defender' && dRow.is_bot === 1 && isRookie(attacker.created_at, now);
+  // Outposts always pay a fair amount when beaten (never taken from a real player).
+  if (outcome.winner === 'attacker' && dRow.is_bot === 1) {
+    outcome.lootCore = Math.min(defender.core, Math.max(outcome.lootCore, outpostLootFloor(attacker.raid_camp_lvl)));
+  }
+
   const a: PlayerRow = {
     ...attacker,
-    raids_used: attacker.raids_used + 1,
+    raids_used: attacker.raids_used + (refunded ? 0 : 1),
     last_raid_req_at: now,
     shield_ends_at: shieldAfterAttacking(attacker.shield_ends_at, now),
   };
@@ -360,7 +370,7 @@ world.post('/raids', async (c) => {
     d.core -= outcome.lootCore;
     d.pulse -= outcome.lootPulse;
     d.season_pulse = Math.max(0, d.season_pulse - outcome.lootPulse);
-    d.shield_ends_at = now + RAID_SHIELD_MS;
+    d.shield_ends_at = now + (d.is_bot === 1 ? OUTPOST_SHIELD_MS : RAID_SHIELD_MS);
     defenderShield = d.shield_ends_at;
   } else {
     d.core = fitIntoVault(d.core, outcome.defenseRewardCore, vaultCapacity(d.vault_lvl));
@@ -454,7 +464,7 @@ world.post('/raids', async (c) => {
     }
     throw err;
   }
-  return c.json({ ok: true, replayed: false, report: attackerReport, revision: aRow.revision + 1 });
+  return c.json({ ok: true, replayed: false, report: attackerReport, refunded, revision: aRow.revision + 1 });
 });
 
 /** GET /api/reports: newest first. Never writes. */

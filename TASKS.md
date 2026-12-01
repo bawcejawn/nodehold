@@ -76,3 +76,10 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 ## v2 Phase 3 — Producer layer: block bonus with diminishing returns (next)
 
 ## v2 Phase 4 — More daily content (next)
+
+## v2 — Early-game safety net (Carl, 2026-12-01: "lost my first 2 raids, no Core left")
+
+- [x] V1.7 Warn before a raid that last-known intel says will fail; ask again before sending. Warn on unscouted targets.
+- [x] V1.8 Rookie retry: for the first 3 days, a lost raid on a computer outpost gives the attempt back (never against a real player).
+- [x] V1.9 Outposts: a win always pays at least 60 Core x Raid Camp (capped at what the outpost holds), and they shield for 4 hours instead of 8.
+- [x] V1.10 Overclock: collect one hour of Generator output once every 3 hours (`timers`, migration 0004).
