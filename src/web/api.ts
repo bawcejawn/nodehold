@@ -1,4 +1,4 @@
-import type { ModBuilding } from '../game';
+import type { ModBuilding, Power, UnitKind } from '../game';
 import { PRACTICE } from './practice/mode';
 
 // Thin client for the Nodehold API. The server decides every outcome.
@@ -70,6 +70,17 @@ export interface MeResponse {
     pending: { building: ModBuilding; level: number }[];
     bonuses: { attackPct: number; defensePct: number; salvagePct: number; protectPct: number };
   };
+  power: Power;
+  units: {
+    kind: UnitKind;
+    name: string;
+    role: 'raider' | 'defender';
+    text: string;
+    level: number;
+    copies: number;
+    equipped: boolean;
+    next: { copies: number; core: number } | null;
+  }[];
   rank: { rank: number; pending: number[]; pendingCore: number; pendingPulse: number; nextReward: number };
   player: {
     id: string;

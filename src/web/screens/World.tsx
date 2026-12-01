@@ -6,6 +6,8 @@ import {
   type Point,
   STANCES,
   type Stance,
+  type UnitKind,
+  UNITS,
   WORLD_H,
   WORLD_W,
   attackPower,
@@ -19,7 +21,7 @@ import {
   zoneOf,
 } from '../../game';
 import { ApiFailure, api } from '../api';
-import { BattleScene, PowerPreview, Stars } from '../art';
+import { BattleScene, PowerPreview, Stars, UnitArt } from '../art';
 import { Sheet } from '../chrome';
 import { MIX_NAMES, STANCE_NAMES, duration, n } from '../format';
 import { centerOf, fx } from '../fx';
@@ -48,8 +50,9 @@ interface CampaignResponse {
   shards: { index: number; x: number; y: number }[];
   shardCore: number;
   raidCampLevel: number;
-  attackBonusPct: number;
+  attackPct: Record<Stance, number>;
   salvagePct: number;
+  strays: { index: number; x: number; y: number; kind: UnitKind }[];
 }
 
 interface AttackResponse {
@@ -63,6 +66,7 @@ interface AttackResponse {
   rewardCore: number;
   coreKept: number;
   rewardPulse: number;
+  unit: { kind: UnitKind; name: string } | null;
   energy: number;
   nextEnergyAt: number | null;
 }
@@ -112,6 +116,7 @@ export function WorldScreen() {
   const [pos, setPos] = useState(() => loadPos(playerId));
   const [walking, setWalking] = useState(false);
   const [gym, setGym] = useState<number | null>(null);
+  const [joined, setJoined] = useState<{ kind: UnitKind; name: string; isNew: boolean } | null>(null);
   const [view, setView] = useState({ w: 360, h: 440 });
   const viewRef = useRef<HTMLDivElement>(null);
   const queue = useRef<Point[]>([]);
@@ -171,6 +176,28 @@ export function WorldScreen() {
     [refresh, say],
   );
 
+  const recruit = useCallback(
+    async (index: number) => {
+      if (collecting.current.has(100 + index)) return;
+      collecting.current.add(100 + index);
+      const from = centerOf(document.querySelector(`[data-stray="${index}"]`));
+      try {
+        const r = await api<{ kind: UnitKind; name: string; isNew: boolean }>('POST', `/world/strays/${index}/recruit`);
+        play('rank');
+        buzz(40);
+        fx.burst(from.x, from.y, '#ffd479', 18);
+        setData((d) => (d ? { ...d, strays: d.strays.filter((s) => s.index !== index) } : d));
+        setJoined(r);
+        void refresh();
+      } catch (e) {
+        say(e instanceof Error ? e.message : 'That unit could not join.');
+      } finally {
+        collecting.current.delete(100 + index);
+      }
+    },
+    [refresh, say],
+  );
+
   /** Try to take one step. Returns false when blocked. */
   const step = useCallback(
     (dir: Dir): boolean => {
@@ -199,9 +226,11 @@ export function WorldScreen() {
       setPos(next);
       const shard = dataRef.current?.shards.find((s) => s.x === nx && s.y === ny);
       if (shard) void collectShard(shard.index, { x: nx, y: ny });
+      const stray = dataRef.current?.strays.find((s) => s.x === nx && s.y === ny);
+      if (stray) void recruit(stray.index);
       return true;
     },
-    [collectShard, say],
+    [collectShard, recruit, say],
   );
 
   // One loop drives held keys, the on-screen pad and tap-to-walk paths.
@@ -397,6 +426,13 @@ export function WorldScreen() {
               </button>
             );
           })}
+          {data?.strays.map((s) =>
+            s.x < x0 || s.x > x1 || s.y < y0 || s.y > y1 ? null : (
+              <div key={`u-${s.index}`} data-stray={s.index} className="stray" style={{ left: s.x * T, top: s.y * T }} aria-label={`A stray ${UNITS[s.kind].name}`}>
+                <UnitArt kind={s.kind} />
+              </div>
+            ),
+          )}
           {data?.shards.map((s) =>
             s.x < x0 || s.x > x1 || s.y < y0 || s.y > y1 ? null : (
               <div key={`s-${s.index}`} data-shard={s.index} className="shard" style={{ left: s.x * T, top: s.y * T }} aria-label="Data shard">
@@ -439,6 +475,23 @@ export function WorldScreen() {
         </div>
       </div>
       <p className="muted small world-tip">Tap anywhere to walk there. Walk into a gym to challenge it. Shards ◆ come back every day.</p>
+      {joined && (
+        <Sheet title={joined.isNew ? 'A new unit joined you!' : 'Another one joined!'} onClose={() => setJoined(null)}>
+          <div className="joined">
+            <UnitArt kind={joined.kind} big />
+            <div>
+              <strong>{joined.name}</strong>
+              <p>{UNITS[joined.kind].text}</p>
+              <p className="muted small">
+                {joined.isNew ? 'It is in your squad if a slot was free. See it on your Base.' : 'It counts as a copy. Copies and Core level a unit up on your Base.'}
+              </p>
+            </div>
+          </div>
+          <button type="button" className="btn primary wide" onClick={() => setJoined(null)}>
+            Keep exploring
+          </button>
+        </Sheet>
+      )}
       {gymView && data && (
         <GymSheet
           gym={gymView}
@@ -493,7 +546,7 @@ function GymSheet({
 }) {
   const { say, go } = useGame();
   // The Raid Camp level that beats this gym with its best stance, for the "power up" hint.
-  const needLevel = [1, 2, 3, 4, 5, 6, 7, 8].find((l) => STANCES.some((s) => boosted(attackPower(l, stancePct(s, gym.mix)), data.attackBonusPct) > gym.defense)) ?? 8;
+  const needLevel = [1, 2, 3, 4, 5, 6, 7, 8].find((l) => STANCES.some((s) => boosted(attackPower(l, stancePct(s, gym.mix)), data.attackPct[s]) > gym.defense)) ?? 8;
   const powerUp = (
     <button type="button" className="btn wide" onClick={() => go('base')}>
       Power up my node
@@ -503,7 +556,7 @@ function GymSheet({
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<AttackResponse | null>(null);
   const runs = useRef(0);
-  const rows = STANCES.map((s) => ({ stance: s, attack: boosted(attackPower(data.raidCampLevel, stancePct(s, gym.mix)), data.attackBonusPct), best: false }));
+  const rows = STANCES.map((s) => ({ stance: s, attack: boosted(attackPower(data.raidCampLevel, stancePct(s, gym.mix)), data.attackPct[s]), best: false }));
   const top = Math.max(...rows.map((r) => r.attack));
   for (const r of rows) r.best = r.attack === top && rows.filter((x) => x.attack === top).length === 1;
 
@@ -557,6 +610,14 @@ function GymSheet({
             <strong>The gym held.</strong> Your {n(result.attack)} attack did not beat its {n(result.defense)} defense. A loss costs no energy.{' '}
             {data.raidCampLevel < needLevel ? `Raid Camp level ${needLevel} beats it.` : 'Try the starred stance.'}
           </p>
+        )}
+        {won && result.unit && (
+          <div className="joined">
+            <UnitArt kind={result.unit.kind} big />
+            <p>
+              <strong>The warden dropped a {result.unit.name}!</strong> {UNITS[result.unit.kind].text}
+            </p>
+          </div>
         )}
         {won && result.coreKept > 0 && <p className="note">Spend the loot on your base: Raid Camp hits harder, Walls and Turrets keep raiders out.</p>}
         <button type="button" className="btn primary wide" onClick={onClose}>

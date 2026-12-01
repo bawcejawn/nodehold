@@ -286,3 +286,17 @@ export function gymStageAt(w: WorldMap, x: number, y: number): number | null {
   const i = w.gyms.findIndex((g) => g.x === x && g.y === y);
   return i < 0 || i >= CAMPAIGN_STAGES ? null : i + 1;
 }
+
+/** Today's stray units: one per zone, never on a shard tile. */
+export function straySpots(day: number): Point[] {
+  const w = buildWorld();
+  const cands = shardCandidates(w);
+  const shards = new Set(shardSpots(day).map((p) => `${p.x},${p.y}`));
+  const out: Point[] = [];
+  for (let z = 0; z < ZONE_COUNT; z++) {
+    const inZone = cands.filter((p) => zoneOf(p.y) === z && !shards.has(`${p.x},${p.y}`));
+    if (inZone.length === 0) continue;
+    out.push(inZone[Math.floor(hashDay(day, 500 + z) * inZone.length)] as Point);
+  }
+  return out;
+}

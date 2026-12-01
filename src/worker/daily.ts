@@ -12,10 +12,8 @@ import {
   missionRewardCore,
   missionStatus,
   periodDay,
-  type ModBonuses,
   type ModPick,
   isModBuilding,
-  modBonuses,
 } from '../game';
 
 export interface DailyRow {
@@ -113,24 +111,4 @@ export async function loadMods(db: D1Database, playerId: string): Promise<ModPic
   return res.results
     .filter((r) => isModBuilding(r.building) && (r.choice === 0 || r.choice === 1))
     .map((r) => ({ building: r.building as ModPick['building'], level: r.level, choice: r.choice as 0 | 1 }));
-}
-
-/** Mod bonuses for several players at once (for map intel). */
-export async function loadModBonusesFor(db: D1Database, ids: string[]): Promise<Map<string, ModBonuses>> {
-  const out = new Map<string, ModBonuses>();
-  if (ids.length === 0) return out;
-  const marks = ids.map(() => '?').join(', ');
-  const res = await db
-    .prepare(`SELECT player_id, building, level, choice FROM mods WHERE player_id IN (${marks})`)
-    .bind(...ids)
-    .all<{ player_id: string; building: string; level: number; choice: number }>();
-  const by = new Map<string, ModPick[]>();
-  for (const r of res.results) {
-    if (!isModBuilding(r.building) || (r.choice !== 0 && r.choice !== 1)) continue;
-    const list = by.get(r.player_id) ?? [];
-    list.push({ building: r.building, level: r.level, choice: r.choice });
-    by.set(r.player_id, list);
-  }
-  for (const [id, picks] of by) out.set(id, modBonuses(picks));
-  return out;
 }

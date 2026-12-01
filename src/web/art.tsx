@@ -4,7 +4,8 @@ import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { fx } from './fx';
 import { play } from './sfx';
 import type { BuildingType, Stance } from './api';
-import { FIELD, type UnitKind, buildReplay, unitDistance, wallIndex } from '../game/replay';
+import type { UnitKind as UnitKindName } from '../game/units';
+import { FIELD, type ReplayUnitKind, buildReplay, unitDistance, wallIndex } from '../game/replay';
 import { STANCE_NAMES, n } from './format';
 
 const S = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
@@ -109,7 +110,7 @@ function reducedMotion(): boolean {
   }
 }
 
-function UnitShape({ kind, x, y }: { kind: UnitKind; x: number; y: number }) {
+function UnitShape({ kind, x, y }: { kind: ReplayUnitKind; x: number; y: number }) {
   if (kind === 'ram') return <rect x={x - 11} y={y - 8} width="22" height="15" rx="4" className="b-unit" />;
   if (kind === 'mite') return <circle cx={x} cy={y} r="5" className="b-unit" />;
   return <path d={`M${x + 10} ${y}L${x - 9} ${y - 8}L${x - 4} ${y}L${x - 9} ${y + 8}z`} className="b-unit" />;
@@ -335,5 +336,91 @@ export function PowerPreview({ rows, defense }: { rows: { stance: Stance; attack
       ))}
       <p className="muted small">Your attack must be higher than their defense to win. A tie goes to the defender. ★ is the stance that counters this base.</p>
     </div>
+  );
+}
+
+// ---------------- units ----------------
+
+const UNIT_ART: Record<UnitKindName, ReactElement> = {
+  dart: (
+    <>
+      <path d="M34 20L8 9l6 11-6 11z" className="u-body" style={{ fill: '#ff9a5c' }} />
+      <circle cx="21" cy="17" r="2.2" className="u-eye" />
+      <circle cx="21" cy="23" r="2.2" className="u-eye" />
+    </>
+  ),
+  ram: (
+    <>
+      <rect x="7" y="11" width="22" height="18" rx="5" className="u-body" style={{ fill: '#f2b84b' }} />
+      <path d="M29 15l7 5-7 5z" className="u-horn" />
+      <circle cx="16" cy="18" r="2.2" className="u-eye" />
+      <circle cx="23" cy="18" r="2.2" className="u-eye" />
+      <path d="M10 29v4M26 29v4" className="u-leg" />
+    </>
+  ),
+  mite: (
+    <>
+      <circle cx="13" cy="24" r="7" className="u-body" style={{ fill: '#ffd479' }} />
+      <circle cx="27" cy="24" r="6" className="u-body" style={{ fill: '#ffc24a' }} />
+      <circle cx="20" cy="13" r="6" className="u-body" style={{ fill: '#ffe08f' }} />
+      <circle cx="18" cy="12" r="1.6" className="u-eye" />
+      <circle cx="22" cy="12" r="1.6" className="u-eye" />
+      <circle cx="11" cy="23" r="1.6" className="u-eye" />
+      <circle cx="15" cy="23" r="1.6" className="u-eye" />
+      <circle cx="25" cy="23" r="1.4" className="u-eye" />
+      <circle cx="29" cy="23" r="1.4" className="u-eye" />
+    </>
+  ),
+  relay: (
+    <>
+      <ellipse cx="20" cy="22" rx="12" ry="8" className="u-body" style={{ fill: '#7fd8ff' }} />
+      <path d="M20 14V6M14 8a8 8 0 0112 0" className="u-leg" />
+      <circle cx="16" cy="22" r="2.2" className="u-eye" />
+      <circle cx="24" cy="22" r="2.2" className="u-eye" />
+      <path d="M6 22h-3M37 22h-3" className="u-leg" />
+    </>
+  ),
+  bulwark: (
+    <>
+      <path d="M20 5l13 5v10c0 8-6 13-13 15C13 33 7 28 7 20V10z" className="u-body" style={{ fill: '#5ba8ff' }} />
+      <rect x="12" y="15" width="16" height="7" rx="3" className="u-visor" />
+      <circle cx="16" cy="18.5" r="2" className="u-eye" />
+      <circle cx="24" cy="18.5" r="2" className="u-eye" />
+    </>
+  ),
+  sentry: (
+    <>
+      <rect x="12" y="14" width="16" height="20" rx="4" className="u-body" style={{ fill: '#c79bff' }} />
+      <path d="M21 3l-5 8h4l-2 6 6-9h-4z" className="u-bolt" />
+      <circle cx="17" cy="22" r="2.2" className="u-eye" />
+      <circle cx="23" cy="22" r="2.2" className="u-eye" />
+    </>
+  ),
+  crab: (
+    <>
+      <ellipse cx="20" cy="23" rx="11" ry="8" className="u-body" style={{ fill: '#46d6b0' }} />
+      <path d="M9 20c-4-2-5-7-2-9 1 3 3 4 5 4M31 20c4-2 5-7 2-9-1 3-3 4-5 4" className="u-claw" />
+      <circle cx="16" cy="20" r="2.2" className="u-eye" />
+      <circle cx="24" cy="20" r="2.2" className="u-eye" />
+      <path d="M12 30l-3 4M28 30l3 4M17 31l-1 4M23 31l1 4" className="u-leg" />
+    </>
+  ),
+  mirror: (
+    <>
+      <path d="M20 4l13 16-13 16L7 20z" className="u-body" style={{ fill: '#d6e2f0' }} />
+      <path d="M20 9l8 11-8 11" className="u-shine" />
+      <circle cx="16.5" cy="19" r="2" className="u-eye" />
+      <circle cx="23.5" cy="19" r="2" className="u-eye" />
+    </>
+  ),
+};
+
+/** An original creature-bot for each unit kind. */
+export function UnitArt({ kind, big = false }: { kind: UnitKindName; big?: boolean }) {
+  return (
+    <svg viewBox="0 0 40 40" width={big ? 72 : 40} height={big ? 72 : 40} aria-hidden="true" className={`unit-art unit-${kind}`}>
+      <ellipse cx="20" cy="36" rx="11" ry="3" className="shadow" />
+      {UNIT_ART[kind]}
+    </svg>
   );
 }

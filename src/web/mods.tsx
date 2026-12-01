@@ -81,16 +81,21 @@ export function ModList({ building }: { building: ModBuilding }) {
 export function NodePower({ onPick }: { onPick: () => void }) {
   const { me } = useGame();
   if (!me) return null;
-  const b = me.mods.bonuses;
+  const b = me.power;
   const pending = me.mods.pending.length;
   return (
     <div className="node-power">
+      <h2 className="np-title">Node power</h2>
       <div className="np-row">
-        <span>Attack <strong>+{b.attackPct}%</strong></span>
+        <span>
+          Attack <strong>+{b.attackPct.strike}% / +{b.attackPct.siege}% / +{b.attackPct.swarm}%</strong>
+          <em className="muted small"> Strike / Siege / Swarm</em>
+        </span>
         <span>Defense <strong>+{b.defensePct}%</strong></span>
         <span>Salvage <strong>+{b.salvagePct}%</strong></span>
         <span>Safe Core <strong>{me.player.vault.protectPct}%</strong></span>
       </div>
+      <p className="muted small">From your node mods and the units in your squad.</p>
       {pending > 0 ? (
         <button type="button" className="btn primary wide mod-cta" onClick={onPick}>
           {pending === 1 ? 'A new mod is ready to pick' : `${pending} new mods are ready to pick`}

@@ -3,11 +3,11 @@
 // Same inputs give the same script on every device. No Math.random.
 import type { Stance } from './combat';
 
-export type UnitKind = 'dart' | 'ram' | 'mite';
+export type ReplayUnitKind = 'dart' | 'ram' | 'mite';
 
 export interface ReplayUnit {
   id: number;
-  kind: UnitKind;
+  kind: ReplayUnitKind;
   /** Lane angle in radians around the base (attackers come from the left). */
   angle: number;
   spawnAt: number;
@@ -45,7 +45,7 @@ export interface ReplayScript {
 
 export const FIELD = { spawn: 175, wall: 62, turret: 42, core: 16 } as const;
 
-const UNIT_KIND: Record<Stance, UnitKind> = { strike: 'dart', siege: 'ram', swarm: 'mite' };
+const UNIT_KIND: Record<Stance, ReplayUnitKind> = { strike: 'dart', siege: 'ram', swarm: 'mite' };
 const UNIT_COUNT: Record<Stance, number> = { strike: 6, siege: 3, swarm: 12 };
 const UNIT_SPEED: Record<Stance, number> = { strike: 0.075, siege: 0.04, swarm: 0.06 };
 

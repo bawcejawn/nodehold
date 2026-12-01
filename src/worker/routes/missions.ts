@@ -17,10 +17,11 @@ import {
   vaultCapacity,
   MODS,
   isModBuilding,
-  modBonuses,
+  STARTER_UNITS,
 } from '../../game';
 import { ApiError, checkRevision, loadLive, readJson } from '../common';
-import { loadDaily, loadDrillDone, loadMilestones, loadMods, loadOverclockAt } from '../daily';
+import { loadDaily, loadDrillDone, loadMilestones, loadOverclockAt } from '../daily';
+import { grantUnitStatement, loadPower } from '../power';
 import { levelOf } from '../view';
 import type { AppEnv } from '../env';
 import { StaleRevisionError, guardStatement, runGuardedBatch, updatePlayerStatement } from '../player';
@@ -84,7 +85,7 @@ missions.post('/drill', async (c) => {
   if (!isStance(body.stance)) throw new ApiError(400, 'bad_stance', 'Pick Strike, Siege or Swarm.');
   const db = c.env.DB;
   const { row, live } = await loadLive(c, true);
-  const outcome = resolveDrill(live.raid_camp_lvl, body.stance, modBonuses(await loadMods(db, live.id)).attackPct);
+  const outcome = resolveDrill(live.raid_camp_lvl, body.stance, (await loadPower(db, live.id)).attackPct[body.stance]);
   const already = await loadDrillDone(db, live.id);
   let rewardCore = 0;
   if (outcome.winner === 'attacker' && !already) {
@@ -156,6 +157,7 @@ async function payMilestones(
   pulse: number,
   row: Awaited<ReturnType<typeof loadLive>>['row'],
   live: Awaited<ReturnType<typeof loadLive>>['live'],
+  extra: D1PreparedStatement[] = [],
 ) {
   const db = c.env.DB;
   const after = {
@@ -169,6 +171,7 @@ async function payMilestones(
       ...keys.map((k) => db.prepare('INSERT INTO milestones (player_id, key, at) VALUES (?, ?, ?)').bind(live.id, k, c.var.now)),
       updatePlayerStatement(db, row, after),
       guardStatement(db),
+      ...extra,
     ]);
   } catch (err) {
     if (err instanceof StaleRevisionError || String(err).includes('UNIQUE')) {
@@ -184,7 +187,9 @@ missions.post('/intro/claim', async (c) => {
   const { row, live } = await loadLive(c, true);
   const done = await loadMilestones(c.env.DB, live.id);
   if (done.has('intro')) throw new ApiError(400, 'claimed', 'You already collected this reward.');
-  return c.json({ ok: true, ...(await payMilestones(c, ['intro'], INTRO_REWARD_CORE, 0, row, live)) });
+  // Every new node starts with a raider and a defender.
+  const starters = STARTER_UNITS.map((k) => grantUnitStatement(c.env.DB, live.id, k, []));
+  return c.json({ ok: true, units: STARTER_UNITS, ...(await payMilestones(c, ['intro'], INTRO_REWARD_CORE, 0, row, live, starters)) });
 });
 
 /** POST /api/rank/claim: collect every Node Rank reward reached so far. */

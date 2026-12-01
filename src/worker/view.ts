@@ -16,6 +16,10 @@ import {
   vaultCapacity,
   vaultProtectPct,
   type ModPick,
+  type OwnedUnit,
+  UNITS,
+  combinePower,
+  unitLevelCost,
   modBonuses,
   pendingMods,
   protectWithMods,
@@ -33,6 +37,7 @@ export interface MeExtras {
   overclockAt: number;
   milestones: Set<string>;
   mods: ModPick[];
+  units: OwnedUnit[];
 }
 
 export function levelOf(p: PlayerRow, type: BuildingType): number {
@@ -76,6 +81,8 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
       pending: pendingMods(Object.fromEntries(BUILDING_TYPES.map((t) => [t, levelOf(p, t)])) as Record<BuildingType, number>, extras.mods),
       bonuses: modBonuses(extras.mods),
     },
+    power: combinePower(modBonuses(extras.mods), extras.units),
+    units: extras.units.map((u) => ({ ...u, ...UNITS[u.kind], next: unitLevelCost(u.level) })),
     player: {
       id: p.id,
       name: p.display_name,
@@ -90,7 +97,7 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
       corePerHour: generatorCorePerHour(p.generator_lvl),
       pulsePerHour: beaconPulsePerHour(p.pulse_beacon_lvl),
       boostBp: boosts,
-      vault: { capacity: vaultCapacity(p.vault_lvl), protectPct: protectWithMods(vaultProtectPct(p.vault_lvl), modBonuses(extras.mods).protectPct) },
+      vault: { capacity: vaultCapacity(p.vault_lvl), protectPct: protectWithMods(vaultProtectPct(p.vault_lvl), combinePower(modBonuses(extras.mods), extras.units).protectPct) },
       levels: Object.fromEntries(BUILDING_TYPES.map((t) => [t, levelOf(p, t)])) as Record<BuildingType, number>,
       raidRange: scoutRange(p.raid_camp_lvl),
       raidsLeft: raidsLeft(p),

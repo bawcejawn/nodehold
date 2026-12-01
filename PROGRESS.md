@@ -71,3 +71,8 @@ Deploy note: `npx wrangler d1 migrations apply nodehold --remote` covers 0006 to
 What changed: `src/game/perks.ts`, `src/web/mods.tsx`, mods applied in raids, drill, gyms, shards and map intel; `RaidInput` takes optional attack and defense bonuses (no change when 0), migration `0007_mods.sql`. Outline note: mods add small percentages to raid attack and defense (up to about +35% each at max level), a change to the locked combat numbers.
 Check: pass (lint, typecheck, 162 tests, raid smoke). Upgraded Raid Camp, picked Overdrive and saw Attack +3% in the practice build in a headless browser.
 Deploy note: `npx wrangler d1 migrations apply nodehold --remote` covers 0007 too.
+
+## 2026-12-01 — v2 overhaul step 5: units (O5.1–O5.4)
+What changed: `src/game/units.ts`, `src/worker/power.ts` (mods + squad), `src/worker/routes/units.ts`, stray recruit route, warden drops, starter units, `src/web/squad.tsx`, unit art in `art.tsx`, migration `0008_units.sql`. The replay's unit type is renamed `ReplayUnitKind`.
+Check: pass (lint, typecheck, 169 tests, raid smoke). Recruited a stray Relay Drone in the Wastes and saw it in the squad in the practice build.
+Deploy note: `npx wrangler d1 migrations apply nodehold --remote` covers 0008 too.
