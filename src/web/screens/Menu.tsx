@@ -3,6 +3,8 @@ import { api } from '../api';
 import { SMALL_PRINT } from '../copy';
 import { duration } from '../format';
 import { useGame } from '../game';
+import { PRACTICE } from '../practice/mode';
+import { PracticeTools } from '../practice/PracticeTools';
 import { WALLET_OUTCOME_TEXT, walletSignIn } from '../wallet';
 
 export function MenuScreen() {
@@ -72,9 +74,13 @@ export function MenuScreen() {
         )}
       </section>
 
+      {PRACTICE && <PracticeTools />}
+
       <section className="card">
         <h2 className="section-title">Account</h2>
-        {p.wallet ? (
+        {PRACTICE ? (
+          <p>Practice game, saved in this browser only.</p>
+        ) : p.wallet ? (
           <p>Saved to wallet {p.wallet}. Sign in with the same wallet on any device to open this base.</p>
         ) : (
           <>
@@ -89,7 +95,7 @@ export function MenuScreen() {
           </>
         )}
         <p className="muted small">Season: {me.seasonId}</p>
-        {!confirmOut ? (
+        {PRACTICE ? null : !confirmOut ? (
           <button type="button" className="btn ghost" onClick={() => setConfirmOut(true)}>
             Sign out
           </button>
