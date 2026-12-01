@@ -3,8 +3,6 @@
 // D1. Progress is saved in this browser only. Used for the GitHub Pages build.
 import initSqlJs, { type Database } from 'sql.js';
 import wasmUrl from 'sql.js/dist/sql-wasm-browser.wasm?url';
-import schema from '../../../migrations/0001_init.sql?raw';
-import schemaV2 from '../../../migrations/0002_missions.sql?raw';
 import seed from '../../../scripts/seed-local.sql?raw';
 import { Hono } from 'hono';
 import { app } from '../../worker/app';
@@ -90,6 +88,34 @@ function fromB64(s: string): Uint8Array {
   return out;
 }
 
+// Every migration file, in name order, so new ones reach the practice build automatically.
+const MIGRATIONS = Object.entries(
+  import.meta.glob<string>('../../../migrations/*.sql', { query: '?raw', import: 'default', eager: true }),
+)
+  .map(([path, sql]) => ({ name: path.split('/').pop() as string, sql }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+
+/** Apply migrations this database has not had yet, tracked in a small table. */
+export function applyMigrations(db: Database): void {
+  db.exec('CREATE TABLE IF NOT EXISTS _practice_migrations (name TEXT PRIMARY KEY)');
+  const done = new Set<string>();
+  const res = db.exec('SELECT name FROM _practice_migrations');
+  for (const row of res[0]?.values ?? []) done.add(String(row[0]));
+  // Saves made before this table existed already have the first schema.
+  if (done.size === 0 && db.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'players'").length > 0) {
+    const first = MIGRATIONS[0];
+    if (first) {
+      db.run('INSERT INTO _practice_migrations (name) VALUES (?)', [first.name]);
+      done.add(first.name);
+    }
+  }
+  for (const m of MIGRATIONS) {
+    if (done.has(m.name)) continue;
+    db.exec(m.sql);
+    db.run('INSERT INTO _practice_migrations (name) VALUES (?)', [m.name]);
+  }
+}
+
 let ready: Promise<Env> | null = null;
 
 async function boot(): Promise<Env> {
@@ -101,11 +127,11 @@ async function boot(): Promise<Env> {
     db = new SQL.Database(fromB64(saved));
   } else {
     db = new SQL.Database();
-    db.exec(schema);
+    applyMigrations(db);
     db.exec(seed);
   }
-  // Later migrations use IF NOT EXISTS, so they are safe to run on every boot.
-  db.exec(schemaV2);
+  // A save from an older version gets any migrations it is missing.
+  applyMigrations(db);
   let pending = false;
   const save = () => {
     if (pending) return;
@@ -115,7 +141,7 @@ async function boot(): Promise<Env> {
       store.set(DB_KEY, toB64(db.export()));
     });
   };
-  if (!saved) save();
+  save();
 
   // A random signing value made in this browser. It only protects this
   // browser's own practice save; it is not a real server secret.
