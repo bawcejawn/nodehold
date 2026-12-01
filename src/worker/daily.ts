@@ -90,3 +90,8 @@ export async function remainingCaches(db: D1Database, p: { id: string; x: number
   const taken = new Set(got.results.map((g) => `${g.x},${g.y}`));
   return tiles.filter((t) => !taken.has(`${t.x},${t.y}`));
 }
+
+export async function loadOverclockAt(db: D1Database, playerId: string): Promise<number> {
+  const row = await db.prepare('SELECT overclock_at FROM timers WHERE player_id = ?').bind(playerId).first<{ overclock_at: number }>();
+  return row?.overclock_at ?? 0;
+}

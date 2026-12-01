@@ -28,7 +28,7 @@ export function MapScreen() {
   const [map, setMap] = useState<MapResponse | null>(null);
   const [zoom, setZoom] = useState(1);
   const [target, setTarget] = useState<MapBase | null>(null);
-  const [result, setResult] = useState<RaidResponse['report'] | null>(null);
+  const [result, setResult] = useState<{ report: RaidResponse['report']; refunded: boolean } | null>(null);
   const [plan, setPlan] = useState<Tile[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -220,14 +220,14 @@ export function MapScreen() {
           target={target}
           raidsLeft={map.raidsLeft}
           onClose={() => setTarget(null)}
-          onDone={async (report) => {
+          onDone={async (report, refunded) => {
             setTarget(null);
-            setResult(report);
+            setResult({ report, refunded });
             await Promise.all([load(), refresh()]).catch(() => undefined);
           }}
         />
       )}
-      {result && <RaidResult report={result} onClose={() => setResult(null)} />}
+      {result && <RaidResult report={result.report} refunded={result.refunded} onClose={() => setResult(null)} />}
     </>
   );
 }
@@ -241,10 +241,11 @@ function RaidConfirm({
   target: MapBase;
   raidsLeft: number;
   onClose: () => void;
-  onDone: (r: RaidResponse['report']) => Promise<void>;
+  onDone: (r: RaidResponse['report'], refunded: boolean) => Promise<void>;
 }) {
   const { say, me } = useGame();
   const [stance, setStance] = useState<Stance | null>(null);
+  const [confirmLoss, setConfirmLoss] = useState(false);
   const [revenge, setRevenge] = useState(Boolean(target.revengeRaidId));
   const [busy, setBusy] = useState(false);
   const key = useRef(newIdempotencyKey());
@@ -259,7 +260,7 @@ function RaidConfirm({
         revengeRaidId: revenge && target.revengeRaidId ? target.revengeRaidId : undefined,
         idempotencyKey: key.current,
       });
-      await onDone(res.report);
+      await onDone(res.report, Boolean(res.refunded));
     } catch (e) {
       say(e instanceof Error ? e.message : 'The raid could not be sent.');
       key.current = newIdempotencyKey();
@@ -268,6 +269,14 @@ function RaidConfirm({
   }
 
   const hint = stance && target.intel ? target.intel.hint.find((h) => h.stance === stance)?.strength : null;
+  const withRevenge = revenge && Boolean(target.revengeRaidId);
+  const sureLoss =
+    stance !== null &&
+    target.intel !== null &&
+    me !== null &&
+    attackPower(me.player.levels.raid_camp, stancePct(stance, target.intel.mix, withRevenge)) <=
+      defensePower(target.intel.walls, target.intel.turrets);
+  const rookie = Boolean(me?.rookieUntil) && target.house;
   return (
     <Sheet title={`Raid ${target.name}`} onClose={onClose}>
       {target.shielded && target.shieldEndsAt ? (
@@ -290,7 +299,10 @@ function RaidConfirm({
                 type="button"
                 className={`btn stance${stance === s ? ' selected' : ''}`}
                 aria-pressed={stance === s}
-                onClick={() => setStance(s)}
+                onClick={() => {
+                  setStance(s);
+                  setConfirmLoss(false);
+                }}
               >
                 <strong>{STANCE_NAMES[s]}</strong>
                 <span>{STANCE_LINES[s]}</span>
@@ -304,7 +316,7 @@ function RaidConfirm({
                 const mix = target.intel!.mix;
                 return {
                   stance: s,
-                  attack: attackPower(me.player.levels.raid_camp, stancePct(s, mix, revenge && Boolean(target.revengeRaidId))),
+                  attack: attackPower(me.player.levels.raid_camp, stancePct(s, mix, withRevenge)),
                   best: stancePct(s, mix) >= 115,
                 };
               })}
@@ -318,8 +330,27 @@ function RaidConfirm({
               once)
             </label>
           )}
-          <button type="button" className="btn primary wide" disabled={!stance || busy || raidsLeft <= 0} onClick={send}>
-            {raidsLeft <= 0 ? 'No raids left today' : 'Send raid (uses 1 attempt)'}
+          {sureLoss && (
+            <p className="note warn">
+              Your attack with this stance is not higher than their last-known defense, so this raid will fail
+              {rookie ? '. As a new player you get the attempt back when you lose to an outpost.' : ' and use an attempt.'} Try another
+              stance, or upgrade your Raid Camp first.
+            </p>
+          )}
+          {!target.intel && <p className="note warn">You have not scouted this base, so you cannot see if you will win.</p>}
+          <button
+            type="button"
+            className="btn primary wide"
+            disabled={!stance || busy || raidsLeft <= 0}
+            onClick={() => {
+              if (sureLoss && !confirmLoss) {
+                setConfirmLoss(true);
+                return;
+              }
+              void send();
+            }}
+          >
+            {raidsLeft <= 0 ? 'No raids left today' : sureLoss && confirmLoss ? 'Send anyway' : sureLoss ? 'Send raid (likely to fail)' : 'Send raid (uses 1 attempt)'}
           </button>
         </>
       )}

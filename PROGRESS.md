@@ -47,3 +47,8 @@ Deploy note: the Cloudflare database needs `npx wrangler d1 migrations apply nod
 What changed: isometric SVG map (`src/web/iso.tsx`), tap-to-walk with a path preview, drag to pan, signal caches (`src/game/caches.ts`, migration `0003_caches.sql`, pickup inside the scout-move batch with a revision guard), day/night tint. The grid rules (4 directions, 8 moves, Manhattan range) are unchanged.
 Check: pass (lint, typecheck, 118 tests, raid smoke). Walked to a base and picked up caches in the practice build in a headless browser.
 Deploy note: run `npx wrangler d1 migrations apply nodehold --remote` again for 0003.
+
+## 2026-12-01 — v2 early-game safety net (V1.7–V1.10)
+What changed: sure-loss warning on the raid sheet, rookie retry against outposts, outpost loot floor and 4-hour outpost shield, Overclock (`POST /api/overclock`, migration `0004_overclock.sql`). Loot from real players is unchanged.
+Check: pass (lint, typecheck, 122 tests, raid smoke). Checked Overclock and the raid warning in the practice build.
+Deploy note: `npx wrangler d1 migrations apply nodehold --remote` covers 0004 too.
