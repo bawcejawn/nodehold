@@ -7,3 +7,4 @@ export * from './missions';
 export * from './caches';
 export * from './early';
 export * from './rank';
+export * from './replay';

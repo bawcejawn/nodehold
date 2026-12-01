@@ -280,28 +280,32 @@ p { margin: 0.5rem 0; }
 /* ---------- v2: raid replay and preview ---------- */
 .battle { position: relative; margin: 8px 0; padding: 8px; border-radius: 12px; border: 1px solid var(--line); background: radial-gradient(circle at 70% 50%, #10283a, #060b12); }
 .battle svg { display: block; width: 100%; height: auto; }
-.b-gridline { stroke: rgba(70, 214, 176, 0.08); stroke-width: 1; }
-.b-trace { stroke: rgba(70, 214, 176, 0.25); stroke-width: 2; stroke-dasharray: 4 6; }
-.b-wall { fill: none; stroke: var(--shield); stroke-width: 6; stroke-linecap: round; }
+.b-gridline { stroke: rgba(70, 214, 176, 0.1); stroke-width: 0.8; }
+.b-lane { stroke: rgba(255, 154, 92, 0.16); stroke-width: 1.5; stroke-dasharray: 3 5; }
+.b-wall { fill: none; stroke: var(--shield); stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(91, 168, 255, 0.5)); transition: opacity 0.2s; }
+.b-wall.hitting { stroke: #ffffff; animation: b-flash 0.18s linear infinite alternate; }
+.b-wall.broken { stroke: #ff7a59; opacity: 0.3; stroke-dasharray: 3 7; filter: none; }
+.b-turret-base { fill: #0b1a29; stroke: rgba(91, 168, 255, 0.6); stroke-width: 1; }
+.b-turret-body { fill: #1b3b5c; stroke: var(--shield); stroke-width: 1.2; }
+.b-barrel { stroke: #cfe6ff; stroke-width: 2.4; stroke-linecap: round; }
 .b-core { fill: #12304a; stroke: #7ff5d6; stroke-width: 2.5; }
 .b-core-dot { fill: #7ff5d6; }
-.b-unit { fill: var(--core); }
-.stance-strike .b-unit { fill: #ff9a5c; }
+.b-target.fallen .b-core { stroke: var(--core); fill: #3a1a10; }
+.b-target.fallen .b-core-dot { fill: var(--core); }
+.b-blast { fill: none; stroke: var(--core); stroke-width: 3; opacity: 0.7; }
+.b-unit { fill: #ff9a5c; stroke: #3a1206; stroke-width: 0.8; }
 .stance-siege .b-unit { fill: #f2b84b; }
 .stance-swarm .b-unit { fill: #ffd479; }
-.b-shot { fill: #fff3c4; opacity: 0; }
-.b-banner { font: 800 22px system-ui, sans-serif; letter-spacing: 0.12em; }
+.b-pop { fill: rgba(255, 220, 160, 0.5); stroke: #fff3c4; stroke-width: 1.5; }
+.b-bolt { fill: #e9f7ff; filter: drop-shadow(0 0 3px #7fc4ff); }
+.b-banner { font: 800 22px system-ui, sans-serif; letter-spacing: 0.12em; transform-box: fill-box; transform-origin: center; animation: b-pop 0.4s ease-out both; }
 .breached .b-banner { fill: var(--core); }
 .held .b-banner { fill: var(--shield); }
-.breached .b-wall { opacity: 0.25; }
-.breached .b-core { stroke: var(--core); }
-/* Final state is the default style; the animation plays from the start state into it. */
-.b-units { transform: translateX(120px); animation: b-advance 1.3s cubic-bezier(0.3, 0.7, 0.3, 1) both; }
-.held .b-units { transform: translateX(40px); animation-name: b-advance-held; animation-duration: 2.1s; }
-.b-shot { animation: b-shot 0.7s ease-in both; }
-.b-banner { animation: b-pop 0.4s ease-out 1.7s both; }
-.breached .b-wall { animation: b-break 0.5s ease-in 1.4s both; }
-.held .b-wall { animation: b-flash 0.5s ease-in-out 1.2s 2 both; }
+.stars { display: flex; justify-content: center; gap: 6px; margin: -4px 0 4px; min-height: 30px; }
+.star path { fill: #1b2636; stroke: #3a4a60; stroke-width: 1.2; }
+.star.on path { fill: var(--core); stroke: #fff0c2; }
+.stars:not(.show) .star { visibility: hidden; }
+.stars.show .star { animation: b-star 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
 .b-fill { height: 100%; border-radius: 999px; animation: b-grow 1.2s ease-out 0.2s both; }
 .b-fill.atk { background: linear-gradient(90deg, #c98a1c, var(--core)); }
 .b-fill.atk.wins { box-shadow: 0 0 10px rgba(242, 184, 75, 0.6); }
@@ -310,18 +314,13 @@ p { margin: 0.5rem 0; }
 .b-row { display: grid; grid-template-columns: 86px 1fr auto; gap: 8px; align-items: center; font-size: 0.85rem; }
 .b-row strong { font-variant-numeric: tabular-nums; min-width: 52px; text-align: right; }
 .b-track { height: 10px; border-radius: 999px; background: #0a1420; border: 1px solid var(--line); overflow: hidden; }
-.b-skip { position: absolute; top: 8px; right: 8px; min-height: 32px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(6, 11, 18, 0.8); cursor: pointer; font-size: 0.8rem; animation: b-hide 0s linear 2.4s both; }
-.battle.skipped *, .battle.skipped *::before { animation: none !important; }
-.preview { margin: 10px 0; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); }
-@keyframes b-advance { from { transform: translateX(0); } }
-@keyframes b-advance-held { 0% { transform: translateX(0); } 55% { transform: translateX(120px); } 100% { transform: translateX(40px); } }
-@keyframes b-shot { from { opacity: 1; transform: translateX(0); } 90% { opacity: 1; } to { opacity: 0; transform: translateX(150px); } }
-.b-banner { transform-box: fill-box; transform-origin: center; }
+.b-skip { position: absolute; top: 8px; right: 8px; min-height: 32px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(6, 11, 18, 0.8); cursor: pointer; font-size: 0.8rem; }
+
 @keyframes b-pop { from { opacity: 0; transform: scale(0.6); } }
-@keyframes b-break { from { opacity: 1; } }
-@keyframes b-flash { 50% { stroke: #ffffff; } }
+@keyframes b-flash { to { stroke: var(--shield); } }
 @keyframes b-grow { from { width: 0; } }
-@keyframes b-hide { to { visibility: hidden; } }
+@keyframes b-star { from { opacity: 0; transform: scale(0.2) rotate(-30deg); } }
+.star { transform-origin: center; }
 
 /* ---------- v2 Phase 2: isometric map ---------- */
 .iso-wrap { position: relative; }

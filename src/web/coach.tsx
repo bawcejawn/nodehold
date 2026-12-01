@@ -186,6 +186,7 @@ export function DrillSheet({ onClose }: { onClose: () => void }) {
             breached={result.winner === 'attacker'}
             attackerName="You"
             defenderName="the practice target"
+            seed={`drill-${runs.current}`}
           />
           {result.winner === 'attacker' ? (
             <>
