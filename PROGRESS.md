@@ -61,3 +61,8 @@ Deploy note: `npx wrangler d1 migrations apply nodehold --remote` covers 0005 to
 ## 2026-12-01 — v2 overhaul step 2: raids you can watch (O2.1–O2.3)
 What changed: `src/game/replay.ts` (battle script, stars), new `BattleScene` in `src/web/art.tsx`, replay styles. Combat math and rewards are unchanged; no migration.
 Check: pass (lint, typecheck, 142 tests, raid smoke). Watched Strike (win, 1 star), Swarm and Siege (held) drills in the practice build in a headless browser.
+
+## 2026-12-01 — v2 overhaul step 3: explore the Wastes (O3.1–O3.6)
+What changed: new Explore tab (`src/web/screens/World.tsx`), `src/game/world.ts`, `src/game/campaign.ts`, `src/worker/routes/campaign.ts`, migration `0006_campaign.sql`. The Map tab is now labelled Raid. The guide card is hidden on Explore so the world fills the screen.
+Check: pass (lint, typecheck, 156 tests, raid smoke). Walked the road, beat gym 1 for 3 stars and saw gym 2 open in the practice build in a headless browser.
+Deploy note: `npx wrangler d1 migrations apply nodehold --remote` covers 0006 too.
