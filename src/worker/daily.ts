@@ -5,6 +5,7 @@ import {
   type DailyCounters,
   MISSIONS_PER_DAY,
   bonusRewardCore,
+  cacheTiles,
   BONUS_REWARD_PULSE,
   MISSION_REWARD_PULSE,
   emptyCounters,
@@ -78,3 +79,14 @@ export function dailyView(periodId: string, daily: DailyRow, nodeCoreLevel: numb
 }
 
 export type DailyView = ReturnType<typeof dailyView>;
+
+/** Today's signal caches this player has not picked up yet. */
+export async function remainingCaches(db: D1Database, p: { id: string; x: number; y: number }, periodId: string, blocked: ReadonlySet<string>) {
+  const tiles = cacheTiles(p.id, periodDay(periodId), { x: p.x, y: p.y }, blocked);
+  const got = await db
+    .prepare('SELECT x, y FROM cache_pickups WHERE player_id = ? AND period_id = ?')
+    .bind(p.id, periodId)
+    .all<{ x: number; y: number }>();
+  const taken = new Set(got.results.map((g) => `${g.x},${g.y}`));
+  return tiles.filter((t) => !taken.has(`${t.x},${t.y}`));
+}

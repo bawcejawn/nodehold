@@ -68,7 +68,7 @@ export function coachStep(me: MeResponse): CoachStep | null {
     return {
       id: 'scout',
       title: 'Scout a base',
-      body: 'Open the Map. Your scout is the gold dot. Tap a glowing tile next to it (or use the arrows) to walk next to another base. That reveals its Walls and Turrets.',
+      body: 'Open the Map. Your scout is the gold drone. Tap a base to plan a walk next to it, then tap Walk. Arriving next to a base reveals its Walls and Turrets.',
       screen: 'map',
     };
   if (!raided)

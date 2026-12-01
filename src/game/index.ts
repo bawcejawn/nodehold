@@ -4,3 +4,4 @@ export * from './combat';
 export * from './rules';
 export * from './cosmetics';
 export * from './missions';
+export * from './caches';

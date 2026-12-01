@@ -4,21 +4,33 @@ import { attackPower, defensePower, stancePct } from '../../game';
 import { PowerPreview } from '../art';
 import { Sheet } from '../chrome';
 import { STANCE_LINES } from '../copy';
-import { MIX_NAMES, STANCE_NAMES, localTime } from '../format';
+import { MIX_NAMES, STANCE_NAMES, localTime, n } from '../format';
 import { useGame } from '../game';
+import { IsoMap, type Tile, ZOOMS, nightLevel, walkPath } from '../iso';
 import { RaidResult } from './RaidResult';
 
-const SIZES = [18, 28, 40];
+type Dir = 'n' | 's' | 'e' | 'w';
+
+interface MoveResponse {
+  scout: { x: number; y: number; movesLeft: number };
+  newlyScouted: number;
+  cache: { core: number; coreKept: number; pulse: number } | null;
+}
+
+function dirTo(a: Tile, b: Tile): Dir {
+  if (b.x > a.x) return 'e';
+  if (b.x < a.x) return 'w';
+  return b.y > a.y ? 's' : 'n';
+}
 
 export function MapScreen() {
-  const { refresh, say, me } = useGame();
+  const { refresh, say, me, serverNow } = useGame();
   const [map, setMap] = useState<MapResponse | null>(null);
   const [zoom, setZoom] = useState(1);
   const [target, setTarget] = useState<MapBase | null>(null);
   const [result, setResult] = useState<RaidResponse['report'] | null>(null);
+  const [plan, setPlan] = useState<Tile[]>([]);
   const [busy, setBusy] = useState(false);
-  const scroller = useRef<HTMLDivElement>(null);
-  const centered = useRef(false);
 
   const load = useCallback(async () => {
     const m = await api<MapResponse>('GET', '/map');
@@ -30,113 +42,121 @@ export function MapScreen() {
     load().catch((e: unknown) => say(e instanceof Error ? e.message : 'Could not load the map.'));
   }, [load, say]);
 
-  const tile = SIZES[zoom] as number;
-
-  // Center on the scout the first time, and after zooming.
-  useEffect(() => {
-    if (!map || !scroller.current) return;
-    const el = scroller.current;
-    el.scrollLeft = map.scout.x * tile - el.clientWidth / 2 + tile / 2;
-    el.scrollTop = map.scout.y * tile - el.clientHeight / 2 + tile / 2;
-    centered.current = true;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map?.sectorId, tile]);
-
-  async function move(dir: 'n' | 's' | 'e' | 'w') {
-    if (busy) return;
+  /** Walk a list of tiles one move at a time, so the scout glides across the map. */
+  async function walk(tiles: Tile[]) {
+    if (!map || busy || tiles.length === 0) return;
     setBusy(true);
+    setPlan([]);
+    let from: Tile = { x: map.scout.x, y: map.scout.y };
+    let scouted = 0;
+    let core = 0;
+    let lost = 0;
+    let pulse = 0;
+    let caches = 0;
     try {
-      const res = await api<{ scouted: string[] }>('POST', '/scout/move', { dir });
-      await load();
-      await refresh();
-      if (res.scouted.length > 0) say(`Scouted ${res.scouted.length} base${res.scouted.length > 1 ? 's' : ''}. Intel lasts 6 hours.`);
+      for (const t of tiles) {
+        const res = await api<MoveResponse>('POST', '/scout/move', { dir: dirTo(from, t) });
+        from = t;
+        scouted += res.newlyScouted;
+        if (res.cache) {
+          caches += 1;
+          core += res.cache.coreKept;
+          lost += res.cache.core - res.cache.coreKept;
+          pulse += res.cache.pulse;
+        }
+        setMap((m) =>
+          m
+            ? {
+                ...m,
+                scout: res.scout,
+                caches: m.caches.filter((c) => !(c.x === t.x && c.y === t.y)),
+              }
+            : m,
+        );
+      }
     } catch (e) {
       say(e instanceof Error ? e.message : 'Could not move.');
     } finally {
+      await Promise.all([load(), refresh()]).catch(() => undefined);
       setBusy(false);
     }
+    const bits: string[] = [];
+    if (caches > 0) bits.push(`Picked up ${caches} signal cache${caches > 1 ? 's' : ''}: +${n(core)} Core, +${pulse} Pulse${lost > 0 ? ` (${n(lost)} Core lost, Vault full)` : ''}.`);
+    if (scouted > 0) bits.push(`Scouted ${scouted} base${scouted > 1 ? 's' : ''}. Intel lasts 6 hours.`);
+    if (bits.length > 0) say(bits.join(' '));
   }
 
-  function tap(x: number, y: number) {
+  function planTo(dest: Tile, stopShort: boolean) {
     if (!map) return;
-    const base = map.bases.find((b) => b.x === x && b.y === y);
-    const dx = x - map.scout.x;
-    const dy = y - map.scout.y;
-    if (base && !base.isYou && base.inRange) {
-      setTarget(base);
+    let path = walkPath(map.scout.x, map.scout.y, dest.x, dest.y);
+    if (stopShort) path = path.slice(0, -1);
+    if (path.length === 0) return;
+    if (path.length === 1 && !stopShort) {
+      if (map.scout.movesLeft <= 0) say('Your scout is out of moves until the daily reset (midnight UTC).');
+      else void walk(path);
       return;
     }
-    if (Math.abs(dx) + Math.abs(dy) === 1) {
-      if (map.scout.movesLeft <= 0) {
-        say('Your scout is out of moves until the daily reset (midnight UTC).');
-        return;
-      }
-      void move(dx === 1 ? 'e' : dx === -1 ? 'w' : dy === 1 ? 's' : 'n');
+    setPlan(path);
+  }
+
+  function onTile(t: Tile) {
+    if (!map || busy) return;
+    const base = map.bases.find((b) => b.x === t.x && b.y === t.y);
+    if (base) return onBase(base);
+    if (t.x === map.scout.x && t.y === map.scout.y) {
+      setPlan([]);
       return;
     }
-    if (base?.isYou) {
+    planTo(t, false);
+  }
+
+  function onBase(b: MapBase) {
+    if (!map || busy) return;
+    if (b.isYou) {
       say('This is your home node.');
       return;
     }
-    say('Move closer.');
+    if (b.inRange) {
+      setPlan([]);
+      setTarget(b);
+      return;
+    }
+    planTo(b, true);
   }
 
   function onKey(e: KeyboardEvent<HTMLDivElement>) {
-    const dirs: Record<string, 'n' | 's' | 'e' | 'w'> = { ArrowUp: 'n', ArrowDown: 's', ArrowLeft: 'w', ArrowRight: 'e' };
+    const dirs: Record<string, Dir> = { ArrowUp: 'n', ArrowDown: 's', ArrowLeft: 'w', ArrowRight: 'e' };
     const d = dirs[e.key];
-    if (d && e.target === e.currentTarget) {
+    if (d && e.target === e.currentTarget && map) {
       e.preventDefault();
-      void move(d);
+      move(d);
     }
+  }
+
+  function move(d: Dir) {
+    if (!map) return;
+    const t = { x: map.scout.x + (d === 'e' ? 1 : d === 'w' ? -1 : 0), y: map.scout.y + (d === 's' ? 1 : d === 'n' ? -1 : 0) };
+    if (t.x < 0 || t.y < 0 || t.x >= map.size || t.y >= map.size) {
+      say('That is the edge of the sector.');
+      return;
+    }
+    if (map.scout.movesLeft <= 0) {
+      say('Your scout is out of moves until the daily reset (midnight UTC).');
+      return;
+    }
+    void walk([t]);
   }
 
   if (!map || !me) return <p className="muted">Loading the map…</p>;
 
-  const byTile = new Map(map.bases.map((b) => [`${b.x},${b.y}`, b]));
-  const landmarkAt = new Map(map.landmarks.map((l) => [`${l.x},${l.y}`, l]));
-  const cells = [];
-  for (let y = 0; y < map.size; y++) {
-    for (let x = 0; x < map.size; x++) {
-      const b = byTile.get(`${x},${y}`);
-      const l = landmarkAt.get(`${x},${y}`);
-      const isScout = map.scout.x === x && map.scout.y === y;
-      const adjacent = Math.abs(map.scout.x - x) + Math.abs(map.scout.y - y) === 1;
-      const cls = ['cell'];
-      if (b?.isYou) cls.push('home');
-      else if (b) cls.push(b.shielded ? 'base shielded' : 'base');
-      if (b?.inRange) cls.push('in-range');
-      if (b?.revengeRaidId) cls.push('revenge');
-      if (l) cls.push('landmark');
-      if (adjacent && map.scout.movesLeft > 0) cls.push('step');
-      let label = `Tile ${x}, ${y}`;
-      if (b) label = b.isYou ? 'Your home node' : `${b.name}${b.shielded ? ', shielded' : ''}${b.inRange ? ', in range' : ''}${b.revengeRaidId ? ', Revenge available' : ''}`;
-      if (l) label = `${l.name}, featured producer landmark`;
-      if (isScout) label += ', your scout is here';
-      cells.push(
-        <button
-          key={`${x},${y}`}
-          type="button"
-          className={cls.join(' ')}
-          style={{ width: tile, height: tile }}
-          onClick={() => tap(x, y)}
-          aria-label={label}
-          tabIndex={b || adjacent ? 0 : -1}
-        >
-          {b && <span className="node-mark" aria-hidden="true" />}
-          {l && !b && <span className="landmark-mark" aria-hidden="true">★</span>}
-          {isScout && <span className="scout-mark" aria-hidden="true" />}
-        </button>,
-      );
-    }
-  }
-
+  const tooFar = plan.length > map.scout.movesLeft;
   return (
     <>
       <div className="map-head">
         <h1 className="screen-title">Sector {map.sectorId}</h1>
         <p className="muted">
           Scout moves left: <strong>{map.scout.movesLeft}</strong>/8 · Raid range: <strong>{map.range}</strong> · Raids left:{' '}
-          <strong>{map.raidsLeft}</strong>
+          <strong>{map.raidsLeft}</strong> · Caches: <strong>{map.caches.length}</strong>
         </p>
       </div>
       <div className="map-tools">
@@ -148,29 +168,53 @@ export function MapScreen() {
         </div>
         <div className="zoom" role="group" aria-label="Zoom">
           <button type="button" className="btn small" onClick={() => setZoom((z) => Math.max(0, z - 1))} disabled={zoom === 0} aria-label="Zoom out">−</button>
-          <button type="button" className="btn small" onClick={() => setZoom((z) => Math.min(SIZES.length - 1, z + 1))} disabled={zoom === SIZES.length - 1} aria-label="Zoom in">+</button>
+          <button type="button" className="btn small" onClick={() => setZoom((z) => Math.min(ZOOMS.length - 1, z + 1))} disabled={zoom === ZOOMS.length - 1} aria-label="Zoom in">+</button>
         </div>
       </div>
-      <div
-        className="map-scroll"
-        ref={scroller}
-        tabIndex={0}
-        onKeyDown={onKey}
-        aria-label="Sector map. Use the arrow keys to move your scout."
-      >
-        <div className="map-grid" style={{ gridTemplateColumns: `repeat(${map.size}, ${tile}px)` }}>
-          {cells}
-        </div>
+      <div className="iso-wrap">
+        <IsoMap
+          map={map}
+          zoom={zoom}
+          path={plan}
+          caches={map.caches}
+          night={nightLevel(me.resetAt - serverNow())}
+          onTile={onTile}
+          onBase={onBase}
+          onKey={onKey}
+        />
+        {plan.length > 0 && (
+          <div className="walk-bar" role="group" aria-label="Planned walk">
+            <span>
+              {tooFar
+                ? `${plan.length} steps away. You have ${map.scout.movesLeft} moves left today.`
+                : `Walk ${plan.length} tile${plan.length > 1 ? 's' : ''} (uses ${plan.length} of ${map.scout.movesLeft} moves)`}
+            </span>
+            <div className="row-buttons">
+              <button type="button" className="btn small" onClick={() => setPlan([])}>
+                Cancel
+              </button>
+              <button type="button" className="btn small primary" disabled={tooFar || busy} onClick={() => walk(plan)}>
+                Walk
+              </button>
+            </div>
+          </div>
+        )}
       </div>
       <ul className="legend" aria-label="Map legend">
         <li><span className="lg home" /> You</li>
         <li><span className="lg scout" /> Scout</li>
         <li><span className="lg base" /> Neighbor</li>
+        <li><span className="lg house" /> Outpost (computer)</li>
+        <li><span className="lg in-range" /> In range</li>
         <li><span className="lg shielded" /> Shielded</li>
-        <li><span className="lg landmark">★</span> Sponsor landmark</li>
         <li><span className="lg revenge" /> Revenge</li>
+        <li><span className="lg cache" /> Signal cache (+{n(map.cacheRewardCore)} Core)</li>
+        <li><span className="lg landmark" /> Relay tower</li>
       </ul>
-      <p className="muted small">Tap a tile next to your scout to move. Tap a base in range to raid it.</p>
+      <p className="muted small">
+        Tap any tile to plan a walk, then tap Walk. Walking next to a base scouts it. Tap a base with a gold ring to raid it. Drag or
+        swipe to look around.
+      </p>
       {target && (
         <RaidConfirm
           target={target}

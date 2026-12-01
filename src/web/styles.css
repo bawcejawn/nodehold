@@ -322,3 +322,73 @@ p { margin: 0.5rem 0; }
 @keyframes b-flash { 50% { stroke: #ffffff; } }
 @keyframes b-grow { from { width: 0; } }
 @keyframes b-hide { to { visibility: hidden; } }
+
+/* ---------- v2 Phase 2: isometric map ---------- */
+.iso-wrap { position: relative; }
+.iso-scroll {
+  height: min(62vh, 560px); overflow: auto; border: 1px solid var(--line); border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 40%, #0f2433 0%, #060b12 75%); overscroll-behavior: contain; cursor: grab;
+  touch-action: pan-x pan-y;
+}
+.iso-scroll.dragging { cursor: grabbing; }
+.iso-map { display: block; user-select: none; }
+.iso-tile { fill: #0c1a26; stroke: rgba(70, 214, 176, 0.13); stroke-width: 1; }
+.iso-tile.alt { fill: #0e1e2c; }
+.iso-trace { stroke: rgba(70, 214, 176, 0.35); stroke-width: 1.6; stroke-linecap: round; }
+.iso-pad { fill: rgba(70, 214, 176, 0.5); }
+.iso-chip { fill: #142c3c; stroke: rgba(108, 196, 255, 0.35); stroke-width: 1; }
+.iso-step { fill: rgba(70, 214, 176, 0.22); stroke: rgba(70, 214, 176, 0.7); stroke-width: 1.2; }
+.iso-reach { fill: rgba(70, 214, 176, 0.45); }
+.iso-range { fill: rgba(242, 184, 75, 0.05); stroke: rgba(242, 184, 75, 0.45); stroke-width: 1.2; stroke-dasharray: 5 5; }
+.iso-path { fill: none; stroke: var(--core); stroke-width: 3; stroke-dasharray: 2 7; stroke-linecap: round; stroke-linejoin: round; animation: iso-march 0.8s linear infinite; }
+@keyframes iso-march { to { stroke-dashoffset: -9; } }
+
+.iso-base { cursor: pointer; }
+.iso-base:focus { outline: none; }
+.iso-base:focus-visible .face-t { stroke: var(--focus); stroke-width: 3; }
+.iso-base .face-l { fill: #2d3c58; }
+.iso-base .face-r { fill: #3c4f72; }
+.iso-base .face-t { fill: #5a6f96; stroke: rgba(255, 255, 255, 0.15); }
+.iso-base .base-core { fill: #b9c6e4; }
+.iso-base.house .face-l { fill: #3a2d55; }
+.iso-base.house .face-r { fill: #4d3c70; }
+.iso-base.house .face-t { fill: #6c5a94; }
+.iso-base.house .base-core { fill: var(--pulse); }
+.iso-base.you .face-l { fill: #136a58; }
+.iso-base.you .face-r { fill: #1d8e75; }
+.iso-base.you .face-t { fill: #46d6b0; }
+.iso-base.you .base-core { fill: #e9fff8; filter: drop-shadow(0 0 6px #46d6b0); }
+.base-ring { fill: none; stroke: var(--core); stroke-width: 2.5; animation: ring-pulse 1.8s ease-in-out infinite; }
+.iso-base.revenge .base-ring { stroke: var(--revenge); }
+@keyframes ring-pulse { 50% { stroke-opacity: 0.35; } }
+.base-dome { fill: rgba(108, 196, 255, 0.14); stroke: rgba(108, 196, 255, 0.7); stroke-width: 1.4; }
+.iso-label { font: 600 11px system-ui, sans-serif; fill: #c9d6ee; paint-order: stroke; stroke: #060b12; stroke-width: 3px; pointer-events: none; }
+.iso-label.you { fill: var(--accent); font-weight: 800; }
+.iso-label.landmark { fill: var(--core); }
+
+.relay-ring { fill: none; stroke: var(--core); stroke-width: 1.5; stroke-opacity: 0.6; }
+.relay-mast { fill: #6b5a2c; stroke: var(--core); stroke-width: 1; }
+.relay-light { fill: var(--core); filter: drop-shadow(0 0 6px #f2b84b); animation: relay-blink 2.4s ease-in-out infinite; }
+@keyframes relay-blink { 50% { opacity: 0.35; } }
+
+.cache-shadow { fill: rgba(183, 155, 255, 0.25); }
+.cache-gem { fill: var(--pulse); stroke: #efe6ff; stroke-width: 1; filter: drop-shadow(0 0 6px #b79bff); animation: cache-bob 2.2s ease-in-out infinite; }
+@keyframes cache-bob { 50% { transform: translateY(-3px); } }
+
+.iso-scout { transition: transform 0.35s ease; }
+.scout-shadow { fill: rgba(0, 0, 0, 0.45); }
+.scout-body { fill: var(--core); stroke: #fff1c9; stroke-width: 1.2; filter: drop-shadow(0 0 6px #f2b84b); }
+.scout-eye { fill: #1a1206; }
+.scout-bob { animation: scout-bob 1.6s ease-in-out infinite; }
+@keyframes scout-bob { 50% { transform: translateY(-3px); } }
+.iso-night { fill: #020611; }
+
+.walk-bar {
+  position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px;
+  padding: 8px 10px; border-radius: 12px; border: 1px solid var(--core); background: rgba(6, 11, 18, 0.94); font-size: 0.9rem;
+}
+.walk-bar .row-buttons { margin: 0; }
+.lg.house { background: #6c5a94; }
+.lg.in-range { background: transparent; box-shadow: inset 0 0 0 2px var(--core); border-radius: 50%; }
+.lg.cache { background: var(--pulse); transform: rotate(45deg) scale(0.8); border-radius: 2px; }
+.lg.landmark { background: var(--core); width: 4px; height: 14px; border-radius: 2px; }
