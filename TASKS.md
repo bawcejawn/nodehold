@@ -107,3 +107,9 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O3.5 Data shards: 12 a day (3 per zone), hidden off the road, 25 Core x Node Core each (`POST /api/world/shards/:index/collect`).
 - [x] O3.6 Gyms point back to the base: the Raid Camp level you need, and a "Power up my node" button after loot.
 - Migration 0006 (`campaign_progress`, `campaign_energy`, `world_shards`). The old sector map stays as the Raid tab for player raids.
+
+## v2 Overhaul step 4 — Upgrades with choices (Carl, 2026-12-01: "unlimited upgrade... got boring after about 30 seconds")
+
+- [x] O4.1 Node mods (`src/game/perks.ts`): every new level 2 to 8 of Raid Camp, Walls or Turrets offers a pick of two permanent mods (Overdrive or Salvager; Hardened plating or Deep vault; Targeting AI or Counter-battery). Picks stack.
+- [x] O4.2 Mods are real: attack in raids, the drill and gyms; defense and safe Core when raided; more Core from gyms, shards and outposts (never from players). Map intel and previews include them (`POST /api/mods`, migration 0007).
+- [x] O4.3 Mod picker opens right after the upgrade (before the rank-up), a Node power card on Base, and a mod list in each building's sheet.

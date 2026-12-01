@@ -15,9 +15,12 @@ import {
   periodDay,
   resolveDrill,
   vaultCapacity,
+  MODS,
+  isModBuilding,
+  modBonuses,
 } from '../../game';
 import { ApiError, checkRevision, loadLive, readJson } from '../common';
-import { loadDaily, loadDrillDone, loadMilestones, loadOverclockAt } from '../daily';
+import { loadDaily, loadDrillDone, loadMilestones, loadMods, loadOverclockAt } from '../daily';
 import { levelOf } from '../view';
 import type { AppEnv } from '../env';
 import { StaleRevisionError, guardStatement, runGuardedBatch, updatePlayerStatement } from '../player';
@@ -81,7 +84,7 @@ missions.post('/drill', async (c) => {
   if (!isStance(body.stance)) throw new ApiError(400, 'bad_stance', 'Pick Strike, Siege or Swarm.');
   const db = c.env.DB;
   const { row, live } = await loadLive(c, true);
-  const outcome = resolveDrill(live.raid_camp_lvl, body.stance);
+  const outcome = resolveDrill(live.raid_camp_lvl, body.stance, modBonuses(await loadMods(db, live.id)).attackPct);
   const already = await loadDrillDone(db, live.id);
   let rewardCore = 0;
   if (outcome.winner === 'attacker' && !already) {
@@ -195,4 +198,25 @@ missions.post('/rank/claim', async (c) => {
   const pulse = pending.reduce((s, r) => s + rankRewardPulse(r), 0);
   const paid = await payMilestones(c, pending.map((r) => `rank:${r}`), core, pulse, row, live);
   return c.json({ ok: true, ranks: pending, ...paid });
+});
+
+/** POST /api/mods { building, level, choice }: pick a node mod for a level you have reached. Permanent. */
+missions.post('/mods', async (c) => {
+  const body = await readJson(c);
+  const { building, level, choice } = body;
+  if (typeof building !== 'string' || !isModBuilding(building)) throw new ApiError(400, 'bad_building', 'That building has no mods.');
+  if (typeof level !== 'number' || !Number.isInteger(level) || level < 2) throw new ApiError(400, 'bad_level', 'Pick a level from 2 up.');
+  if (choice !== 0 && choice !== 1) throw new ApiError(400, 'bad_choice', 'Pick one of the two mods.');
+  const { live } = await loadLive(c);
+  if (levelOf(live, building) < level) throw new ApiError(400, 'not_reached', 'Upgrade the building to that level first.');
+  try {
+    await c.env.DB.prepare('INSERT INTO mods (player_id, building, level, choice, at) VALUES (?, ?, ?, ?, ?)')
+      .bind(live.id, building, level, choice, c.var.now)
+      .run();
+  } catch (err) {
+    if (String(err).includes('UNIQUE')) throw new ApiError(400, 'picked', 'You already picked a mod for that level.');
+    throw err;
+  }
+  const mod = MODS[building][choice];
+  return c.json({ ok: true, building, level, choice, mod: { id: mod.id, name: mod.name, text: mod.text } });
 });

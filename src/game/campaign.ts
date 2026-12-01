@@ -65,9 +65,9 @@ export interface CampaignOutcome {
   stars: number;
 }
 
-export function resolveCampaign(raidCampLevel: number, stance: Stance, stage: number): CampaignOutcome {
+export function resolveCampaign(raidCampLevel: number, stance: Stance, stage: number, attackBonusPct = 0): CampaignOutcome {
   const s = campaignStage(stage);
-  const attack = attackPower(raidCampLevel, stancePct(stance, s.mix));
+  const attack = Math.floor((attackPower(raidCampLevel, stancePct(stance, s.mix)) * (100 + attackBonusPct)) / 100);
   const winner = attack > s.defense ? 'attacker' : 'defender';
   return { winner, attack, defense: s.defense, mix: s.mix, stars: raidStars(attack, s.defense, winner === 'attacker') };
 }

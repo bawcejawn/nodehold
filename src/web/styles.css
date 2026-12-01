@@ -525,3 +525,24 @@ body.shake .app { animation: shake 0.4s; }
   .world-layer, .scout { transition: none; }
   .scout.walking .scout-body, .shard-gem, .gym-open::before, .pylon-light, .gate-beam { animation: none; }
 }
+
+/* ---------- Node mods ---------- */
+.mod-head { display: flex; gap: 12px; align-items: center; color: var(--accent); }
+.mod-head p { color: var(--text); margin: 0; }
+.mod-options { display: grid; gap: 10px; margin: 12px 0; }
+.mod-card { display: grid; gap: 4px; text-align: left; padding: 14px; border-radius: 12px; border: 1px solid var(--accent); background: linear-gradient(160deg, #12304a, #0a1420); color: var(--text); cursor: pointer; font-size: 0.95rem; box-shadow: 0 0 0 0 rgba(70, 214, 176, 0.4); animation: mod-glow 2s ease-in-out infinite; }
+.mod-card strong { font-size: 1.1rem; color: #7ff5d6; }
+.mod-card:hover, .mod-card:focus-visible { transform: translateY(-1px); border-color: #a5ffe9; }
+.mod-card:disabled { opacity: 0.6; cursor: wait; }
+.mod-list h3 { font-size: 0.95rem; margin: 12px 0 6px; }
+.mod-list ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: 0.85rem; }
+.mod-list li { display: flex; gap: 10px; }
+.mod-list li > span:first-child { min-width: 36px; color: var(--muted); }
+.mod-list li.picked strong { color: #7ff5d6; }
+.mod-list li.waiting em { color: var(--core); }
+.node-power { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--panel); display: grid; gap: 10px; }
+.np-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 12px; font-size: 0.85rem; }
+.np-row strong { color: #7ff5d6; }
+.mod-cta { animation: mod-glow 1.6s ease-in-out infinite; }
+@keyframes mod-glow { 50% { box-shadow: 0 0 14px 2px rgba(70, 214, 176, 0.45); } }
+@media (prefers-reduced-motion: reduce) { .mod-card, .mod-cta { animation: none; } }

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BootSequence, RankUp, useShowBoot } from './boot';
 import { Coach } from './coach';
 import { FxLayer } from './fx';
+import { ModPicker } from './mods';
 import { useGame } from './game';
 import { BaseScreen } from './screens/Base';
 import { FirstRun } from './screens/FirstRun';
@@ -19,6 +20,20 @@ export function App() {
   const [rankOpen, setRankOpen] = useState(false);
   const lastPending = useRef<number | null>(null);
   const pending = me?.rank.pending.length ?? 0;
+  const [modOpen, setModOpen] = useState(false);
+  const lastMods = useRef<number | null>(null);
+  const modsPending = me?.mods.pending.length ?? 0;
+
+  // A new building level with a mod opens the picker first; the rank-up waits.
+  useEffect(() => {
+    if (lastMods.current !== null && modsPending > lastMods.current) setModOpen(true);
+    lastMods.current = modsPending;
+  }, [modsPending]);
+  useEffect(() => {
+    const open = () => setModOpen(true);
+    window.addEventListener('nodehold:mods', open);
+    return () => window.removeEventListener('nodehold:mods', open);
+  }, []);
 
   // Open the rank-up celebration whenever a new rank is reached.
   useEffect(() => {
@@ -65,7 +80,8 @@ export function App() {
       </main>
       <BottomNav />
       {showHowItWorks && <HowItWorks onClose={() => setShowHowItWorks(false)} />}
-      {rankOpen && !showBoot && <RankUp onClose={() => setRankOpen(false)} />}
+      {modOpen && !showBoot && modsPending > 0 && <ModPicker onClose={() => setModOpen(false)} />}
+      {rankOpen && !showBoot && !(modOpen && modsPending > 0) && <RankUp onClose={() => setRankOpen(false)} />}
       {showBoot && <BootSequence onDone={hideBoot} />}
       <FxLayer />
       <Toast />

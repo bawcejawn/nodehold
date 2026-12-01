@@ -1,3 +1,4 @@
+import type { ModBuilding } from '../game';
 import { PRACTICE } from './practice/mode';
 
 // Thin client for the Nodehold API. The server decides every outcome.
@@ -64,6 +65,11 @@ export interface MeResponse {
   overclock: { readyAt: number; core: number };
   rookieUntil: number | null;
   introDone: boolean;
+  mods: {
+    picks: { building: ModBuilding; level: number; choice: 0 | 1 }[];
+    pending: { building: ModBuilding; level: number }[];
+    bonuses: { attackPct: number; defensePct: number; salvagePct: number; protectPct: number };
+  };
   rank: { rank: number; pending: number[]; pendingCore: number; pendingPulse: number; nextReward: number };
   player: {
     id: string;
@@ -161,6 +167,7 @@ export interface MapBase {
     turrets: number;
     nodeCore: number;
     mix: 'walls_heavy' | 'turrets_heavy' | 'balanced';
+    defenseBonusPct: number;
     stockpile: 'light' | 'fair' | 'heavy';
     shielded: boolean;
     expiresAt: number;

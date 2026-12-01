@@ -9,6 +9,7 @@ import {
   WORLD_H,
   WORLD_W,
   attackPower,
+  boosted,
   buildWorld,
   findPath,
   gymStageAt,
@@ -47,6 +48,8 @@ interface CampaignResponse {
   shards: { index: number; x: number; y: number }[];
   shardCore: number;
   raidCampLevel: number;
+  attackBonusPct: number;
+  salvagePct: number;
 }
 
 interface AttackResponse {
@@ -490,7 +493,7 @@ function GymSheet({
 }) {
   const { say, go } = useGame();
   // The Raid Camp level that beats this gym with its best stance, for the "power up" hint.
-  const needLevel = [1, 2, 3, 4, 5, 6, 7, 8].find((l) => STANCES.some((s) => attackPower(l, stancePct(s, gym.mix)) > gym.defense)) ?? 8;
+  const needLevel = [1, 2, 3, 4, 5, 6, 7, 8].find((l) => STANCES.some((s) => boosted(attackPower(l, stancePct(s, gym.mix)), data.attackBonusPct) > gym.defense)) ?? 8;
   const powerUp = (
     <button type="button" className="btn wide" onClick={() => go('base')}>
       Power up my node
@@ -500,7 +503,7 @@ function GymSheet({
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<AttackResponse | null>(null);
   const runs = useRef(0);
-  const rows = STANCES.map((s) => ({ stance: s, attack: attackPower(data.raidCampLevel, stancePct(s, gym.mix)), best: false }));
+  const rows = STANCES.map((s) => ({ stance: s, attack: boosted(attackPower(data.raidCampLevel, stancePct(s, gym.mix)), data.attackBonusPct), best: false }));
   const top = Math.max(...rows.map((r) => r.attack));
   for (const r of rows) r.best = r.attack === top && rows.filter((x) => x.attack === top).length === 1;
 

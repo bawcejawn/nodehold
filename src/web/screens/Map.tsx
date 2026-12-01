@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { api, newIdempotencyKey, type MapBase, type MapResponse, type RaidResponse, type Stance } from '../api';
-import { attackPower, defensePower, stancePct } from '../../game';
+import { attackPower, boosted, defensePower, stancePct } from '../../game';
 import { PowerPreview } from '../art';
 import { Sheet } from '../chrome';
 import { STANCE_LINES } from '../copy';
@@ -274,8 +274,8 @@ function RaidConfirm({
     stance !== null &&
     target.intel !== null &&
     me !== null &&
-    attackPower(me.player.levels.raid_camp, stancePct(stance, target.intel.mix, withRevenge)) <=
-      defensePower(target.intel.walls, target.intel.turrets);
+    boosted(attackPower(me.player.levels.raid_camp, stancePct(stance, target.intel.mix, withRevenge)), me.mods.bonuses.attackPct) <=
+      boosted(defensePower(target.intel.walls, target.intel.turrets), target.intel.defenseBonusPct);
   const rookie = Boolean(me?.rookieUntil) && target.house;
   return (
     <Sheet title={`Raid ${target.name}`} onClose={onClose}>
@@ -311,12 +311,12 @@ function RaidConfirm({
           </fieldset>
           {target.intel && me && (
             <PowerPreview
-              defense={defensePower(target.intel.walls, target.intel.turrets)}
+              defense={boosted(defensePower(target.intel.walls, target.intel.turrets), target.intel.defenseBonusPct)}
               rows={(['strike', 'siege', 'swarm'] as const).map((s) => {
                 const mix = target.intel!.mix;
                 return {
                   stance: s,
-                  attack: attackPower(me.player.levels.raid_camp, stancePct(s, mix, withRevenge)),
+                  attack: boosted(attackPower(me.player.levels.raid_camp, stancePct(s, mix, withRevenge)), me.mods.bonuses.attackPct),
                   best: stancePct(s, mix) >= 115,
                 };
               })}

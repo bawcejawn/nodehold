@@ -15,6 +15,10 @@ import {
   scoutRange,
   vaultCapacity,
   vaultProtectPct,
+  type ModPick,
+  modBonuses,
+  pendingMods,
+  protectWithMods,
 } from '../game';
 import { activeShieldEndsAt, type ScoutRow, resetInfo, scoutMovesLeft } from './common';
 import type { Env } from './env';
@@ -28,6 +32,7 @@ export interface MeExtras {
   drillDone: boolean;
   overclockAt: number;
   milestones: Set<string>;
+  mods: ModPick[];
 }
 
 export function levelOf(p: PlayerRow, type: BuildingType): number {
@@ -66,6 +71,11 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
       };
     })(),
     rookieUntil: p.created_at + ROOKIE_MS > now ? p.created_at + ROOKIE_MS : null,
+    mods: {
+      picks: extras.mods,
+      pending: pendingMods(Object.fromEntries(BUILDING_TYPES.map((t) => [t, levelOf(p, t)])) as Record<BuildingType, number>, extras.mods),
+      bonuses: modBonuses(extras.mods),
+    },
     player: {
       id: p.id,
       name: p.display_name,
@@ -80,7 +90,7 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
       corePerHour: generatorCorePerHour(p.generator_lvl),
       pulsePerHour: beaconPulsePerHour(p.pulse_beacon_lvl),
       boostBp: boosts,
-      vault: { capacity: vaultCapacity(p.vault_lvl), protectPct: vaultProtectPct(p.vault_lvl) },
+      vault: { capacity: vaultCapacity(p.vault_lvl), protectPct: protectWithMods(vaultProtectPct(p.vault_lvl), modBonuses(extras.mods).protectPct) },
       levels: Object.fromEntries(BUILDING_TYPES.map((t) => [t, levelOf(p, t)])) as Record<BuildingType, number>,
       raidRange: scoutRange(p.raid_camp_lvl),
       raidsLeft: raidsLeft(p),
