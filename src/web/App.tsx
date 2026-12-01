@@ -7,6 +7,7 @@ import { useGame } from './game';
 import { BaseScreen } from './screens/Base';
 import { FirstRun } from './screens/FirstRun';
 import { MapScreen } from './screens/Map';
+import { WorldScreen } from './screens/World';
 import { MenuScreen } from './screens/Menu';
 import { PulseScreen } from './screens/Pulse';
 import { ReportsScreen } from './screens/Reports';
@@ -53,8 +54,9 @@ export function App() {
       </a>
       <TopBar />
       <main id="main" className="screen" tabIndex={-1}>
-        <Coach />
+        {screen !== 'world' && <Coach />}
         {screen === 'base' && <BaseScreen />}
+        {screen === 'world' && <WorldScreen />}
         {screen === 'map' && <MapScreen />}
         {screen === 'reports' && <ReportsScreen />}
         {screen === 'pulse' && <PulseScreen />}

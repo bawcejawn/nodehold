@@ -1,0 +1,184 @@
+// The Wastes: node gyms (the campaign) and daily data shards. Player versus
+// environment only: nothing here is taken from any player.
+import { Hono } from 'hono';
+import {
+  CAMPAIGN_ENERGY_MAX,
+  CAMPAIGN_STAGES,
+  SHARDS_PER_DAY,
+  ZONE_COUNT,
+  campaignEnergy,
+  campaignReward,
+  campaignStage,
+  fitIntoVault,
+  isCampaignStage,
+  isStance,
+  openGateCount,
+  periodDay,
+  resolveCampaign,
+  shardRewardCore,
+  shardSpots,
+  spendCampaignEnergy,
+  stageUnlocked,
+  vaultCapacity,
+  zoneOf,
+} from '../../game';
+import { ApiError, checkRevision, loadLive, readJson } from '../common';
+import type { AppEnv } from '../env';
+import { StaleRevisionError, guardStatement, runGuardedBatch, updatePlayerStatement } from '../player';
+
+export const campaign = new Hono<AppEnv>();
+
+async function loadStars(db: D1Database, playerId: string): Promise<Map<number, number>> {
+  const res = await db.prepare('SELECT stage, stars FROM campaign_progress WHERE player_id = ?').bind(playerId).all<{ stage: number; stars: number }>();
+  return new Map(res.results.map((r) => [r.stage, r.stars]));
+}
+
+async function loadEnergy(db: D1Database, playerId: string): Promise<{ energy: number; at: number } | null> {
+  return db.prepare('SELECT energy, at FROM campaign_energy WHERE player_id = ?').bind(playerId).first<{ energy: number; at: number }>();
+}
+
+async function loadShardsTaken(db: D1Database, playerId: string, periodId: string): Promise<Set<number>> {
+  const res = await db.prepare('SELECT idx FROM world_shards WHERE player_id = ? AND period_id = ?').bind(playerId, periodId).all<{ idx: number }>();
+  return new Set(res.results.map((r) => r.idx));
+}
+
+const stale = (err: unknown) => err instanceof StaleRevisionError || String(err).includes('UNIQUE');
+
+/** GET /api/campaign: every gym with your stars, your energy and today's shards. */
+campaign.get('/campaign', async (c) => {
+  const db = c.env.DB;
+  const { live } = await loadLive(c);
+  const [stars, saved, taken] = await Promise.all([
+    loadStars(db, live.id),
+    loadEnergy(db, live.id),
+    loadShardsTaken(db, live.id, live.period_id),
+  ]);
+  const energy = campaignEnergy(saved, c.var.now);
+  const openGates = openGateCount(stars);
+  const shards = shardSpots(periodDay(live.period_id))
+    .map((p, index) => ({ index, x: p.x, y: p.y }))
+    .filter((s) => !taken.has(s.index));
+  const stages = [];
+  for (let s = 1; s <= CAMPAIGN_STAGES; s++) {
+    const st = campaignStage(s);
+    stages.push({ ...st, stars: stars.get(s) ?? 0, unlocked: stageUnlocked(s, stars) });
+  }
+  return c.json({
+    stages,
+    energy: energy.energy,
+    energyMax: CAMPAIGN_ENERGY_MAX,
+    nextEnergyAt: energy.nextAt,
+    openGates,
+    zones: ZONE_COUNT,
+    shards,
+    shardCore: shardRewardCore(live.node_core_lvl),
+    raidCampLevel: live.raid_camp_lvl,
+  });
+});
+
+/**
+ * POST /api/campaign/:stage/attack { stance, revision }. A win spends one energy
+ * and pays for every new star; a loss is free.
+ */
+campaign.post('/campaign/:stage/attack', async (c) => {
+  const stage = Number(c.req.param('stage'));
+  if (!isCampaignStage(stage)) throw new ApiError(404, 'no_stage', 'There is no gym with that number.');
+  const body = await readJson(c);
+  if (!isStance(body.stance)) throw new ApiError(400, 'bad_stance', 'Pick Strike, Siege or Swarm.');
+  const db = c.env.DB;
+  const now = c.var.now;
+  const { row, live } = await loadLive(c, true);
+  checkRevision(body, row, false);
+  const [stars, saved] = await Promise.all([loadStars(db, live.id), loadEnergy(db, live.id)]);
+  if (!stageUnlocked(stage, stars)) throw new ApiError(400, 'locked', 'Beat the gym before this one first.');
+  const old = stars.get(stage) ?? 0;
+  if (old >= 3) throw new ApiError(400, 'maxed', 'You already have all 3 stars here.');
+  const before = campaignEnergy(saved, now);
+  if (before.energy <= 0) {
+    throw new ApiError(400, 'no_energy', 'Out of gym energy. One comes back every 20 minutes.', { nextEnergyAt: before.nextAt });
+  }
+  const outcome = resolveCampaign(live.raid_camp_lvl, body.stance, stage);
+  const base = {
+    ok: true,
+    stage,
+    stance: body.stance,
+    winner: outcome.winner,
+    attack: outcome.attack,
+    defense: outcome.defense,
+    mix: outcome.mix,
+    stars: outcome.stars,
+  };
+  if (outcome.winner !== 'attacker') {
+    return c.json({ ...base, bestStars: old, rewardCore: 0, coreKept: 0, rewardPulse: 0, energy: before.energy, nextEnergyAt: before.nextAt, revision: row.revision });
+  }
+  const spent = spendCampaignEnergy(saved, now);
+  if (!spent) throw new ApiError(400, 'no_energy', 'Out of gym energy.');
+  const best = Math.max(old, outcome.stars);
+  const reward = campaignReward(stage, old, best);
+  const after = {
+    ...live,
+    core: fitIntoVault(live.core, reward.core, vaultCapacity(live.vault_lvl)),
+    pulse: live.pulse + reward.pulse,
+    season_pulse: live.season_pulse + reward.pulse,
+  };
+  const energyStmt = saved
+    ? db.prepare('UPDATE campaign_energy SET energy = ?, at = ? WHERE player_id = ? AND energy = ? AND at = ?').bind(spent.energy, spent.at, live.id, saved.energy, saved.at)
+    : db.prepare('INSERT INTO campaign_energy (player_id, energy, at) VALUES (?, ?, ?)').bind(live.id, spent.energy, spent.at);
+  try {
+    await runGuardedBatch(db, [
+      energyStmt,
+      guardStatement(db),
+      db
+        .prepare(
+          `INSERT INTO campaign_progress (player_id, stage, stars, at) VALUES (?, ?, ?, ?)
+           ON CONFLICT(player_id, stage) DO UPDATE SET stars = excluded.stars, at = excluded.at WHERE campaign_progress.stars = ?`,
+        )
+        .bind(live.id, stage, best, now, old),
+      guardStatement(db),
+      updatePlayerStatement(db, row, after),
+      guardStatement(db),
+    ]);
+  } catch (err) {
+    if (stale(err)) throw new ApiError(409, 'stale', 'That changed in another tab. Please try again.');
+    throw err;
+  }
+  const energy = campaignEnergy(spent, now);
+  return c.json({
+    ...base,
+    bestStars: best,
+    rewardCore: reward.core,
+    coreKept: after.core - live.core,
+    rewardPulse: reward.pulse,
+    energy: energy.energy,
+    nextEnergyAt: energy.nextAt,
+    revision: row.revision + 1,
+  });
+});
+
+/** POST /api/world/shards/:index/collect { revision }: pick up one of today's data shards. */
+campaign.post('/world/shards/:index/collect', async (c) => {
+  const index = Number(c.req.param('index'));
+  if (!Number.isInteger(index) || index < 0 || index >= SHARDS_PER_DAY) throw new ApiError(404, 'no_shard', 'There is no shard there.');
+  const body = await readJson(c);
+  const db = c.env.DB;
+  const { row, live } = await loadLive(c, true);
+  checkRevision(body, row, false);
+  const spot = shardSpots(periodDay(live.period_id))[index];
+  if (!spot) throw new ApiError(404, 'no_shard', 'There is no shard there.');
+  const stars = await loadStars(db, live.id);
+  if (zoneOf(spot.y) > openGateCount(stars)) throw new ApiError(400, 'locked', 'That zone is still behind a gate.');
+  const core = shardRewardCore(live.node_core_lvl);
+  const after = { ...live, core: fitIntoVault(live.core, core, vaultCapacity(live.vault_lvl)) };
+  try {
+    await runGuardedBatch(db, [
+      db.prepare('INSERT INTO world_shards (player_id, period_id, idx) VALUES (?, ?, ?)').bind(live.id, live.period_id, index),
+      updatePlayerStatement(db, row, after),
+      guardStatement(db),
+    ]);
+  } catch (err) {
+    if (String(err).includes('UNIQUE')) throw new ApiError(400, 'taken', 'You already picked up this shard today.');
+    if (stale(err)) throw new ApiError(409, 'stale', 'That changed in another tab. Please try again.');
+    throw err;
+  }
+  return c.json({ ok: true, core, coreKept: after.core - live.core, revision: row.revision + 1 });
+});

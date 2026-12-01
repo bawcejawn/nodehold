@@ -97,3 +97,13 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O2.1 Deterministic battle script (`src/game/replay.ts`): raiders walk in by stance (darts, rams, mites), turrets fire, walls break, the core falls. Built from the server's result, so the replay never disagrees with it, and seeded by the raid id so it looks the same on every device.
 - [x] O2.2 Raid stars: 1 for a win, 2 at 20% over their defense, 3 at 50% over. Shown after every won raid.
 - [x] O2.3 Animated replay on an isometric board with sound (shots, wall breaks, core blast, win or lose), Skip, and reduced-motion support. Used for raids, defense reports and the drill.
+
+## v2 Overhaul step 3 — Explore the Wastes (Carl, 2026-12-01: "more like a world users can walk around and explore")
+
+- [x] O3.1 Top-down overworld (`src/game/world.ts`): a fixed 30x80 tile map with a winding road through four zones (Orphan Flats, Stale Ridge, Reorg Canyon, Genesis Rift), pylons, coolant pools and firewall gates.
+- [x] O3.2 A walking scout robot: arrow keys or WASD, an on-screen pad, or tap to walk (shortest path). The position is remembered on the device.
+- [x] O3.3 40 node gyms (`src/game/campaign.ts`), a warden every 10 that opens the next zone's gate. Same stance math as raids; 1 to 3 stars; first win and each new star pay Core and Pulse once (`POST /api/campaign/:stage/attack`).
+- [x] O3.4 Gym energy: 5, one back every 20 minutes, only a win spends it.
+- [x] O3.5 Data shards: 12 a day (3 per zone), hidden off the road, 25 Core x Node Core each (`POST /api/world/shards/:index/collect`).
+- [x] O3.6 Gyms point back to the base: the Raid Camp level you need, and a "Power up my node" button after loot.
+- Migration 0006 (`campaign_progress`, `campaign_energy`, `world_shards`). The old sector map stays as the Raid tab for player raids.
