@@ -1,0 +1,83 @@
+import {
+  BUILDING_NAMES,
+  BUILDING_TYPES,
+  type BuildingType,
+  beaconPulsePerHour,
+  checkUpgrade,
+  effectLine,
+  generatorCorePerHour,
+  scoutRange,
+  vaultCapacity,
+  vaultProtectPct,
+} from '../game';
+import { activeShieldEndsAt, type ScoutRow, resetInfo, scoutMovesLeft } from './common';
+import type { Env } from './env';
+import { readFlags, seasonId } from './flags';
+import { type BoostInfo, type PlayerRow, boostsFor, raidsLeft } from './player';
+import { shortAddress } from './wallet';
+
+export function levelOf(p: PlayerRow, type: BuildingType): number {
+  return p[`${type}_lvl` as const];
+}
+
+/** Everything the top bar and Base screen need. Exact Core is only ever shown to its owner. */
+export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env, now: number, unread: number) {
+  const boosts = boostsFor(p, boost);
+  const { resetAt, periodId } = resetInfo(now);
+  return {
+    now,
+    resetAt,
+    periodId,
+    seasonId: seasonId(env),
+    flags: readFlags(env),
+    unreadReports: unread,
+    checkedInToday: p.last_seen_period_id === periodId,
+    player: {
+      id: p.id,
+      name: p.display_name,
+      wallet: p.koinos_address ? shortAddress(p.koinos_address) : null,
+      sectorId: p.sector_id,
+      home: { x: p.x, y: p.y },
+      core: p.core,
+      pulse: p.pulse,
+      seasonPulse: p.season_pulse,
+      coreUpdatedAt: p.core_updated_at,
+      pulseUpdatedAt: p.pulse_updated_at,
+      corePerHour: generatorCorePerHour(p.generator_lvl),
+      pulsePerHour: beaconPulsePerHour(p.pulse_beacon_lvl),
+      boostBp: boosts,
+      vault: { capacity: vaultCapacity(p.vault_lvl), protectPct: vaultProtectPct(p.vault_lvl) },
+      levels: Object.fromEntries(BUILDING_TYPES.map((t) => [t, levelOf(p, t)])) as Record<BuildingType, number>,
+      raidRange: scoutRange(p.raid_camp_lvl),
+      raidsLeft: raidsLeft(p),
+      scoutMovesLeft: scoutMovesLeft(scout),
+      scout: { x: scout.x, y: scout.y },
+      shieldEndsAt: activeShieldEndsAt(p, now),
+      newbieShieldEndsAt: p.newbie_shield_ends_at > now ? p.newbie_shield_ends_at : null,
+      raidShieldEndsAt: p.shield_ends_at > now ? p.shield_ends_at : null,
+      streak: p.streak,
+      streakShieldTokens: p.streak_shield_tokens,
+      adoptedProducerId: p.adopted_producer_id,
+      canChangeProducer: !(p.adopted_producer_id && p.adopted_period_id === periodId),
+      skin: p.equipped_skin,
+      revision: p.revision,
+    },
+  };
+}
+
+export function buildingsView(p: PlayerRow) {
+  return BUILDING_TYPES.map((type) => {
+    const level = levelOf(p, type);
+    const check = checkUpgrade(type, level, p.node_core_lvl, p.core);
+    return {
+      type,
+      name: BUILDING_NAMES[type],
+      level,
+      effect: effectLine(type, level),
+      nextEffect: level < 8 ? effectLine(type, level + 1) : null,
+      nextCost: check.ok ? check.cost : (check.cost ?? null),
+      canUpgrade: check.ok,
+      blockedBy: check.ok ? null : check.reason,
+    };
+  });
+}
