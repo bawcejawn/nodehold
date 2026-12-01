@@ -1,0 +1,6 @@
+# Copy this file to .dev.vars (which git ignores) and fill it in on your own PC.
+# Never commit .dev.vars. Never paste these values into chat or GitHub.
+SESSION_SECRET=
+KOINOS_RPC_URL=
+KOINOS_VHP_CONTRACT_ID=
+PRODUCERS_JSON=
