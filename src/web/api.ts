@@ -1,0 +1,187 @@
+// Thin client for the Nodehold API. The server decides every outcome.
+
+export class ApiFailure extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public data: Record<string, unknown> = {},
+  ) {
+    super(message);
+  }
+}
+
+export async function api<T = Record<string, unknown>>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      credentials: 'same-origin',
+      headers: body === undefined ? {} : { 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiFailure(0, 'offline', 'Could not reach the game server. Check your connection and try again.');
+  }
+  const text = await res.text();
+  let data: Record<string, unknown> = {};
+  try {
+    data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  } catch {
+    data = {};
+  }
+  if (!res.ok) {
+    throw new ApiFailure(
+      res.status,
+      typeof data.error === 'string' ? data.error : 'error',
+      typeof data.message === 'string' ? data.message : 'Something went wrong. Please try again.',
+      data,
+    );
+  }
+  return data as T;
+}
+
+export type BuildingType = 'node_core' | 'generator' | 'vault' | 'walls' | 'turrets' | 'raid_camp' | 'pulse_beacon';
+export type Stance = 'strike' | 'siege' | 'swarm';
+
+export interface MeResponse {
+  now: number;
+  resetAt: number;
+  periodId: string;
+  seasonId: string;
+  flags: Record<string, boolean>;
+  unreadReports: number;
+  checkedInToday: boolean;
+  player: {
+    id: string;
+    name: string;
+    wallet: string | null;
+    sectorId: number;
+    home: { x: number; y: number };
+    core: number;
+    pulse: number;
+    seasonPulse: number;
+    coreUpdatedAt: number;
+    pulseUpdatedAt: number;
+    corePerHour: number;
+    pulsePerHour: number;
+    boostBp: { producerBp: number; beaconBp: number; totalBp: number };
+    vault: { capacity: number; protectPct: number };
+    levels: Record<BuildingType, number>;
+    raidRange: number;
+    raidsLeft: number;
+    scoutMovesLeft: number;
+    scout: { x: number; y: number };
+    shieldEndsAt: number | null;
+    newbieShieldEndsAt: number | null;
+    raidShieldEndsAt: number | null;
+    streak: number;
+    streakShieldTokens: number;
+    adoptedProducerId: string | null;
+    canChangeProducer: boolean;
+    skin: string;
+    revision: number;
+  };
+}
+
+export interface BuildingView {
+  type: BuildingType;
+  name: string;
+  level: number;
+  effect: string;
+  nextEffect: string | null;
+  nextCost: number | null;
+  canUpgrade: boolean;
+  blockedBy: 'max_level' | 'node_core_gate' | 'not_enough_core' | null;
+}
+
+export interface BaseResponse extends MeResponse {
+  buildings: BuildingView[];
+}
+
+export interface MapBase {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  isYou: boolean;
+  house: boolean;
+  skin: string;
+  shielded: boolean;
+  shieldEndsAt: number | null;
+  inRange: boolean;
+  revengeRaidId: string | null;
+  intel: {
+    walls: number;
+    turrets: number;
+    nodeCore: number;
+    mix: 'walls_heavy' | 'turrets_heavy' | 'balanced';
+    stockpile: 'light' | 'fair' | 'heavy';
+    shielded: boolean;
+    expiresAt: number;
+    hint: { stance: Stance; strength: 'stronger' | 'even' | 'weaker' }[];
+  } | null;
+}
+
+export interface MapResponse {
+  sectorId: number;
+  size: number;
+  you: { id: string; home: { x: number; y: number } };
+  scout: { x: number; y: number; movesLeft: number };
+  range: number;
+  raidsLeft: number;
+  landmarks: { name: string; x: number; y: number }[];
+  bases: MapBase[];
+}
+
+export interface Report {
+  id: string;
+  unread: boolean;
+  createdAt: number;
+  revengeAvailable: boolean;
+  role: 'attacker' | 'defender';
+  raidId: string;
+  opponentId: string;
+  opponentName: string;
+  stance: Stance;
+  revenge: boolean;
+  winner: 'attacker' | 'defender';
+  attack: number;
+  defense: number;
+  lootCore: number;
+  lootPulse: number;
+  defenseRewardCore: number;
+  defenderShieldEndsAt: number | null;
+  revengeUntil: number | null;
+}
+
+export interface RaidResponse {
+  ok: boolean;
+  replayed: boolean;
+  report: Omit<Report, 'id' | 'unread' | 'createdAt' | 'revengeAvailable'>;
+}
+
+export interface ProducersResponse {
+  asOf: number | null;
+  stale: boolean;
+  producers: { id: string; name: string; vhp: number; boostBp: number; featured: boolean }[];
+}
+
+export interface LeadersResponse {
+  board: string;
+  season?: string;
+  rows: { rank: number; id: string; name: string; pulse: number; you?: boolean; adopters?: number }[];
+}
+
+export interface ShopResponse {
+  skins: { id: string; name: string; unlock: string; unlocked: boolean; equipped: boolean }[];
+  flags: Record<string, boolean>;
+  purchasesOpen: boolean;
+  notes: { core: string; weeklyPrize: string };
+}
+
+export function newIdempotencyKey(): string {
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+}

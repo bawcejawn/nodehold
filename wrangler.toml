@@ -1,0 +1,37 @@
+# Nodehold Worker: serves the API (/api/*) and the built React app (dist/).
+# Runs on the Cloudflare free plan. Do not add paid features without Carl's OK.
+name = "nodehold"
+main = "src/worker/index.ts"
+compatibility_date = "2025-09-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nodehold"
+# Local development works with this placeholder id.
+# Before a real deploy, Carl runs `npx wrangler d1 create nodehold` and pastes the
+# database id it prints here. (A database id is not a secret.)
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[vars]
+# Money-related flags. Keep all four false until a lawyer has reviewed them
+# and Carl turns them on himself.
+VHP_PURCHASES_ENABLED = "false"
+COSMETICS_PURCHASES_ENABLED = "false"
+SEASON_PASS_ENABLED = "false"
+WEEKLY_PRIZE_ENABLED = "false"
+SEASON_ID = "preseason"
+# Featured producer names shown as map landmarks (names only, comma separated).
+SPONSOR_PRODUCER_NAMES = ""
+# SESSION_SECRET, KOINOS_RPC_URL, KOINOS_VHP_CONTRACT_ID and PRODUCERS_JSON are
+# set in .dev.vars (local) or with `npx wrangler secret put` (live). Never here.
+
+[triggers]
+# Refresh public producer VHP every 15 minutes (cron triggers are free).
+crons = ["*/15 * * * *"]

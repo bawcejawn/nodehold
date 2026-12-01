@@ -1,0 +1,102 @@
+import { Hono } from 'hono';
+import { STREAK_SHIELD_MS, UPGRADE_RATE_LIMIT_MS, checkUpgrade, isBuildingType } from '../../game';
+import { ApiError, activeShieldEndsAt, checkRevision, loadLive, loadScout, readJson, resetInfo, scoutMovesLeft, unlockStatements } from '../common';
+import type { AppEnv } from '../env';
+import { guardStatement, raidsLeft, runGuardedBatch, updatePlayerStatement } from '../player';
+import { buildingsView, levelOf, meView } from '../view';
+
+export const base = new Hono<AppEnv>();
+
+async function unreadCount(db: D1Database, playerId: string): Promise<number> {
+  const r = await db.prepare('SELECT COUNT(*) AS n FROM reports WHERE player_id = ? AND unread = 1').bind(playerId).first<{ n: number }>();
+  return r?.n ?? 0;
+}
+
+/** GET /api/me: computed on read, never writes. */
+base.get('/me', async (c) => {
+  const { live, boost } = await loadLive(c);
+  const scout = await loadScout(c.env.DB, live, c.var.now);
+  return c.json(meView(live, boost, scout, c.env, c.var.now, await unreadCount(c.env.DB, live.id)));
+});
+
+/** GET /api/me/daily-hook: the payload a future Knode Daily Card can show. Never writes. */
+base.get('/me/daily-hook', async (c) => {
+  const { row, live } = await loadLive(c);
+  const scout = await loadScout(c.env.DB, live, c.var.now);
+  const shield = activeShieldEndsAt(live, c.var.now);
+  return c.json({
+    coreWaiting: Math.max(0, live.core - row.core),
+    raidsLeft: raidsLeft(live),
+    scoutMovesLeft: scoutMovesLeft(scout),
+    streak: live.streak,
+    shieldEndsAt: shield === null ? null : new Date(shield).toISOString(),
+    resetAt: new Date(resetInfo(c.var.now).resetAt).toISOString(),
+  });
+});
+
+/** GET /api/base: buildings, costs and gates. Never writes. */
+base.get('/base', async (c) => {
+  const { live, boost } = await loadLive(c);
+  const scout = await loadScout(c.env.DB, live, c.var.now);
+  return c.json({
+    ...meView(live, boost, scout, c.env, c.var.now, await unreadCount(c.env.DB, live.id)),
+    buildings: buildingsView(live),
+  });
+});
+
+/** POST /api/base/collect: save accrued Core and Pulse, and count today's visit for the streak. */
+base.post('/base/collect', async (c) => {
+  const body = await readJson(c);
+  const { row, live } = await loadLive(c, true);
+  checkRevision(body, row, false);
+  await runGuardedBatch(c.env.DB, [
+    updatePlayerStatement(c.env.DB, row, live),
+    guardStatement(c.env.DB),
+    ...unlockStatements(c.env.DB, live, c.var.now),
+  ]);
+  return c.json({ ok: true, core: live.core, pulse: live.pulse, streak: live.streak, revision: row.revision + 1 });
+});
+
+/** POST /api/buildings/:type/upgrade with { revision }. */
+base.post('/buildings/:type/upgrade', async (c) => {
+  const type = c.req.param('type');
+  if (!isBuildingType(type)) throw new ApiError(404, 'unknown_building', 'There is no building with that name.');
+  const body = await readJson(c);
+  const { row, live } = await loadLive(c, true);
+  checkRevision(body, row, true);
+  if (c.var.now - row.last_upgrade_at < UPGRADE_RATE_LIMIT_MS) {
+    throw new ApiError(429, 'slow_down', 'One upgrade a second, please.');
+  }
+  const level = levelOf(live, type);
+  const check = checkUpgrade(type, level, live.node_core_lvl, live.core);
+  if (!check.ok) {
+    const messages = {
+      max_level: 'This building is already at the top level.',
+      node_core_gate: 'Upgrade Node Core first.',
+      not_enough_core: `You need ${check.cost?.toLocaleString('en-US')} Core for this upgrade.`,
+    } as const;
+    throw new ApiError(400, check.reason, messages[check.reason], { cost: check.cost ?? null });
+  }
+  const after = { ...live, core: live.core - check.cost, last_upgrade_at: c.var.now };
+  after[`${type}_lvl` as const] = check.nextLevel;
+  await runGuardedBatch(c.env.DB, [
+    updatePlayerStatement(c.env.DB, row, after),
+    guardStatement(c.env.DB),
+    ...unlockStatements(c.env.DB, after, c.var.now),
+  ]);
+  return c.json({ ok: true, type, level: check.nextLevel, cost: check.cost, core: after.core, revision: row.revision + 1 });
+});
+
+/** POST /api/shields/streak: spend a streak-shield token for an 8-hour shield. */
+base.post('/shields/streak', async (c) => {
+  const body = await readJson(c);
+  const { row, live } = await loadLive(c, true);
+  checkRevision(body, row, false);
+  if (live.streak_shield_tokens < 1) throw new ApiError(400, 'no_token', 'You have no streak shield saved. Keep a 7-day streak to earn one.');
+  if (live.shield_ends_at > c.var.now || live.newbie_shield_ends_at > c.var.now) {
+    throw new ApiError(400, 'already_shielded', 'Your node is already shielded.');
+  }
+  const after = { ...live, streak_shield_tokens: live.streak_shield_tokens - 1, shield_ends_at: c.var.now + STREAK_SHIELD_MS };
+  await runGuardedBatch(c.env.DB, [updatePlayerStatement(c.env.DB, row, after), guardStatement(c.env.DB)]);
+  return c.json({ ok: true, shieldEndsAt: after.shield_ends_at, revision: row.revision + 1 });
+});
