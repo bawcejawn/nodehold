@@ -42,6 +42,9 @@ export interface RaidInput {
   defenderCore: number;
   defenderPulse: number;
   defenderProtectPct: number;
+  /** Node mod bonuses, in percent. */
+  attackBonusPct?: number;
+  defenseBonusPct?: number;
 }
 
 export interface RaidOutcome {
@@ -69,8 +72,8 @@ export function defenseReward(wallsLevel: number, turretsLevel: number): number 
 export function resolveRaid(input: RaidInput): RaidOutcome {
   const mix = defenseMix(input.defenderWallsLevel, input.defenderTurretsLevel);
   const pct = stancePct(input.stance, mix, input.revenge);
-  const attack = attackPower(input.attackerRaidCampLevel, pct);
-  const defense = defensePower(input.defenderWallsLevel, input.defenderTurretsLevel);
+  const attack = Math.floor((attackPower(input.attackerRaidCampLevel, pct) * (100 + (input.attackBonusPct ?? 0))) / 100);
+  const defense = Math.floor((defensePower(input.defenderWallsLevel, input.defenderTurretsLevel) * (100 + (input.defenseBonusPct ?? 0))) / 100);
 
   if (attack > defense) {
     const lootPct = lootPercent(attack, defense);

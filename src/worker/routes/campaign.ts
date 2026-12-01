@@ -21,8 +21,11 @@ import {
   stageUnlocked,
   vaultCapacity,
   zoneOf,
+  boosted,
+  modBonuses,
 } from '../../game';
 import { ApiError, checkRevision, loadLive, readJson } from '../common';
+import { loadMods } from '../daily';
 import type { AppEnv } from '../env';
 import { StaleRevisionError, guardStatement, runGuardedBatch, updatePlayerStatement } from '../player';
 
@@ -48,11 +51,13 @@ const stale = (err: unknown) => err instanceof StaleRevisionError || String(err)
 campaign.get('/campaign', async (c) => {
   const db = c.env.DB;
   const { live } = await loadLive(c);
-  const [stars, saved, taken] = await Promise.all([
+  const [stars, saved, taken, mods] = await Promise.all([
     loadStars(db, live.id),
     loadEnergy(db, live.id),
     loadShardsTaken(db, live.id, live.period_id),
+    loadMods(db, live.id),
   ]);
+  const bonus = modBonuses(mods);
   const energy = campaignEnergy(saved, c.var.now);
   const openGates = openGateCount(stars);
   const shards = shardSpots(periodDay(live.period_id))
@@ -71,8 +76,10 @@ campaign.get('/campaign', async (c) => {
     openGates,
     zones: ZONE_COUNT,
     shards,
-    shardCore: shardRewardCore(live.node_core_lvl),
+    shardCore: boosted(shardRewardCore(live.node_core_lvl), bonus.salvagePct),
     raidCampLevel: live.raid_camp_lvl,
+    attackBonusPct: bonus.attackPct,
+    salvagePct: bonus.salvagePct,
   });
 });
 
@@ -89,7 +96,8 @@ campaign.post('/campaign/:stage/attack', async (c) => {
   const now = c.var.now;
   const { row, live } = await loadLive(c, true);
   checkRevision(body, row, false);
-  const [stars, saved] = await Promise.all([loadStars(db, live.id), loadEnergy(db, live.id)]);
+  const [stars, saved, mods] = await Promise.all([loadStars(db, live.id), loadEnergy(db, live.id), loadMods(db, live.id)]);
+  const bonus = modBonuses(mods);
   if (!stageUnlocked(stage, stars)) throw new ApiError(400, 'locked', 'Beat the gym before this one first.');
   const old = stars.get(stage) ?? 0;
   if (old >= 3) throw new ApiError(400, 'maxed', 'You already have all 3 stars here.');
@@ -97,7 +105,7 @@ campaign.post('/campaign/:stage/attack', async (c) => {
   if (before.energy <= 0) {
     throw new ApiError(400, 'no_energy', 'Out of gym energy. One comes back every 20 minutes.', { nextEnergyAt: before.nextAt });
   }
-  const outcome = resolveCampaign(live.raid_camp_lvl, body.stance, stage);
+  const outcome = resolveCampaign(live.raid_camp_lvl, body.stance, stage, bonus.attackPct);
   const base = {
     ok: true,
     stage,
@@ -114,7 +122,8 @@ campaign.post('/campaign/:stage/attack', async (c) => {
   const spent = spendCampaignEnergy(saved, now);
   if (!spent) throw new ApiError(400, 'no_energy', 'Out of gym energy.');
   const best = Math.max(old, outcome.stars);
-  const reward = campaignReward(stage, old, best);
+  const base0 = campaignReward(stage, old, best);
+  const reward = { core: boosted(base0.core, bonus.salvagePct), pulse: base0.pulse };
   const after = {
     ...live,
     core: fitIntoVault(live.core, reward.core, vaultCapacity(live.vault_lvl)),
@@ -165,9 +174,9 @@ campaign.post('/world/shards/:index/collect', async (c) => {
   checkRevision(body, row, false);
   const spot = shardSpots(periodDay(live.period_id))[index];
   if (!spot) throw new ApiError(404, 'no_shard', 'There is no shard there.');
-  const stars = await loadStars(db, live.id);
+  const [stars, mods] = await Promise.all([loadStars(db, live.id), loadMods(db, live.id)]);
   if (zoneOf(spot.y) > openGateCount(stars)) throw new ApiError(400, 'locked', 'That zone is still behind a gate.');
-  const core = shardRewardCore(live.node_core_lvl);
+  const core = boosted(shardRewardCore(live.node_core_lvl), modBonuses(mods).salvagePct);
   const after = { ...live, core: fitIntoVault(live.core, core, vaultCapacity(live.vault_lvl)) };
   try {
     await runGuardedBatch(db, [

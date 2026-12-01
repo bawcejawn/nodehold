@@ -113,7 +113,7 @@ export function drillTarget(raidCampLevel: number): { walls: number; turrets: nu
   return { walls: 2 * raidCampLevel, turrets: 0 };
 }
 
-export function resolveDrill(raidCampLevel: number, stance: Stance): RaidOutcome {
+export function resolveDrill(raidCampLevel: number, stance: Stance, attackBonusPct = 0): RaidOutcome {
   const t = drillTarget(raidCampLevel);
   return resolveRaid({
     attackerRaidCampLevel: raidCampLevel,
@@ -124,6 +124,7 @@ export function resolveDrill(raidCampLevel: number, stance: Stance): RaidOutcome
     defenderCore: 0,
     defenderPulse: 0,
     defenderProtectPct: 100,
+    attackBonusPct,
   });
 }
 

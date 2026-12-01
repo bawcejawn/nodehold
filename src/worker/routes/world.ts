@@ -28,6 +28,9 @@ import {
   strengthHint,
   vaultCapacity,
   vaultProtectPct,
+  boosted,
+  modBonuses,
+  protectWithMods,
 } from '../../game';
 import { ApiError, type ScoutRow, loadLive, loadScout, readJson, scoutMovesLeft, unlockStatements } from '../common';
 import { randomId } from '../crypto';
@@ -46,7 +49,7 @@ import {
 import { LANDMARK_TILES } from '../world';
 
 const LANDMARK_KEYS: ReadonlySet<string> = new Set(LANDMARK_TILES.map((l) => `${l.x},${l.y}`));
-import { bumpStatement, remainingCaches } from '../daily';
+import { bumpStatement, loadModBonusesFor, loadMods, remainingCaches } from '../daily';
 
 export const world = new Hono<AppEnv>();
 
@@ -92,6 +95,9 @@ world.get('/map', async (c) => {
   const range = scoutRange(live.raid_camp_lvl);
   const sponsors = sponsorNames(c.env);
   const caches = await remainingCaches(db, live, scout.period_id, LANDMARK_KEYS);
+  const intelIds = [...intelBy.keys()];
+  const modsBy = await loadModBonusesFor(db, [live.id, ...intelIds]);
+  const myAttackPct = modsBy.get(live.id)?.attackPct ?? 0;
 
   return c.json({
     sectorId,
@@ -124,14 +130,15 @@ world.get('/map', async (c) => {
               turrets: i.turrets_lvl,
               nodeCore: i.node_core_lvl,
               mix: defenseMix(i.walls_lvl, i.turrets_lvl),
+              defenseBonusPct: modsBy.get(b.id)?.defensePct ?? 0,
               stockpile: i.core_band,
               shielded: i.shielded === 1,
               expiresAt: i.expires_at,
               hint: (['strike', 'siege', 'swarm'] as const).map((s) => ({
                 stance: s,
                 strength: strengthHint(
-                  attackPower(live.raid_camp_lvl, stancePct(s, defenseMix(i.walls_lvl, i.turrets_lvl), false)),
-                  defensePower(i.walls_lvl, i.turrets_lvl),
+                  boosted(attackPower(live.raid_camp_lvl, stancePct(s, defenseMix(i.walls_lvl, i.turrets_lvl), false)), myAttackPct),
+                  boosted(defensePower(i.walls_lvl, i.turrets_lvl), modsBy.get(b.id)?.defensePct ?? 0),
                 ),
               })),
             }
@@ -336,6 +343,9 @@ world.post('/raids', async (c) => {
     revenge = true;
   }
 
+  const [aMods, dModsList] = await Promise.all([loadMods(db, attacker.id), loadMods(db, defender.id)]);
+  const aBonus = modBonuses(aMods);
+  const dBonus = modBonuses(dModsList);
   const outcome = resolveRaid({
     attackerRaidCampLevel: attacker.raid_camp_lvl,
     stance,
@@ -344,14 +354,16 @@ world.post('/raids', async (c) => {
     defenderTurretsLevel: defender.turrets_lvl,
     defenderCore: defender.core,
     defenderPulse: defender.pulse,
-    defenderProtectPct: vaultProtectPct(defender.vault_lvl),
+    defenderProtectPct: protectWithMods(vaultProtectPct(defender.vault_lvl), dBonus.protectPct),
+    attackBonusPct: aBonus.attackPct,
+    defenseBonusPct: dBonus.defensePct,
   });
 
   // Rookie retry: a new player's lost raid on a computer outpost does not use the attempt.
   const refunded = outcome.winner === 'defender' && dRow.is_bot === 1 && isRookie(attacker.created_at, now);
   // Outposts always pay a fair amount when beaten (never taken from a real player).
   if (outcome.winner === 'attacker' && dRow.is_bot === 1) {
-    outcome.lootCore = Math.min(defender.core, Math.max(outcome.lootCore, outpostLootFloor(attacker.raid_camp_lvl)));
+    outcome.lootCore = Math.min(defender.core, boosted(Math.max(outcome.lootCore, outpostLootFloor(attacker.raid_camp_lvl)), aBonus.salvagePct));
   }
 
   const a: PlayerRow = {

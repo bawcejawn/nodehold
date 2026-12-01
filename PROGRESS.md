@@ -66,3 +66,8 @@ Check: pass (lint, typecheck, 142 tests, raid smoke). Watched Strike (win, 1 sta
 What changed: new Explore tab (`src/web/screens/World.tsx`), `src/game/world.ts`, `src/game/campaign.ts`, `src/worker/routes/campaign.ts`, migration `0006_campaign.sql`. The Map tab is now labelled Raid. The guide card is hidden on Explore so the world fills the screen.
 Check: pass (lint, typecheck, 156 tests, raid smoke). Walked the road, beat gym 1 for 3 stars and saw gym 2 open in the practice build in a headless browser.
 Deploy note: `npx wrangler d1 migrations apply nodehold --remote` covers 0006 too.
+
+## 2026-12-01 — v2 overhaul step 4: upgrades with choices (O4.1–O4.3)
+What changed: `src/game/perks.ts`, `src/web/mods.tsx`, mods applied in raids, drill, gyms, shards and map intel; `RaidInput` takes optional attack and defense bonuses (no change when 0), migration `0007_mods.sql`. Outline note: mods add small percentages to raid attack and defense (up to about +35% each at max level), a change to the locked combat numbers.
+Check: pass (lint, typecheck, 162 tests, raid smoke). Upgraded Raid Camp, picked Overdrive and saw Attack +3% in the practice build in a headless browser.
+Deploy note: `npx wrangler d1 migrations apply nodehold --remote` covers 0007 too.

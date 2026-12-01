@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiFailure, api, type BaseResponse, type BuildingType, type BuildingView } from '../api';
-import { suggestUpgrade } from '../../game';
+import { isModBuilding, suggestUpgrade } from '../../game';
 import { BuildingIcon } from '../art';
 import { Sheet, TonightStrip } from '../chrome';
 import { MissionsCard, useCoachStep } from '../coach';
@@ -8,6 +8,7 @@ import { duration, n } from '../format';
 import { centerOf, fx } from '../fx';
 import { buzz, play } from '../sfx';
 import { useGame } from '../game';
+import { ModList, NodePower } from '../mods';
 
 // Node Core in the middle, the others around it.
 const LAYOUT: (BuildingType | null)[] = [
@@ -163,6 +164,7 @@ export function BaseScreen() {
         </section>
       )}
       <h1 className="screen-title">Your base</h1>
+      <NodePower onPick={() => window.dispatchEvent(new Event('nodehold:mods'))} />
       {hint && !coach && (
         <button type="button" className="hint" onClick={() => setSelected(hint.type)}>
           <span className="hint-label">Suggested next</span>
@@ -206,6 +208,7 @@ export function BaseScreen() {
       {building && data && (
         <Sheet title={`${building.name} · level ${building.level}`} onClose={() => setSelected(null)}>
           <p>Now: {building.effect}</p>
+          {isModBuilding(building.type) && <ModList building={building.type} />}
           {building.nextEffect && <p>Next level: {building.nextEffect}</p>}
           {building.blockedBy === 'max_level' ? (
             <p className="note">This building is at the top level.</p>
