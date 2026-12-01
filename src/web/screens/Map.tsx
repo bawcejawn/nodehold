@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { api, newIdempotencyKey, type MapBase, type MapResponse, type RaidResponse, type Stance } from '../api';
+import { attackPower, defensePower, stancePct } from '../../game';
+import { PowerPreview } from '../art';
 import { Sheet } from '../chrome';
 import { STANCE_LINES } from '../copy';
 import { MIX_NAMES, STANCE_NAMES, localTime } from '../format';
@@ -197,7 +199,7 @@ function RaidConfirm({
   onClose: () => void;
   onDone: (r: RaidResponse['report']) => Promise<void>;
 }) {
-  const { say } = useGame();
+  const { say, me } = useGame();
   const [stance, setStance] = useState<Stance | null>(null);
   const [revenge, setRevenge] = useState(Boolean(target.revengeRaidId));
   const [busy, setBusy] = useState(false);
@@ -251,6 +253,19 @@ function RaidConfirm({
               </button>
             ))}
           </fieldset>
+          {target.intel && me && (
+            <PowerPreview
+              defense={defensePower(target.intel.walls, target.intel.turrets)}
+              rows={(['strike', 'siege', 'swarm'] as const).map((s) => {
+                const mix = target.intel!.mix;
+                return {
+                  stance: s,
+                  attack: attackPower(me.player.levels.raid_camp, stancePct(s, mix, revenge && Boolean(target.revengeRaidId))),
+                  best: stancePct(s, mix) >= 115,
+                };
+              })}
+            />
+          )}
           {hint && <p>Your camp looks {hint === 'even' ? 'even with' : `${hint} than`} their last-known defense.</p>}
           {hint === 'weaker' && <p className="muted small">A tie or weaker attack is held off. Upgrade your Raid Camp to win more raids.</p>}
           {target.revengeRaidId && (

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiFailure, api, type BaseResponse, type BuildingType, type BuildingView } from '../api';
+import { suggestUpgrade } from '../../game';
+import { BuildingIcon } from '../art';
 import { Sheet, TonightStrip } from '../chrome';
-import { n } from '../format';
+import { MissionsCard, useCoachStep } from '../coach';
+import { duration, n } from '../format';
 import { useGame } from '../game';
 
 // Node Core in the middle, the others around it.
@@ -11,18 +14,9 @@ const LAYOUT: (BuildingType | null)[] = [
   null, 'pulse_beacon', null,
 ];
 
-const ICONS: Record<BuildingType, string> = {
-  node_core: '⬢',
-  generator: '⚡',
-  vault: '▣',
-  walls: '▤',
-  turrets: '⌖',
-  raid_camp: '⚑',
-  pulse_beacon: '◉',
-};
-
 export function BaseScreen() {
   const { refresh, say, liveCore, me } = useGame();
+  const coach = useCoachStep();
   const [data, setData] = useState<BaseResponse | null>(null);
   const [selected, setSelected] = useState<BuildingType | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,6 +30,13 @@ export function BaseScreen() {
   }, [load, say, me?.player.revision]);
 
   const building = data?.buildings.find((b) => b.type === selected) ?? null;
+  const p = me?.player;
+  const boostedPerHour = p ? Math.floor((p.corePerHour * (10000 + p.boostBp.totalBp)) / 10000) : 0;
+  const cap = p?.vault.capacity ?? 1;
+  const full = liveCore >= cap;
+  const hint = p
+    ? suggestUpgrade({ levels: p.levels, corePerHour: boostedPerHour, core: liveCore, vaultCapacity: cap })
+    : null;
 
   async function upgrade(b: BuildingView) {
     if (!data) return;
@@ -56,7 +57,39 @@ export function BaseScreen() {
   return (
     <>
       <TonightStrip />
+      {p && (
+        <section className={`vault-meter${full ? ' full' : ''}`} aria-label="Vault">
+          <div className="vault-row">
+            <strong>Vault</strong>
+            <span>
+              {n(liveCore)} / {n(cap)} Core
+            </span>
+          </div>
+          <div className="meter big" role="progressbar" aria-valuemin={0} aria-valuemax={cap} aria-valuenow={liveCore} aria-label="Core in your Vault">
+            <div className="meter-fill core" style={{ width: `${Math.min(100, (liveCore / cap) * 100)}%` }} />
+            <div className="meter-safe" style={{ width: `${p.vault.protectPct}%` }} title="Safe from raids" />
+          </div>
+          <p className="muted small">
+            +{n(boostedPerHour)} Core per hour ·{' '}
+            {full ? (
+              <span className="warn-text">Full. New Core is being lost. Spend it or upgrade the Vault.</span>
+            ) : (
+              <>full in {duration(((cap - liveCore) / Math.max(1, boostedPerHour)) * 3_600_000)}</>
+            )}{' '}
+            · the first {p.vault.protectPct}% is safe from raids
+          </p>
+        </section>
+      )}
       <h1 className="screen-title">Your base</h1>
+      {hint && !coach && (
+        <button type="button" className="hint" onClick={() => setSelected(hint.type)}>
+          <span className="hint-label">Suggested next</span>
+          <span className="hint-main">
+            <BuildingIcon type={hint.type} size={22} /> {data?.buildings.find((b) => b.type === hint.type)?.name}
+          </span>
+          <span className="muted small">{hint.reason}</span>
+        </button>
+      )}
       {!data ? (
         <p className="muted">Loading…</p>
       ) : (
@@ -70,12 +103,12 @@ export function BaseScreen() {
                   key={type}
                   type="button"
                   role="listitem"
-                  className={`tile tile-${type}${b.canUpgrade && liveCore >= (b.nextCost ?? Infinity) ? ' can' : ''}`}
+                  className={`tile tile-${type}${b.canUpgrade && liveCore >= (b.nextCost ?? Infinity) ? ' can' : ''}${coach?.building === type ? ' coach-target' : ''}`}
                   onClick={() => setSelected(type)}
                   aria-label={`${b.name}, level ${b.level}. ${b.effect}. Open upgrade.`}
                 >
                   <span className="tile-icon" aria-hidden="true">
-                    {ICONS[type]}
+                    <BuildingIcon type={type} />
                   </span>
                   <span className="tile-name">{b.name}</span>
                   <span className="tile-level">Lv {b.level}</span>
@@ -84,9 +117,7 @@ export function BaseScreen() {
               );
             })}
           </div>
-          <p className="muted center">
-            Vault holds {n(data.player.vault.capacity)} Core · {data.player.vault.protectPct}% is safe from raids
-          </p>
+          <MissionsCard />
         </>
       )}
       {building && data && (

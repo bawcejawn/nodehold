@@ -3,3 +3,4 @@ export * from './tick';
 export * from './combat';
 export * from './rules';
 export * from './cosmetics';
+export * from './missions';

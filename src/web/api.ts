@@ -59,6 +59,8 @@ export interface MeResponse {
   flags: Record<string, boolean>;
   unreadReports: number;
   checkedInToday: boolean;
+  daily: DailyView;
+  drillDone: boolean;
   player: {
     id: string;
     name: string;
@@ -87,8 +89,40 @@ export interface MeResponse {
     adoptedProducerId: string | null;
     canChangeProducer: boolean;
     skin: string;
+    firstRaidWin: boolean;
     revision: number;
   };
+}
+
+export interface MissionView {
+  index: number;
+  id: string;
+  title: string;
+  goal: number;
+  progress: number;
+  done: boolean;
+  claimed: boolean;
+  rewardCore: number;
+  rewardPulse: number;
+}
+
+export interface DailyView {
+  missions: MissionView[];
+  bonus: { index: number; ready: boolean; claimed: boolean; rewardCore: number; rewardPulse: number };
+  counters: { upgrades: number; moves: number; scouted: number; raids: number; wins: number; counter_wins: number };
+}
+
+export interface DrillResponse {
+  ok: boolean;
+  winner: 'attacker' | 'defender';
+  stance: Stance;
+  mix: 'walls_heavy' | 'turrets_heavy' | 'balanced';
+  attack: number;
+  defense: number;
+  walls: number;
+  turrets: number;
+  rewardCore: number;
+  firstWin: boolean;
 }
 
 export interface BuildingView {

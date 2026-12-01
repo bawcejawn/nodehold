@@ -1,0 +1,80 @@
+// Daily mission counters and the training drill flag (v2 Phase 1).
+import {
+  COUNTERS,
+  type Counter,
+  type DailyCounters,
+  MISSIONS_PER_DAY,
+  bonusRewardCore,
+  BONUS_REWARD_PULSE,
+  MISSION_REWARD_PULSE,
+  emptyCounters,
+  missionRewardCore,
+  missionStatus,
+  periodDay,
+} from '../game';
+
+export interface DailyRow {
+  counters: DailyCounters;
+  claimedMask: number;
+}
+
+type DbRow = Record<Counter, number> & { claimed_mask: number };
+
+export async function loadDaily(db: D1Database, playerId: string, periodId: string): Promise<DailyRow> {
+  const row = await db
+    .prepare('SELECT * FROM daily_progress WHERE player_id = ? AND period_id = ?')
+    .bind(playerId, periodId)
+    .first<DbRow>();
+  if (!row) return { counters: emptyCounters(), claimedMask: 0 };
+  const counters = emptyCounters();
+  for (const k of COUNTERS) counters[k] = row[k] ?? 0;
+  return { counters, claimedMask: row.claimed_mask };
+}
+
+/** Upsert that adds to today's counters. Only counters with a positive delta are touched. */
+export function bumpStatement(db: D1Database, playerId: string, periodId: string, delta: Partial<DailyCounters>): D1PreparedStatement | null {
+  const keys = COUNTERS.filter((k) => (delta[k] ?? 0) > 0);
+  if (keys.length === 0) return null;
+  const cols = keys.join(', ');
+  const marks = keys.map(() => '?').join(', ');
+  const sets = keys.map((k) => `${k} = ${k} + excluded.${k}`).join(', ');
+  return db
+    .prepare(
+      `INSERT INTO daily_progress (player_id, period_id, ${cols}) VALUES (?, ?, ${marks})
+       ON CONFLICT(player_id, period_id) DO UPDATE SET ${sets}`,
+    )
+    .bind(playerId, periodId, ...keys.map((k) => delta[k] as number));
+}
+
+export async function loadDrillDone(db: D1Database, playerId: string): Promise<boolean> {
+  const row = await db.prepare('SELECT drill_won_at FROM tutorial WHERE player_id = ?').bind(playerId).first<{ drill_won_at: number }>();
+  return (row?.drill_won_at ?? 0) > 0;
+}
+
+export function dailyView(periodId: string, daily: DailyRow, nodeCoreLevel: number) {
+  const list = missionStatus(periodDay(periodId), daily.counters, daily.claimedMask);
+  const bonusClaimed = (daily.claimedMask & (1 << MISSIONS_PER_DAY)) !== 0;
+  return {
+    missions: list.map((m) => ({
+      index: m.index,
+      id: m.id,
+      title: m.title,
+      goal: m.goal,
+      progress: m.progress,
+      done: m.done,
+      claimed: m.claimed,
+      rewardCore: missionRewardCore(nodeCoreLevel),
+      rewardPulse: MISSION_REWARD_PULSE,
+    })),
+    bonus: {
+      index: MISSIONS_PER_DAY,
+      ready: list.every((m) => m.claimed) && !bonusClaimed,
+      claimed: bonusClaimed,
+      rewardCore: bonusRewardCore(nodeCoreLevel),
+      rewardPulse: BONUS_REWARD_PULSE,
+    },
+    counters: daily.counters,
+  };
+}
+
+export type DailyView = ReturnType<typeof dailyView>;

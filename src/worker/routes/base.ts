@@ -3,7 +3,9 @@ import { STREAK_SHIELD_MS, UPGRADE_RATE_LIMIT_MS, checkUpgrade, isBuildingType }
 import { ApiError, activeShieldEndsAt, checkRevision, loadLive, loadScout, readJson, resetInfo, scoutMovesLeft, unlockStatements } from '../common';
 import type { AppEnv } from '../env';
 import { guardStatement, raidsLeft, runGuardedBatch, updatePlayerStatement } from '../player';
-import { buildingsView, levelOf, meView } from '../view';
+import { buildingsView, levelOf, meView, type MeExtras } from '../view';
+import { bumpStatement, loadDaily, loadDrillDone } from '../daily';
+import type { PlayerRow } from '../player';
 
 export const base = new Hono<AppEnv>();
 
@@ -12,11 +14,17 @@ async function unreadCount(db: D1Database, playerId: string): Promise<number> {
   return r?.n ?? 0;
 }
 
+async function extrasFor(db: D1Database, p: PlayerRow, now: number): Promise<MeExtras> {
+  const [daily, drillDone] = await Promise.all([loadDaily(db, p.id, resetInfo(now).periodId), loadDrillDone(db, p.id)]);
+  return { daily, drillDone };
+}
+
 /** GET /api/me: computed on read, never writes. */
 base.get('/me', async (c) => {
   const { live, boost } = await loadLive(c);
   const scout = await loadScout(c.env.DB, live, c.var.now);
-  return c.json(meView(live, boost, scout, c.env, c.var.now, await unreadCount(c.env.DB, live.id)));
+  const [unread, extras] = await Promise.all([unreadCount(c.env.DB, live.id), extrasFor(c.env.DB, live, c.var.now)]);
+  return c.json(meView(live, boost, scout, c.env, c.var.now, unread, extras));
 });
 
 /** GET /api/me/daily-hook: the payload a future Knode Daily Card can show. Never writes. */
@@ -38,8 +46,9 @@ base.get('/me/daily-hook', async (c) => {
 base.get('/base', async (c) => {
   const { live, boost } = await loadLive(c);
   const scout = await loadScout(c.env.DB, live, c.var.now);
+  const [unread, extras] = await Promise.all([unreadCount(c.env.DB, live.id), extrasFor(c.env.DB, live, c.var.now)]);
   return c.json({
-    ...meView(live, boost, scout, c.env, c.var.now, await unreadCount(c.env.DB, live.id)),
+    ...meView(live, boost, scout, c.env, c.var.now, unread, extras),
     buildings: buildingsView(live),
   });
 });
@@ -79,10 +88,12 @@ base.post('/buildings/:type/upgrade', async (c) => {
   }
   const after = { ...live, core: live.core - check.cost, last_upgrade_at: c.var.now };
   after[`${type}_lvl` as const] = check.nextLevel;
+  const bump = bumpStatement(c.env.DB, live.id, live.period_id, { upgrades: 1 });
   await runGuardedBatch(c.env.DB, [
     updatePlayerStatement(c.env.DB, row, after),
     guardStatement(c.env.DB),
     ...unlockStatements(c.env.DB, after, c.var.now),
+    ...(bump ? [bump] : []),
   ]);
   return c.json({ ok: true, type, level: check.nextLevel, cost: check.cost, core: after.core, revision: row.revision + 1 });
 });

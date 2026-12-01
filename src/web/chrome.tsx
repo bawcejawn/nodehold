@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { HOW_IT_WORKS, SMALL_PRINT } from './copy';
 import { duration, easternTime, n } from './format';
+import { useCoachStep } from './coach';
 import { type Screen, markHowItWorksSeen, useGame } from './game';
 
 export function TopBar() {
@@ -78,13 +79,14 @@ const NAV: { id: Screen; label: string; icon: string }[] = [
 
 export function BottomNav() {
   const { screen, go, me } = useGame();
+  const coach = useCoachStep();
   return (
     <nav className="bottomnav" aria-label="Main">
       {NAV.map((item) => (
         <button
           key={item.id}
           type="button"
-          className={`nav-btn${screen === item.id || (item.id === 'menu' && screen === 'shop') ? ' active' : ''}`}
+          className={`nav-btn${screen === item.id || (item.id === 'menu' && screen === 'shop') ? ' active' : ''}${coach && coach.screen === item.id && screen !== item.id ? ' coach-target' : ''}`}
           aria-current={screen === item.id ? 'page' : undefined}
           onClick={() => go(item.id)}
         >

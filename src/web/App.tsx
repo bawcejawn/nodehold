@@ -1,4 +1,5 @@
 import { BottomNav, HowItWorks, Toast, TopBar } from './chrome';
+import { Coach } from './coach';
 import { useGame } from './game';
 import { BaseScreen } from './screens/Base';
 import { FirstRun } from './screens/FirstRun';
@@ -34,6 +35,7 @@ export function App() {
       </a>
       <TopBar />
       <main id="main" className="screen" tabIndex={-1}>
+        <Coach />
         {screen === 'base' && <BaseScreen />}
         {screen === 'map' && <MapScreen />}
         {screen === 'reports' && <ReportsScreen />}

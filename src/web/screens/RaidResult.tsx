@@ -1,4 +1,5 @@
 import type { Report, RaidResponse } from '../api';
+import { BattleScene } from '../art';
 import { Sheet } from '../chrome';
 import { STANCE_NAMES, localTime, n } from '../format';
 
@@ -10,6 +11,14 @@ export function RaidResult({ report, onClose, closeLabel = 'Back to map' }: { re
   const title = mine ? (won ? 'Raid won' : 'Raid held off') : won ? 'You defended' : 'You were raided';
   return (
     <Sheet title={title} onClose={onClose}>
+      <BattleScene
+        attack={report.attack}
+        defense={report.defense}
+        stance={report.stance}
+        breached={report.winner === 'attacker'}
+        attackerName={mine ? 'You' : report.opponentName}
+        defenderName={mine ? report.opponentName : 'your node'}
+      />
       <p>
         {mine ? `You raided ${report.opponentName}` : `${report.opponentName} raided you`} with {STANCE_NAMES[report.stance]}
         {report.revenge ? ' (Revenge)' : ''}. Attack {n(report.attack)} vs defense {n(report.defense)}.

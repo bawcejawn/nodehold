@@ -56,3 +56,18 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] T5.4 README for Windows beginners: install, migrate, dev, check, what they should see. Include Carl's launch checklist (he does those steps; the tool does not).
 - [x] T5.5 Confirm `.dev.vars` is gitignored, no secrets in git, all four money-related flags default false.
 - [x] T5.6 `npm run check` fully green, including raid smoke. Ask "Ready to push branch game/nodehold?" and do not push.
+
+## v2 Phase 1 — Clear first session, more to do (Carl's answers, 2026-12-01)
+
+- [x] V1.1 Guided first session: training drill, Node Core, Raid Camp, scout, first raid, first report. Can be hidden.
+- [x] V1.2 Training drill: real combat math against a walls-heavy practice target scaled to your Raid Camp. Only Strike wins. First win pays 150 Core once. Never spends a raid.
+- [x] V1.3 Daily missions: four a day (upgrade, scout, raid, win), same for everyone, rotating by UTC day. 100 Core x Node Core + 2 Pulse each, and a daily cache of 250 Core x Node Core + 5 Pulse for all four. Rewards fit into the Vault.
+- [x] V1.4 Vault meter with Core per hour, time to full and the safe share. "Suggested next" upgrade hint.
+- [x] V1.5 Raid preview bars (your attack per stance vs their last-known defense) and a short, skippable raid replay on every result.
+- [x] V1.6 Sci-fi circuit-board look: drawn building icons, chip tiles, circuit background.
+
+## v2 Phase 2 — Isometric map (next)
+
+## v2 Phase 3 — Producer layer: block bonus with diminishing returns (next)
+
+## v2 Phase 4 — More daily content (next)
