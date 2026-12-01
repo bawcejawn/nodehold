@@ -11,4 +11,29 @@ Check: pass / fail
 Commit:
 ```
 
-(No entries yet.)
+## 2026-12-01 — Phase 1 (T1.1–T1.11)
+What changed: Vite + React + TS app, Hono Worker, D1 `nodehold` schema (every table and index in section 8.1), pure integer game math in `src/game/`, signed httpOnly guest session, `/api/health` and `/api/me` (tick on read, no write), feature flags (all four off), `npm run check`, Windows README, app chrome with Play free, top bar and bottom nav. Also optional Koinos wallet sign-in (Kondor signs a message; the server checks the signature; no keys handled) so a base can be saved to a wallet, as Carl asked.
+Check: pass
+Commit: d0ad07c … 9437111
+
+## 2026-12-01 — Phase 2 (T2.1–T2.6)
+What changed: new players start with 200 Core, 100 Pulse, level 1 buildings, 24-hour newbie shield, placed in a nursery sector 2–4 tiles from others and never next to Node Core 4+. Six house bases per nursery sector (hidden from boards) so there is always something to scout. Core and Pulse persist only on mutations (leftover milliseconds carry over). Upgrades with exact costs, Node Core gate, vault cap and 409 on stale revision. Base screen, Tonight's Nodehold strip, How it works overlay.
+Check: pass
+Commit: ec2c9db, 134a029
+
+## 2026-12-01 — Phase 3 (T3.1–T3.8)
+What changed: 32×32 map, four-direction scout with 8 moves per reset and 6-hour intel, Manhattan range. `POST /api/raids` is the only resolver: idempotency key, shields, newbie shield not broken by attacking, 8-hour shield broken by attacking, anti-bully (attempt not spent), out of range, 3 attempts, 1 request per 2 seconds, revision guards inside one D1 batch. Reports for both sides, Revenge (+10, once, 24 hours). Map, Raid confirm, Raid result and Reports screens (stockpile band, never exact Core). Headless smoke runs examples A and B and idempotency.
+Check: pass (smoke: 1,000 Core and 10 Pulse; defender reward 120; replay pays once)
+Commit: ec2c9db, 003f661, 134a029
+
+## 2026-12-01 — Phase 4 (T4.1–T4.9)
+What changed: Pulse Beacon tick, producer VHP cache (15-minute cron, public balance read only, last good values kept when the RPC is down, "as of" line), 1–5% boost with the 8% combined cap, adopt once per reset, leaderboards (players, season, producers), midnight UTC reset, streak with one weekly skip and a streak-shield token, daily hook JSON, season id, six free skins, shop buy 403, sponsor landmarks from config, delegation copy only. Producer list and VHP contract id come only from env, never source.
+Check: pass
+Commit: ec2c9db, 003f661
+
+## 2026-12-01 — Phase 5 (T5.1–T5.6)
+What changed: all ten screens; policy tests for gambling words, "steal VHP", committed addresses/keys, gitignored `.dev.vars`, flags false; keyboard map control, visible focus, contrast ≥ 4.5:1 (checked), reduced motion, 360 px with no sideways scroll (checked in a headless browser); README with Windows steps and Carl's launch checklist.
+Check: pass (lint, typecheck, 99 tests, raid smoke)
+Push: Carl approved pushing in this session, so the branch is pushed and a pull request opened. Nothing is deployed.
+
+Not verified here: wallet sign-in against a real Kondor wallet, and producer VHP against a live Koinos RPC (both need Carl's own setup). Both paths have unit tests with fakes.

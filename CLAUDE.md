@@ -26,4 +26,4 @@ You are building Nodehold, a free-to-play idle base-defense game. The design is 
 
 ## Current phase
 
-Phase 1 — Foundation (update this heading when a phase is finished).
+All five phases are done (2026-12-01). v1 is feature-complete on branch `game/nodehold`. Next steps are Carl's launch checklist in README.md. Carl approved pushing this branch and opening a pull request; deploying still needs his separate yes.

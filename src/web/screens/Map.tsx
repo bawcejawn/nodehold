@@ -252,6 +252,7 @@ function RaidConfirm({
             ))}
           </fieldset>
           {hint && <p>Your camp looks {hint === 'even' ? 'even with' : `${hint} than`} their last-known defense.</p>}
+          {hint === 'weaker' && <p className="muted small">A tie or weaker attack is held off. Upgrade your Raid Camp to win more raids.</p>}
           {target.revengeRaidId && (
             <label className="check">
               <input type="checkbox" checked={revenge} onChange={(e) => setRevenge(e.target.checked)} /> Use Revenge (+10% stance bonus,

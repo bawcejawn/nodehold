@@ -4,55 +4,55 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 
 ## Phase 1 — Foundation
 
-- [ ] T1.1 Create the `nodehold` repo folder (not inside KnodeGames2), branch `game/nodehold`, Vite + React + TypeScript front end, Hono Worker, D1 database named `nodehold`, wrangler.toml, package.json scripts, .gitignore, README.
-- [ ] T1.2 Confirm `CLAUDE.md`, `TASKS.md`, and `PROGRESS.md` are in the root (add them if they are missing).
-- [ ] T1.3 Add `.dev.vars.example` with empty `SESSION_SECRET` and `KOINOS_RPC_URL`. Gitignore `.dev.vars`. Never write a real secret.
-- [ ] T1.4 Write `migrations/0001_init.sql` with every table and index in NODEHOLD_OUTLINE.md section 8.1.
-- [ ] T1.5 Write `src/game/` pure math (costs, tick, combat, loot, shields, anti-bully) with integer math only. Unit tests for cost table 2.2, worked examples A and B in 2.5, vault overflow, and the 8% boost cap.
-- [ ] T1.6 Guest auth: `POST /api/auth/guest`, `POST /api/auth/logout`, signed httpOnly session cookie using `SESSION_SECRET` from the environment.
-- [ ] T1.7 `GET /api/health` and `GET /api/me` (tick computed on read, no write).
-- [ ] T1.8 Feature flags module; all four money-related flags default false.
-- [ ] T1.9 `npm run check` runs lint, typecheck, unit tests, and `npm run smoke` (placeholder allowed until Phase 3).
-- [ ] T1.10 Local `npx wrangler d1 migrations apply nodehold --local` and `npx wrangler dev` documented in README for Windows PowerShell.
-- [ ] T1.11 Empty app chrome: first "Play free" screen, top bar placeholders, bottom nav (Base, Map, Reports, Pulse, Menu).
+- [x] T1.1 Create the `nodehold` repo folder (not inside KnodeGames2), branch `game/nodehold`, Vite + React + TypeScript front end, Hono Worker, D1 database named `nodehold`, wrangler.toml, package.json scripts, .gitignore, README.
+- [x] T1.2 Confirm `CLAUDE.md`, `TASKS.md`, and `PROGRESS.md` are in the root (add them if they are missing).
+- [x] T1.3 Add `.dev.vars.example` with empty `SESSION_SECRET` and `KOINOS_RPC_URL`. Gitignore `.dev.vars`. Never write a real secret.
+- [x] T1.4 Write `migrations/0001_init.sql` with every table and index in NODEHOLD_OUTLINE.md section 8.1.
+- [x] T1.5 Write `src/game/` pure math (costs, tick, combat, loot, shields, anti-bully) with integer math only. Unit tests for cost table 2.2, worked examples A and B in 2.5, vault overflow, and the 8% boost cap.
+- [x] T1.6 Guest auth: `POST /api/auth/guest`, `POST /api/auth/logout`, signed httpOnly session cookie using `SESSION_SECRET` from the environment.
+- [x] T1.7 `GET /api/health` and `GET /api/me` (tick computed on read, no write).
+- [x] T1.8 Feature flags module; all four money-related flags default false.
+- [x] T1.9 `npm run check` runs lint, typecheck, unit tests, and `npm run smoke` (placeholder allowed until Phase 3).
+- [x] T1.10 Local `npx wrangler d1 migrations apply nodehold --local` and `npx wrangler dev` documented in README for Windows PowerShell.
+- [x] T1.11 Empty app chrome: first "Play free" screen, top bar placeholders, bottom nav (Base, Map, Reports, Pulse, Menu).
 
 ## Phase 2 — Base and economy
 
-- [ ] T2.1 First guest login creates a player: 200 Core, 100 Pulse, all buildings level 1, 24-hour newbie shield, nursery placement not adjacent to Node Core 4+.
-- [ ] T2.2 Persist accrued Core and Pulse only on mutations. GET routes only compute.
-- [ ] T2.3 `GET /api/base` and `POST /api/buildings/:type/upgrade` with exact costs, Node Core gate, vault capacity and protect percent, revision optimistic lock (409 if stale).
-- [ ] T2.4 Base screen: seven tiles, live Core and Pulse, upgrade sheet, Tonight's Nodehold strip.
-- [ ] T2.5 First-run How it works overlay with section 1 copy.
-- [ ] T2.6 Tests: insufficient Core, level gate, costs to reach levels 2–8, vault overflow, tick over a known elapsed time, 8% boost cap.
+- [x] T2.1 First guest login creates a player: 200 Core, 100 Pulse, all buildings level 1, 24-hour newbie shield, nursery placement not adjacent to Node Core 4+.
+- [x] T2.2 Persist accrued Core and Pulse only on mutations. GET routes only compute.
+- [x] T2.3 `GET /api/base` and `POST /api/buildings/:type/upgrade` with exact costs, Node Core gate, vault capacity and protect percent, revision optimistic lock (409 if stale).
+- [x] T2.4 Base screen: seven tiles, live Core and Pulse, upgrade sheet, Tonight's Nodehold strip.
+- [x] T2.5 First-run How it works overlay with section 1 copy.
+- [x] T2.6 Tests: insufficient Core, level gate, costs to reach levels 2–8, vault overflow, tick over a known elapsed time, 8% boost cap.
 
 ## Phase 3 — Map and raids
 
-- [ ] T3.1 32×32 sectors, `GET /api/map`, four-direction scout, 8 moves per reset, 6-hour intel, Manhattan range from the Raid Camp table.
-- [ ] T3.2 `POST /api/raids` is the only combat resolver. Client may send defenderId, stance, optional revenge, idempotency key — never a winner or loot.
-- [ ] T3.3 Exact integer formulas and worked examples A and B.
-- [ ] T3.4 Rules: 3 attempts, shields, newbie shield not broken by attacking, 8-hour shield broken if the holder attacks, no self-raid, no out-of-range, no raid on Node Core more than 3 levels below (attempt not spent), revision locks, 1 request per 2 seconds.
-- [ ] T3.5 Attacker win: capped loot, 8-hour defender shield, break attacker's non-newbie shield. Defender win: consolation Core, no new shield, attempt spent. Reports for both.
-- [ ] T3.6 Revenge: 24 hours, +10 stance percent, one attempt, no shield bypass.
-- [ ] T3.7 Map, Raid confirm, Raid result, and Reports screens. Do not show exact enemy Core; use a stockpile band plus defense mix.
-- [ ] T3.8 Headless smoke: examples A and B plus idempotency; wire it into `npm run check`.
+- [x] T3.1 32×32 sectors, `GET /api/map`, four-direction scout, 8 moves per reset, 6-hour intel, Manhattan range from the Raid Camp table.
+- [x] T3.2 `POST /api/raids` is the only combat resolver. Client may send defenderId, stance, optional revenge, idempotency key — never a winner or loot.
+- [x] T3.3 Exact integer formulas and worked examples A and B.
+- [x] T3.4 Rules: 3 attempts, shields, newbie shield not broken by attacking, 8-hour shield broken if the holder attacks, no self-raid, no out-of-range, no raid on Node Core more than 3 levels below (attempt not spent), revision locks, 1 request per 2 seconds.
+- [x] T3.5 Attacker win: capped loot, 8-hour defender shield, break attacker's non-newbie shield. Defender win: consolation Core, no new shield, attempt spent. Reports for both.
+- [x] T3.6 Revenge: 24 hours, +10 stance percent, one attempt, no shield bypass.
+- [x] T3.7 Map, Raid confirm, Raid result, and Reports screens. Do not show exact enemy Core; use a stockpile band plus defense mix.
+- [x] T3.8 Headless smoke: examples A and B plus idempotency; wire it into `npm run check`.
 
 ## Phase 4 — Pulse, producers, retention
 
-- [ ] T4.1 Pulse Beacon idle tick. Raid Pulse changes from Phase 3 still correct.
-- [ ] T4.2 Producer cache from `KOINOS_RPC_URL`, 15-minute D1 cache, stale-as-of fallback, 1–5% boost, combined cap 8%. No VHP movement. No receiver address in source.
-- [ ] T4.3 Adopt producer (once per reset). Pulse screen says wallets are not raided and Pulse is not VHP.
-- [ ] T4.4 Leaderboards: player Pulse, season Pulse, producers by sum of adopters' Pulse. No payouts.
-- [ ] T4.5 Midnight UTC reset refills 3 raids and 8 scout moves. Streak with one skip per week. Seven-day streak grants one streak-shield token (max 1).
-- [ ] T4.6 `GET /api/me/daily-hook` and Tonight's Nodehold strip.
-- [ ] T4.7 Season id in config. Season Pulse vs all-time Pulse. No auto prizes.
-- [ ] T4.8 Six free cosmetic unlocks. Shop buy returns 403 while flags are off. No weekly-prize payout code.
-- [ ] T4.9 Config-only sponsorship landmarks. Delegation is a copy-only note.
+- [x] T4.1 Pulse Beacon idle tick. Raid Pulse changes from Phase 3 still correct.
+- [x] T4.2 Producer cache from `KOINOS_RPC_URL`, 15-minute D1 cache, stale-as-of fallback, 1–5% boost, combined cap 8%. No VHP movement. No receiver address in source.
+- [x] T4.3 Adopt producer (once per reset). Pulse screen says wallets are not raided and Pulse is not VHP.
+- [x] T4.4 Leaderboards: player Pulse, season Pulse, producers by sum of adopters' Pulse. No payouts.
+- [x] T4.5 Midnight UTC reset refills 3 raids and 8 scout moves. Streak with one skip per week. Seven-day streak grants one streak-shield token (max 1).
+- [x] T4.6 `GET /api/me/daily-hook` and Tonight's Nodehold strip.
+- [x] T4.7 Season id in config. Season Pulse vs all-time Pulse. No auto prizes.
+- [x] T4.8 Six free cosmetic unlocks. Shop buy returns 403 while flags are off. No weekly-prize payout code.
+- [x] T4.9 Config-only sponsorship landmarks. Delegation is a copy-only note.
 
 ## Phase 5 — Polish and stop
 
-- [ ] T5.1 All ten screens in outline section 9, copy-accurate.
-- [ ] T5.2 No forbidden gambling words; never say players steal VHP.
-- [ ] T5.3 Keyboard access, visible focus, 4.5:1 contrast, reduced motion, 360 px layout, nav does not hide buttons.
-- [ ] T5.4 README for Windows beginners: install, migrate, dev, check, what they should see. Include Carl's launch checklist (he does those steps; the tool does not).
-- [ ] T5.5 Confirm `.dev.vars` is gitignored, no secrets in git, all four money-related flags default false.
-- [ ] T5.6 `npm run check` fully green, including raid smoke. Ask "Ready to push branch game/nodehold?" and do not push.
+- [x] T5.1 All ten screens in outline section 9, copy-accurate.
+- [x] T5.2 No forbidden gambling words; never say players steal VHP.
+- [x] T5.3 Keyboard access, visible focus, 4.5:1 contrast, reduced motion, 360 px layout, nav does not hide buttons.
+- [x] T5.4 README for Windows beginners: install, migrate, dev, check, what they should see. Include Carl's launch checklist (he does those steps; the tool does not).
+- [x] T5.5 Confirm `.dev.vars` is gitignored, no secrets in git, all four money-related flags default false.
+- [x] T5.6 `npm run check` fully green, including raid smoke. Ask "Ready to push branch game/nodehold?" and do not push.
