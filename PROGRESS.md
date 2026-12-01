@@ -52,3 +52,8 @@ Deploy note: run `npx wrangler d1 migrations apply nodehold --remote` again for 
 What changed: sure-loss warning on the raid sheet, rookie retry against outposts, outpost loot floor and 4-hour outpost shield, Overclock (`POST /api/overclock`, migration `0004_overclock.sql`). Loot from real players is unchanged.
 Check: pass (lint, typecheck, 122 tests, raid smoke). Checked Overclock and the raid warning in the practice build.
 Deploy note: `npx wrangler d1 migrations apply nodehold --remote` covers 0004 too.
+
+## 2026-12-01 — v2 overhaul step 1: feel pass (O1.1–O1.5)
+What changed: `src/web/sfx.ts`, `src/web/fx.tsx`, `src/web/boot.tsx` (opening defense and Rank-up sheet), `src/game/rank.ts`, migration `0005_milestones.sql`, intro and rank claim routes, collect bubble and upgrade fanfare on Base.
+Check: pass (lint, typecheck, 125 tests, raid smoke). Played the opening, collected the loot and saw the Rank 2 sheet after an upgrade in the practice build in a headless browser.
+Deploy note: `npx wrangler d1 migrations apply nodehold --remote` covers 0005 too.

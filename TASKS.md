@@ -83,3 +83,11 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] V1.8 Rookie retry: for the first 3 days, a lost raid on a computer outpost gives the attempt back (never against a real player).
 - [x] V1.9 Outposts: a win always pays at least 60 Core x Raid Camp (capped at what the outpost holds), and they shield for 4 hours instead of 8.
 - [x] V1.10 Overclock: collect one hour of Generator output once every 3 hours (`timers`, migration 0004).
+
+## v2 Overhaul step 1 — Feel pass (Carl, 2026-12-01: "I don't feel the instant draw")
+
+- [x] O1.1 Synthesized sound effects (Web Audio, no files) and phone vibration, with a Sound on/off toggle in Menu.
+- [x] O1.2 Screen effects: spark bursts, floating "+Core" numbers, Core orbs that fly into the top bar, screen shake. Off under reduced motion.
+- [x] O1.3 Boot-up opening: tap the power button, zap 10 raider drones, collect +200 Core once (`POST /api/intro/claim`).
+- [x] O1.4 Node Rank: every building level is +1 rank; each rank pays Core (and Pulse) once, collected from a celebration sheet (`POST /api/rank/claim`, `milestones`, migration 0005).
+- [x] O1.5 One-tap collect bubble on the Generator, upgrade fanfare, and a raid replay that lands with sound and shake.

@@ -63,6 +63,8 @@ export interface MeResponse {
   drillDone: boolean;
   overclock: { readyAt: number; core: number };
   rookieUntil: number | null;
+  introDone: boolean;
+  rank: { rank: number; pending: number[]; pendingCore: number; pendingPulse: number; nextReward: number };
   player: {
     id: string;
     name: string;

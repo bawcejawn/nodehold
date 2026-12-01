@@ -13,10 +13,19 @@ export function TopBar() {
   return (
     <header className="topbar" aria-label="Your node">
       <div className="topbar-name" title={p.name}>
+        <button
+          type="button"
+          className={`rank-pill${me.rank.pending.length > 0 ? ' ready' : ''}`}
+          onClick={() => window.dispatchEvent(new Event('nodehold:rank'))}
+          aria-label={`Node Rank ${me.rank.rank}${me.rank.pending.length > 0 ? ', reward ready' : ''}`}
+        >
+          Rank {me.rank.rank}
+          {me.rank.pending.length > 0 && <span className="rank-dot" aria-hidden="true" />}
+        </button>{' '}
         {p.name}
       </div>
       <dl className="topbar-stats">
-        <div className="stat" title="Core">
+        <div className="stat" title="Core" id="stat-core">
           <dt>Core</dt>
           <dd aria-live="off">{n(liveCore)}</dd>
         </div>
