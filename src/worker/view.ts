@@ -3,6 +3,10 @@ import {
   BUILDING_TYPES,
   OVERCLOCK_COOLDOWN_MS,
   ROOKIE_MS,
+  nodeRank,
+  pendingRanks,
+  rankRewardCore,
+  rankRewardPulse,
   type BuildingType,
   beaconPulsePerHour,
   checkUpgrade,
@@ -23,6 +27,7 @@ export interface MeExtras {
   daily: DailyRow;
   drillDone: boolean;
   overclockAt: number;
+  milestones: Set<string>;
 }
 
 export function levelOf(p: PlayerRow, type: BuildingType): number {
@@ -47,6 +52,19 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
       readyAt: extras.overclockAt + OVERCLOCK_COOLDOWN_MS,
       core: generatorCorePerHour(p.generator_lvl),
     },
+    introDone: extras.milestones.has('intro'),
+    rank: (() => {
+      const levels = Object.fromEntries(BUILDING_TYPES.map((t) => [t, levelOf(p, t)])) as Record<BuildingType, number>;
+      const rank = nodeRank(levels);
+      const pending = pendingRanks(rank, extras.milestones);
+      return {
+        rank,
+        pending,
+        pendingCore: pending.reduce((s, r) => s + rankRewardCore(r), 0),
+        pendingPulse: pending.reduce((s, r) => s + rankRewardPulse(r), 0),
+        nextReward: rankRewardCore(rank + 1),
+      };
+    })(),
     rookieUntil: p.created_at + ROOKIE_MS > now ? p.created_at + ROOKIE_MS : null,
     player: {
       id: p.id,

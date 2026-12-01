@@ -1,6 +1,8 @@
 // Original vector art for Nodehold: circuit-board buildings and the raid replay.
 // Everything is drawn here as SVG, so there are no image files to download.
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useEffect, useState } from 'react';
+import { fx } from './fx';
+import { play } from './sfx';
 import type { BuildingType, Stance } from './api';
 import { STANCE_NAMES, n } from './format';
 
@@ -103,6 +105,16 @@ const UNITS: Record<Stance, { x: number; y: number; r: number }[]> = {
  */
 export function BattleScene(p: BattleProps) {
   const [skipped, setSkipped] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      if (p.breached) {
+        play('boom');
+        fx.shake();
+        window.setTimeout(() => play('win'), 250);
+      } else play('lose');
+    }, 1400);
+    return () => window.clearTimeout(t);
+  }, [p.breached]);
   const max = Math.max(p.attack, p.defense, 1);
   const segs = Math.max(2, Math.min(12, Math.round(p.defense / 600)));
   const ring = [];

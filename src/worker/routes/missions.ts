@@ -1,6 +1,12 @@
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import {
   DRILL_REWARD_CORE,
+  INTRO_REWARD_CORE,
+  BUILDING_TYPES,
+  nodeRank,
+  pendingRanks,
+  rankRewardCore,
+  rankRewardPulse,
   OVERCLOCK_COOLDOWN_MS,
   checkClaim,
   fitIntoVault,
@@ -11,7 +17,8 @@ import {
   vaultCapacity,
 } from '../../game';
 import { ApiError, checkRevision, loadLive, readJson } from '../common';
-import { loadDaily, loadDrillDone, loadOverclockAt } from '../daily';
+import { loadDaily, loadDrillDone, loadMilestones, loadOverclockAt } from '../daily';
+import { levelOf } from '../view';
 import type { AppEnv } from '../env';
 import { StaleRevisionError, guardStatement, runGuardedBatch, updatePlayerStatement } from '../player';
 
@@ -137,4 +144,55 @@ missions.post('/overclock', async (c) => {
     throw err;
   }
   return c.json({ ok: true, core, coreKept: after.core - live.core, readyAt: now + OVERCLOCK_COOLDOWN_MS, revision: row.revision + 1 });
+});
+
+async function payMilestones(
+  c: Context<AppEnv>,
+  keys: string[],
+  core: number,
+  pulse: number,
+  row: Awaited<ReturnType<typeof loadLive>>['row'],
+  live: Awaited<ReturnType<typeof loadLive>>['live'],
+) {
+  const db = c.env.DB;
+  const after = {
+    ...live,
+    core: fitIntoVault(live.core, core, vaultCapacity(live.vault_lvl)),
+    pulse: live.pulse + pulse,
+    season_pulse: live.season_pulse + pulse,
+  };
+  try {
+    await runGuardedBatch(db, [
+      ...keys.map((k) => db.prepare('INSERT INTO milestones (player_id, key, at) VALUES (?, ?, ?)').bind(live.id, k, c.var.now)),
+      updatePlayerStatement(db, row, after),
+      guardStatement(db),
+    ]);
+  } catch (err) {
+    if (err instanceof StaleRevisionError || String(err).includes('UNIQUE')) {
+      throw new ApiError(409, 'stale', 'That was already collected. Refreshing.');
+    }
+    throw err;
+  }
+  return { core, coreKept: after.core - live.core, pulse, revision: row.revision + 1 };
+}
+
+/** POST /api/intro/claim: the one-time reward for the opening defense. */
+missions.post('/intro/claim', async (c) => {
+  const { row, live } = await loadLive(c, true);
+  const done = await loadMilestones(c.env.DB, live.id);
+  if (done.has('intro')) throw new ApiError(400, 'claimed', 'You already collected this reward.');
+  return c.json({ ok: true, ...(await payMilestones(c, ['intro'], INTRO_REWARD_CORE, 0, row, live)) });
+});
+
+/** POST /api/rank/claim: collect every Node Rank reward reached so far. */
+missions.post('/rank/claim', async (c) => {
+  const { row, live } = await loadLive(c, true);
+  const done = await loadMilestones(c.env.DB, live.id);
+  const levels = Object.fromEntries(BUILDING_TYPES.map((t) => [t, levelOf(live, t)])) as Parameters<typeof nodeRank>[0];
+  const pending = pendingRanks(nodeRank(levels), done);
+  if (pending.length === 0) throw new ApiError(400, 'nothing', 'No rank rewards waiting. Upgrade a building to rank up.');
+  const core = pending.reduce((s, r) => s + rankRewardCore(r), 0);
+  const pulse = pending.reduce((s, r) => s + rankRewardPulse(r), 0);
+  const paid = await payMilestones(c, pending.map((r) => `rank:${r}`), core, pulse, row, live);
+  return c.json({ ok: true, ranks: pending, ...paid });
 });

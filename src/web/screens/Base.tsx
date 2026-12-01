@@ -5,6 +5,8 @@ import { BuildingIcon } from '../art';
 import { Sheet, TonightStrip } from '../chrome';
 import { MissionsCard, useCoachStep } from '../coach';
 import { duration, n } from '../format';
+import { centerOf, fx } from '../fx';
+import { buzz, play } from '../sfx';
 import { useGame } from '../game';
 
 // Node Core in the middle, the others around it.
@@ -13,6 +15,48 @@ const LAYOUT: (BuildingType | null)[] = [
   'generator', 'node_core', 'vault',
   null, 'pulse_beacon', null,
 ];
+
+/** Core waiting at the Generator. Tap it to bank it with a burst of orbs. */
+function CollectBubble() {
+  const { me, liveCore, refresh, say } = useGame();
+  const [busy, setBusy] = useState(false);
+  if (!me) return null;
+  const waiting = Math.max(0, liveCore - me.player.core);
+  if (waiting < 5) return null;
+  async function collect(e: React.MouseEvent | React.KeyboardEvent) {
+    e.stopPropagation();
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    const from = centerOf(e.currentTarget);
+    try {
+      await api('POST', '/base/collect');
+      fx.fly(from, centerOf(document.getElementById('stat-core')), '#f2b84b', Math.min(14, 4 + Math.floor(waiting / 20)));
+      fx.float(from.x, from.y - 10, `+${n(waiting)} Core`);
+      play('collect');
+      buzz(10);
+    } catch (err) {
+      say(err instanceof Error ? err.message : 'Could not collect.');
+    } finally {
+      await refresh().catch(() => undefined);
+      setBusy(false);
+    }
+  }
+  return (
+    <span
+      className="collect-bubble"
+      role="button"
+      tabIndex={0}
+      aria-label={`Collect ${n(waiting)} Core`}
+      onClick={collect}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') void collect(e);
+      }}
+    >
+      +{n(waiting)}
+    </span>
+  );
+}
 
 function OverclockButton() {
   const { me, refresh, say, serverNow } = useGame();
@@ -25,6 +69,8 @@ function OverclockButton() {
     try {
       const r = await api<{ core: number; coreKept: number }>('POST', '/overclock', { revision: me.player.revision });
       say(r.coreKept < r.core ? `Overclock: +${n(r.coreKept)} Core (Vault full, ${n(r.core - r.coreKept)} lost).` : `Overclock: +${n(r.core)} Core.`);
+      play('collect');
+      fx.fly(centerOf(document.querySelector('.overclock')), centerOf(document.getElementById('stat-core')), '#f2b84b', 10);
     } catch (e) {
       say(e instanceof Error ? e.message : 'Overclock failed.');
     } finally {
@@ -70,8 +116,16 @@ export function BaseScreen() {
     setBusy(true);
     try {
       await api('POST', `/buildings/${b.type}/upgrade`, { revision: data.player.revision });
-      say(`${b.name} is now level ${b.level + 1}.`);
       setSelected(null);
+      const tile = document.querySelector(`.tile-${b.type}`);
+      const at = centerOf(tile);
+      play('upgrade');
+      buzz(30);
+      fx.burst(at.x, at.y, '#46d6b0', 22);
+      fx.float(at.x, at.y - 20, `${b.name} level ${b.level + 1}!`, '#7ff5d6');
+      tile?.classList.remove('just-upgraded');
+      void (tile as HTMLElement | null)?.offsetWidth;
+      tile?.classList.add('just-upgraded');
     } catch (e) {
       say(e instanceof Error ? e.message : 'Upgrade failed.');
       if (e instanceof ApiFailure && e.status === 409) setSelected(null);
@@ -138,6 +192,7 @@ export function BaseScreen() {
                   <span className="tile-icon" aria-hidden="true">
                     <BuildingIcon type={type} />
                   </span>
+                  {type === 'generator' && <CollectBubble />}
                   <span className="tile-name">{b.name}</span>
                   <span className="tile-level">Lv {b.level}</span>
                   <span className="tile-effect">{b.effect}</span>

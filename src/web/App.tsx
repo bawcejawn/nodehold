@@ -1,5 +1,8 @@
 import { BottomNav, HowItWorks, Toast, TopBar } from './chrome';
+import { useEffect, useRef, useState } from 'react';
+import { BootSequence, RankUp, useShowBoot } from './boot';
 import { Coach } from './coach';
+import { FxLayer } from './fx';
 import { useGame } from './game';
 import { BaseScreen } from './screens/Base';
 import { FirstRun } from './screens/FirstRun';
@@ -11,6 +14,21 @@ import { ShopScreen } from './screens/Shop';
 
 export function App() {
   const { signedIn, me, screen, showHowItWorks, setShowHowItWorks } = useGame();
+  const [showBoot, hideBoot] = useShowBoot(me);
+  const [rankOpen, setRankOpen] = useState(false);
+  const lastPending = useRef<number | null>(null);
+  const pending = me?.rank.pending.length ?? 0;
+
+  // Open the rank-up celebration whenever a new rank is reached.
+  useEffect(() => {
+    if (lastPending.current !== null && pending > lastPending.current) setRankOpen(true);
+    lastPending.current = pending;
+  }, [pending]);
+  useEffect(() => {
+    const open = () => setRankOpen(true);
+    window.addEventListener('nodehold:rank', open);
+    return () => window.removeEventListener('nodehold:rank', open);
+  }, []);
 
   if (signedIn === null) {
     return (
@@ -45,6 +63,9 @@ export function App() {
       </main>
       <BottomNav />
       {showHowItWorks && <HowItWorks onClose={() => setShowHowItWorks(false)} />}
+      {rankOpen && !showBoot && <RankUp onClose={() => setRankOpen(false)} />}
+      {showBoot && <BootSequence onDone={hideBoot} />}
+      <FxLayer />
       <Toast />
     </div>
   );

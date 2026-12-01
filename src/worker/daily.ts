@@ -95,3 +95,8 @@ export async function loadOverclockAt(db: D1Database, playerId: string): Promise
   const row = await db.prepare('SELECT overclock_at FROM timers WHERE player_id = ?').bind(playerId).first<{ overclock_at: number }>();
   return row?.overclock_at ?? 0;
 }
+
+export async function loadMilestones(db: D1Database, playerId: string): Promise<Set<string>> {
+  const res = await db.prepare('SELECT key FROM milestones WHERE player_id = ?').bind(playerId).all<{ key: string }>();
+  return new Set(res.results.map((r) => r.key));
+}
