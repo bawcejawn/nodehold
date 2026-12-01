@@ -4,6 +4,7 @@ import { ApiError, activeShieldEndsAt, checkRevision, loadLive, loadScout, readJ
 import type { AppEnv } from '../env';
 import { guardStatement, raidsLeft, runGuardedBatch, updatePlayerStatement } from '../player';
 import { buildingsView, levelOf, meView, type MeExtras } from '../view';
+import { loadUnits } from '../power';
 import { bumpStatement, loadDaily, loadDrillDone, loadMilestones, loadMods, loadOverclockAt } from '../daily';
 import type { PlayerRow } from '../player';
 
@@ -20,8 +21,8 @@ async function extrasFor(db: D1Database, p: PlayerRow, now: number): Promise<MeE
     loadDrillDone(db, p.id),
     loadOverclockAt(db, p.id),
   ]);
-  const [milestones, mods] = await Promise.all([loadMilestones(db, p.id), loadMods(db, p.id)]);
-  return { daily, drillDone, overclockAt, milestones, mods };
+  const [milestones, mods, units] = await Promise.all([loadMilestones(db, p.id), loadMods(db, p.id), loadUnits(db, p.id)]);
+  return { daily, drillDone, overclockAt, milestones, mods, units };
 }
 
 /** GET /api/me: computed on read, never writes. */

@@ -11,3 +11,4 @@ export * from './replay';
 export * from './campaign';
 export * from './world';
 export * from './perks';
+export * from './units';

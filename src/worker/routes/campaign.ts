@@ -22,10 +22,15 @@ import {
   vaultCapacity,
   zoneOf,
   boosted,
-  modBonuses,
+  STRAYS_PER_DAY,
+  type UnitKind,
+  UNITS,
+  WARDEN_DROPS,
+  strayKind,
+  straySpots,
 } from '../../game';
 import { ApiError, checkRevision, loadLive, readJson } from '../common';
-import { loadMods } from '../daily';
+import { grantUnitStatement, loadPower, loadUnits } from '../power';
 import type { AppEnv } from '../env';
 import { StaleRevisionError, guardStatement, runGuardedBatch, updatePlayerStatement } from '../player';
 
@@ -45,24 +50,33 @@ async function loadShardsTaken(db: D1Database, playerId: string, periodId: strin
   return new Set(res.results.map((r) => r.idx));
 }
 
+async function loadStraysTaken(db: D1Database, playerId: string, periodId: string): Promise<Set<number>> {
+  const res = await db.prepare('SELECT idx FROM stray_pickups WHERE player_id = ? AND period_id = ?').bind(playerId, periodId).all<{ idx: number }>();
+  return new Set(res.results.map((r) => r.idx));
+}
+
 const stale = (err: unknown) => err instanceof StaleRevisionError || String(err).includes('UNIQUE');
 
 /** GET /api/campaign: every gym with your stars, your energy and today's shards. */
 campaign.get('/campaign', async (c) => {
   const db = c.env.DB;
   const { live } = await loadLive(c);
-  const [stars, saved, taken, mods] = await Promise.all([
+  const [stars, saved, taken, power, straysTaken] = await Promise.all([
     loadStars(db, live.id),
     loadEnergy(db, live.id),
     loadShardsTaken(db, live.id, live.period_id),
-    loadMods(db, live.id),
+    loadPower(db, live.id),
+    loadStraysTaken(db, live.id, live.period_id),
   ]);
-  const bonus = modBonuses(mods);
   const energy = campaignEnergy(saved, c.var.now);
   const openGates = openGateCount(stars);
   const shards = shardSpots(periodDay(live.period_id))
     .map((p, index) => ({ index, x: p.x, y: p.y }))
     .filter((s) => !taken.has(s.index));
+  const day = periodDay(live.period_id);
+  const strays = straySpots(day)
+    .map((p, index) => ({ index, x: p.x, y: p.y, kind: strayKind(day, index) }))
+    .filter((s) => !straysTaken.has(s.index));
   const stages = [];
   for (let s = 1; s <= CAMPAIGN_STAGES; s++) {
     const st = campaignStage(s);
@@ -76,10 +90,11 @@ campaign.get('/campaign', async (c) => {
     openGates,
     zones: ZONE_COUNT,
     shards,
-    shardCore: boosted(shardRewardCore(live.node_core_lvl), bonus.salvagePct),
+    strays,
+    shardCore: boosted(shardRewardCore(live.node_core_lvl), power.salvagePct),
     raidCampLevel: live.raid_camp_lvl,
-    attackBonusPct: bonus.attackPct,
-    salvagePct: bonus.salvagePct,
+    attackPct: power.attackPct,
+    salvagePct: power.salvagePct,
   });
 });
 
@@ -96,8 +111,7 @@ campaign.post('/campaign/:stage/attack', async (c) => {
   const now = c.var.now;
   const { row, live } = await loadLive(c, true);
   checkRevision(body, row, false);
-  const [stars, saved, mods] = await Promise.all([loadStars(db, live.id), loadEnergy(db, live.id), loadMods(db, live.id)]);
-  const bonus = modBonuses(mods);
+  const [stars, saved, power, units] = await Promise.all([loadStars(db, live.id), loadEnergy(db, live.id), loadPower(db, live.id), loadUnits(db, live.id)]);
   if (!stageUnlocked(stage, stars)) throw new ApiError(400, 'locked', 'Beat the gym before this one first.');
   const old = stars.get(stage) ?? 0;
   if (old >= 3) throw new ApiError(400, 'maxed', 'You already have all 3 stars here.');
@@ -105,7 +119,7 @@ campaign.post('/campaign/:stage/attack', async (c) => {
   if (before.energy <= 0) {
     throw new ApiError(400, 'no_energy', 'Out of gym energy. One comes back every 20 minutes.', { nextEnergyAt: before.nextAt });
   }
-  const outcome = resolveCampaign(live.raid_camp_lvl, body.stance, stage, bonus.attackPct);
+  const outcome = resolveCampaign(live.raid_camp_lvl, body.stance, stage, power.attackPct[body.stance]);
   const base = {
     ok: true,
     stage,
@@ -123,7 +137,9 @@ campaign.post('/campaign/:stage/attack', async (c) => {
   if (!spent) throw new ApiError(400, 'no_energy', 'Out of gym energy.');
   const best = Math.max(old, outcome.stars);
   const base0 = campaignReward(stage, old, best);
-  const reward = { core: boosted(base0.core, bonus.salvagePct), pulse: base0.pulse };
+  const reward = { core: boosted(base0.core, power.salvagePct), pulse: base0.pulse };
+  // A warden drops a unit the first time it falls.
+  const drop: UnitKind | null = stage % 10 === 0 && old === 0 ? (WARDEN_DROPS[stage / 10 - 1] ?? null) : null;
   const after = {
     ...live,
     core: fitIntoVault(live.core, reward.core, vaultCapacity(live.vault_lvl)),
@@ -146,6 +162,7 @@ campaign.post('/campaign/:stage/attack', async (c) => {
       guardStatement(db),
       updatePlayerStatement(db, row, after),
       guardStatement(db),
+      ...(drop ? [grantUnitStatement(db, live.id, drop, units)] : []),
     ]);
   } catch (err) {
     if (stale(err)) throw new ApiError(409, 'stale', 'That changed in another tab. Please try again.');
@@ -158,6 +175,7 @@ campaign.post('/campaign/:stage/attack', async (c) => {
     rewardCore: reward.core,
     coreKept: after.core - live.core,
     rewardPulse: reward.pulse,
+    unit: drop ? { kind: drop, name: UNITS[drop].name } : null,
     energy: energy.energy,
     nextEnergyAt: energy.nextAt,
     revision: row.revision + 1,
@@ -174,9 +192,9 @@ campaign.post('/world/shards/:index/collect', async (c) => {
   checkRevision(body, row, false);
   const spot = shardSpots(periodDay(live.period_id))[index];
   if (!spot) throw new ApiError(404, 'no_shard', 'There is no shard there.');
-  const [stars, mods] = await Promise.all([loadStars(db, live.id), loadMods(db, live.id)]);
+  const [stars, power] = await Promise.all([loadStars(db, live.id), loadPower(db, live.id)]);
   if (zoneOf(spot.y) > openGateCount(stars)) throw new ApiError(400, 'locked', 'That zone is still behind a gate.');
-  const core = boosted(shardRewardCore(live.node_core_lvl), modBonuses(mods).salvagePct);
+  const core = boosted(shardRewardCore(live.node_core_lvl), power.salvagePct);
   const after = { ...live, core: fitIntoVault(live.core, core, vaultCapacity(live.vault_lvl)) };
   try {
     await runGuardedBatch(db, [
@@ -190,4 +208,29 @@ campaign.post('/world/shards/:index/collect', async (c) => {
     throw err;
   }
   return c.json({ ok: true, core, coreKept: after.core - live.core, revision: row.revision + 1 });
+});
+
+/** POST /api/world/strays/:index/recruit: a stray unit joins you (or adds a copy). Free, once per day per spot. */
+campaign.post('/world/strays/:index/recruit', async (c) => {
+  const index = Number(c.req.param('index'));
+  if (!Number.isInteger(index) || index < 0 || index >= STRAYS_PER_DAY) throw new ApiError(404, 'no_stray', 'There is no unit there.');
+  const db = c.env.DB;
+  const { live } = await loadLive(c);
+  const day = periodDay(live.period_id);
+  const spot = straySpots(day)[index];
+  if (!spot) throw new ApiError(404, 'no_stray', 'There is no unit there.');
+  const [stars, units] = await Promise.all([loadStars(db, live.id), loadUnits(db, live.id)]);
+  if (zoneOf(spot.y) > openGateCount(stars)) throw new ApiError(400, 'locked', 'That zone is still behind a gate.');
+  const kind = strayKind(day, index);
+  try {
+    await db.batch([
+      db.prepare('INSERT INTO stray_pickups (player_id, period_id, idx) VALUES (?, ?, ?)').bind(live.id, live.period_id, index),
+      grantUnitStatement(db, live.id, kind, units),
+    ]);
+  } catch (err) {
+    if (String(err).includes('UNIQUE')) throw new ApiError(400, 'taken', 'That unit already joined you today.');
+    throw err;
+  }
+  const had = units.find((u) => u.kind === kind);
+  return c.json({ ok: true, kind, name: UNITS[kind].name, isNew: !had });
 });

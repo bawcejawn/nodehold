@@ -113,3 +113,10 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O4.1 Node mods (`src/game/perks.ts`): every new level 2 to 8 of Raid Camp, Walls or Turrets offers a pick of two permanent mods (Overdrive or Salvager; Hardened plating or Deep vault; Targeting AI or Counter-battery). Picks stack.
 - [x] O4.2 Mods are real: attack in raids, the drill and gyms; defense and safe Core when raided; more Core from gyms, shards and outposts (never from players). Map intel and previews include them (`POST /api/mods`, migration 0007).
 - [x] O4.3 Mod picker opens right after the upgrade (before the rank-up), a Node power card on Base, and a mod list in each building's sheet.
+
+## v2 Overhaul step 5 — Units you find and level up
+
+- [x] O5.1 Eight original creature-bots (`src/game/units.ts`): raiders Spark Dart, Breach Ram, Mite Swarm, Relay Drone; defenders Bulwark Bot, Arc Sentry, Patch Crab, Mirror Node. Each adds a stance attack, defense or safe-Core bonus per level.
+- [x] O5.2 Ways to get them, all free and fixed by day and place (no paid or random draws): two starters with the opening reward, 4 stray units a day in the Wastes (one per zone), and a unit drop from each zone warden's first fall.
+- [x] O5.3 Finding one you have adds a copy; copies plus Core level a unit up to 5. A squad of 3 raiders and 3 defenders adds power (`POST /api/units/:kind/level`, `POST /api/units/:kind/equip`, migration 0008).
+- [x] O5.4 Power from mods and squad counts in raids, defense, the drill, gyms, loot and previews. Squad panel and Node power card on Base.

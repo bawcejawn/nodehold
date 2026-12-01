@@ -274,7 +274,7 @@ function RaidConfirm({
     stance !== null &&
     target.intel !== null &&
     me !== null &&
-    boosted(attackPower(me.player.levels.raid_camp, stancePct(stance, target.intel.mix, withRevenge)), me.mods.bonuses.attackPct) <=
+    boosted(attackPower(me.player.levels.raid_camp, stancePct(stance, target.intel.mix, withRevenge)), me.power.attackPct[stance]) <=
       boosted(defensePower(target.intel.walls, target.intel.turrets), target.intel.defenseBonusPct);
   const rookie = Boolean(me?.rookieUntil) && target.house;
   return (
@@ -316,7 +316,7 @@ function RaidConfirm({
                 const mix = target.intel!.mix;
                 return {
                   stance: s,
-                  attack: boosted(attackPower(me.player.levels.raid_camp, stancePct(s, mix, withRevenge)), me.mods.bonuses.attackPct),
+                  attack: boosted(attackPower(me.player.levels.raid_camp, stancePct(s, mix, withRevenge)), me.power.attackPct[s]),
                   best: stancePct(s, mix) >= 115,
                 };
               })}
