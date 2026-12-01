@@ -66,7 +66,12 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] V1.5 Raid preview bars (your attack per stance vs their last-known defense) and a short, skippable raid replay on every result.
 - [x] V1.6 Sci-fi circuit-board look: drawn building icons, chip tiles, circuit background.
 
-## v2 Phase 2 — Isometric map (next)
+## v2 Phase 2 — Isometric map
+
+- [x] V2.1 Isometric 2.5D sector map drawn as SVG: circuit-board ground, node towers sized by Node Core, shield domes, gold in-range rings, red Revenge rings, relay towers for featured producers, a hovering scout drone.
+- [x] V2.2 Tap any tile to plan a walk (dotted path, moves it uses), then Walk; the scout glides tile by tile. Drag or swipe to pan, three zoom levels, arrow keys still work.
+- [x] V2.3 Signal caches: 3 a day per player, 2 to 5 steps from home, fixed by player and day. Walking onto one pays 30 Core x Node Core + 1 Pulse once (`cache_pickups`, migration 0003).
+- [x] V2.4 Day and night tint that darkens toward the daily reset.
 
 ## v2 Phase 3 — Producer layer: block bonus with diminishing returns (next)
 

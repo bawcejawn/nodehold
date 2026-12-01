@@ -171,6 +171,8 @@ export interface MapResponse {
   scout: { x: number; y: number; movesLeft: number };
   range: number;
   raidsLeft: number;
+  caches: { x: number; y: number }[];
+  cacheRewardCore: number;
   landmarks: { name: string; x: number; y: number }[];
   bases: MapBase[];
 }

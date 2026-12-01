@@ -42,3 +42,8 @@ Not verified here: wallet sign-in against a real Kondor wallet, and producer VHP
 What changed: guided first session, training drill (`POST /api/drill`), daily missions (`daily_progress` table, `POST /api/missions/:index/claim`, counters bumped inside the upgrade, scout and raid batches), vault meter and upgrade hint, raid preview bars and replay, circuit-board restyle. New migration `0002_missions.sql` (the practice build applies it on every boot). Upgrades stay instant (Carl, 2026-12-01).
 Check: pass (lint, typecheck, 113 tests, raid smoke). Played the drill, upgrades, scout and first raid end to end in the practice build in a headless browser.
 Deploy note: the Cloudflare database needs `npx wrangler d1 migrations apply nodehold --remote` once before this version goes live.
+
+## 2026-12-01 — v2 Phase 2 (V2.1–V2.4)
+What changed: isometric SVG map (`src/web/iso.tsx`), tap-to-walk with a path preview, drag to pan, signal caches (`src/game/caches.ts`, migration `0003_caches.sql`, pickup inside the scout-move batch with a revision guard), day/night tint. The grid rules (4 directions, 8 moves, Manhattan range) are unchanged.
+Check: pass (lint, typecheck, 118 tests, raid smoke). Walked to a base and picked up caches in the practice build in a headless browser.
+Deploy note: run `npx wrangler d1 migrations apply nodehold --remote` again for 0003.

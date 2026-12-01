@@ -11,6 +11,8 @@ import {
   fitIntoVault,
   isBullying,
   isCounterStance,
+  CACHE_REWARD_PULSE,
+  cacheRewardCore,
   isDirection,
   isShielded,
   isStance,
@@ -39,7 +41,9 @@ import {
   updatePlayerStatement,
 } from '../player';
 import { LANDMARK_TILES } from '../world';
-import { bumpStatement } from '../daily';
+
+const LANDMARK_KEYS: ReadonlySet<string> = new Set(LANDMARK_TILES.map((l) => `${l.x},${l.y}`));
+import { bumpStatement, remainingCaches } from '../daily';
 
 export const world = new Hono<AppEnv>();
 
@@ -84,6 +88,7 @@ world.get('/map', async (c) => {
   const revengeBy = new Map(revenge.results.map((r) => [r.attacker_id, r.id]));
   const range = scoutRange(live.raid_camp_lvl);
   const sponsors = sponsorNames(c.env);
+  const caches = await remainingCaches(db, live, scout.period_id, LANDMARK_KEYS);
 
   return c.json({
     sectorId,
@@ -92,6 +97,8 @@ world.get('/map', async (c) => {
     scout: { x: scout.x, y: scout.y, movesLeft: scoutMovesLeft(scout) },
     range,
     raidsLeft: raidsLeft(live),
+    caches,
+    cacheRewardCore: cacheRewardCore(live.node_core_lvl),
     landmarks: sponsors.map((name, i) => ({ name, ...(LANDMARK_TILES[i] as { x: number; y: number }) })),
     bases: bases.results.map((b) => {
       const i = intelBy.get(b.id);
@@ -135,7 +142,7 @@ world.get('/map', async (c) => {
 world.post('/scout/move', async (c) => {
   const body = await readJson(c);
   if (!isDirection(body.dir)) throw new ApiError(400, 'bad_direction', 'Move north, south, east or west.');
-  const { live } = await loadLive(c);
+  const { row, live } = await loadLive(c);
   const db = c.env.DB;
   const now = c.var.now;
   const scout = await loadScout(db, live, now);
@@ -174,6 +181,30 @@ world.post('/scout/move', async (c) => {
   ];
   const bump = bumpStatement(db, live.id, moved.period_id, { moves: 1, scouted: fresh });
   if (bump) statements.push(bump);
+
+  // A signal cache on the new tile (only in your home sector).
+  let cache: { core: number; coreKept: number; pulse: number } | null = null;
+  if (moved.sector_id === live.sector_id) {
+    const open = await remainingCaches(db, live, moved.period_id, LANDMARK_KEYS);
+    if (open.some((t) => t.x === next.x && t.y === next.y)) {
+      const core = cacheRewardCore(live.node_core_lvl);
+      const after = {
+        ...live,
+        core: fitIntoVault(live.core, core, vaultCapacity(live.vault_lvl)),
+        pulse: live.pulse + CACHE_REWARD_PULSE,
+        season_pulse: live.season_pulse + CACHE_REWARD_PULSE,
+        scouts_used: moved.moves_used,
+      };
+      cache = { core, coreKept: after.core - live.core, pulse: CACHE_REWARD_PULSE };
+      statements.push(
+        db
+          .prepare('INSERT INTO cache_pickups (player_id, period_id, x, y, created_at) VALUES (?, ?, ?, ?, ?)')
+          .bind(live.id, moved.period_id, next.x, next.y, now),
+        updatePlayerStatement(db, row, after),
+        guardStatement(db),
+      );
+    }
+  }
   for (const b of seen) {
     const t = materialize(b, { now, boost: { producerVhp: null, maxVhp: 1 }, seasonId: seasonId(c.env) });
     statements.push(
@@ -196,8 +227,21 @@ world.post('/scout/move', async (c) => {
         ),
     );
   }
-  await db.batch(statements);
-  return c.json({ ok: true, scout: { x: moved.x, y: moved.y, movesLeft: scoutMovesLeft(moved) }, scouted: seen.map((b) => b.id), newlyScouted: fresh });
+  try {
+    await runGuardedBatch(db, statements);
+  } catch (err) {
+    if (err instanceof StaleRevisionError || String(err).includes('UNIQUE')) {
+      throw new ApiError(409, 'stale', 'Your base changed in another tab. Please try that move again.');
+    }
+    throw err;
+  }
+  return c.json({
+    ok: true,
+    scout: { x: moved.x, y: moved.y, movesLeft: scoutMovesLeft(moved) },
+    scouted: seen.map((b) => b.id),
+    newlyScouted: fresh,
+    cache,
+  });
 });
 
 export interface ReportBody {
