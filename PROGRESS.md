@@ -76,3 +76,7 @@ Deploy note: `npx wrangler d1 migrations apply nodehold --remote` covers 0007 to
 What changed: `src/game/units.ts`, `src/worker/power.ts` (mods + squad), `src/worker/routes/units.ts`, stray recruit route, warden drops, starter units, `src/web/squad.tsx`, unit art in `art.tsx`, migration `0008_units.sql`. The replay's unit type is renamed `ReplayUnitKind`.
 Check: pass (lint, typecheck, 169 tests, raid smoke). Recruited a stray Relay Drone in the Wastes and saw it in the squad in the practice build.
 Deploy note: `npx wrangler d1 migrations apply nodehold --remote` covers 0008 too.
+
+## 2026-12-01 — v2 overhaul step 6: next goal (O6.1–O6.2)
+What changed: `src/game/goal.ts`, `src/web/goal.tsx`, goal-target walking in `World.tsx`. No server change, no migration.
+Check: pass (lint, typecheck, 174 tests, raid smoke). In the practice build, tapping the goal bar four times recruited a stray and beat gyms 1 to 3 with no other navigation.

@@ -120,3 +120,8 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O5.2 Ways to get them, all free and fixed by day and place (no paid or random draws): two starters with the opening reward, 4 stray units a day in the Wastes (one per zone), and a unit drop from each zone warden's first fall.
 - [x] O5.3 Finding one you have adds a copy; copies plus Core level a unit up to 5. A squad of 3 raiders and 3 defenders adds power (`POST /api/units/:kind/level`, `POST /api/units/:kind/equip`, migration 0008).
 - [x] O5.4 Power from mods and squad counts in raids, defense, the drill, gyms, loot and previews. Squad panel and Node power card on Base.
+
+## v2 Overhaul step 6 — Next goal
+
+- [x] O6.1 `nextGoal` (`src/game/goal.ts`) picks one clear next action: pick a mod, collect rank or mission rewards, recruit a stray, beat the next gym you can win, upgrade Raid Camp for a gym you cannot, level up a unit, grab shards, upgrade a building, raid, or come back after the reset.
+- [x] O6.2 A goal bar under the top bar on every screen. Tapping it switches screens, opens the right sheet, and in the Wastes walks the scout to the target (and into the gym).

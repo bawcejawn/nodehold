@@ -12,3 +12,4 @@ export * from './campaign';
 export * from './world';
 export * from './perks';
 export * from './units';
+export * from './goal';

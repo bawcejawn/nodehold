@@ -460,7 +460,7 @@ body.shake .app { animation: shake 0.4s; }
 .shard-chip { color: #7fd8ff; }
 .energy i { display: inline-block; width: 7px; height: 12px; border-radius: 2px; background: #1b2636; border: 1px solid #3a4a60; }
 .energy i.on { background: var(--accent); border-color: #a5ffe9; box-shadow: 0 0 6px rgba(70, 214, 176, 0.6); }
-.world-view { position: relative; height: clamp(300px, calc(100svh - 300px), 640px); overflow: hidden; border-radius: 14px; border: 1px solid var(--line); background: #0a121c; touch-action: none; user-select: none; -webkit-user-select: none; }
+.world-view { position: relative; height: clamp(300px, calc(100svh - 360px), 640px); overflow: hidden; border-radius: 14px; border: 1px solid var(--line); background: #0a121c; touch-action: none; user-select: none; -webkit-user-select: none; }
 .world-layer { position: absolute; left: 0; top: 0; transition: transform 150ms linear; will-change: transform; }
 .wt { position: absolute; width: 40px; height: 40px; cursor: pointer; }
 .wt svg, .gym svg, .shard svg, .scout svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
@@ -576,3 +576,13 @@ body.shake .app { animation: shake 0.4s; }
 .np-row span:first-child { grid-column: 1 / -1; }
 .np-row em { font-style: normal; }
 .linklike { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
+
+/* ---------- Next goal ---------- */
+.goal-bar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; width: calc(100% - 24px); max-width: 696px; margin: 8px auto 0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--accent); background: linear-gradient(90deg, rgba(70, 214, 176, 0.18), rgba(70, 214, 176, 0.04)); color: var(--text); cursor: pointer; text-align: left; font: inherit; }
+.goal-kicker { font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); font-weight: 800; }
+.goal-text { font-weight: 700; font-size: 0.92rem; }
+.goal-arrow { color: var(--accent); animation: nudge 1.2s ease-in-out infinite; }
+.goal-mod, .goal-rank, .goal-stray { border-color: var(--core); background: linear-gradient(90deg, rgba(242, 184, 75, 0.2), rgba(242, 184, 75, 0.04)); }
+.goal-mod .goal-kicker, .goal-rank .goal-kicker, .goal-stray .goal-kicker, .goal-mod .goal-arrow, .goal-rank .goal-arrow, .goal-stray .goal-arrow { color: var(--core); }
+@keyframes nudge { 50% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .goal-arrow { animation: none; } }

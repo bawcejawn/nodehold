@@ -26,6 +26,7 @@ import { Sheet } from '../chrome';
 import { MIX_NAMES, STANCE_NAMES, duration, n } from '../format';
 import { centerOf, fx } from '../fx';
 import { useGame } from '../game';
+import { takeGoalTarget } from '../goal';
 import { buzz, play } from '../sfx';
 
 interface GymView {
@@ -127,6 +128,7 @@ export function WorldScreen() {
   const dataRef = useRef(data);
   dataRef.current = data;
   const collecting = useRef(new Set<number>());
+  const tapTileRef = useRef<(x: number, y: number) => void>(() => undefined);
 
   const load = useCallback(async () => {
     try {
@@ -165,6 +167,7 @@ export function WorldScreen() {
         fx.float(from.x, from.y - 20, `+${n(r.coreKept)} Core`);
         fx.fly(from, centerOf(document.getElementById('stat-core')), '#f2b84b', 8);
         setData((d) => (d ? { ...d, shards: d.shards.filter((s) => s.index !== index) } : d));
+        window.dispatchEvent(new Event('nodehold:world'));
         void refresh();
       } catch (e) {
         say(e instanceof Error ? e.message : 'Could not pick that up.');
@@ -187,6 +190,7 @@ export function WorldScreen() {
         buzz(40);
         fx.burst(from.x, from.y, '#ffd479', 18);
         setData((d) => (d ? { ...d, strays: d.strays.filter((s) => s.index !== index) } : d));
+        window.dispatchEvent(new Event('nodehold:world'));
         setJoined(r);
         void refresh();
       } catch (e) {
@@ -297,6 +301,17 @@ export function WorldScreen() {
     };
   }, [step, gym]);
 
+  // Walk to a target picked by the goal bar.
+  useEffect(() => {
+    const walkTo = () => {
+      const t = takeGoalTarget();
+      if (t) window.setTimeout(() => tapTileRef.current(t.x, t.y), 0);
+    };
+    walkTo();
+    window.addEventListener('nodehold:goto', walkTo);
+    return () => window.removeEventListener('nodehold:goto', walkTo);
+  }, []);
+
   function tapTile(x: number, y: number) {
     held.current = null;
     const stage = gymStageAt(world, x, y);
@@ -317,6 +332,8 @@ export function WorldScreen() {
     setWalking(path.length > 0);
     if (path.length === 0 && stage) setGym(stage);
   }
+
+  tapTileRef.current = tapTile;
 
   const pad = (dir: Dir | null) => (e: React.PointerEvent) => {
     e.preventDefault();
@@ -512,6 +529,7 @@ export function WorldScreen() {
             );
             void load();
             void refresh();
+            window.dispatchEvent(new Event('nodehold:world'));
           }}
         />
       )}
