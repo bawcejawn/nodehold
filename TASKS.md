@@ -91,3 +91,9 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O1.3 Boot-up opening: tap the power button, zap 10 raider drones, collect +200 Core once (`POST /api/intro/claim`).
 - [x] O1.4 Node Rank: every building level is +1 rank; each rank pays Core (and Pulse) once, collected from a celebration sheet (`POST /api/rank/claim`, `milestones`, migration 0005).
 - [x] O1.5 One-tap collect bubble on the Generator, upgrade fanfare, and a raid replay that lands with sound and shake.
+
+## v2 Overhaul step 2 — Raids you can watch
+
+- [x] O2.1 Deterministic battle script (`src/game/replay.ts`): raiders walk in by stance (darts, rams, mites), turrets fire, walls break, the core falls. Built from the server's result, so the replay never disagrees with it, and seeded by the raid id so it looks the same on every device.
+- [x] O2.2 Raid stars: 1 for a win, 2 at 20% over their defense, 3 at 50% over. Shown after every won raid.
+- [x] O2.3 Animated replay on an isometric board with sound (shots, wall breaks, core blast, win or lose), Skip, and reduced-motion support. Used for raids, defense reports and the drill.

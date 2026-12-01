@@ -57,3 +57,7 @@ Deploy note: `npx wrangler d1 migrations apply nodehold --remote` covers 0004 to
 What changed: `src/web/sfx.ts`, `src/web/fx.tsx`, `src/web/boot.tsx` (opening defense and Rank-up sheet), `src/game/rank.ts`, migration `0005_milestones.sql`, intro and rank claim routes, collect bubble and upgrade fanfare on Base.
 Check: pass (lint, typecheck, 125 tests, raid smoke). Played the opening, collected the loot and saw the Rank 2 sheet after an upgrade in the practice build in a headless browser.
 Deploy note: `npx wrangler d1 migrations apply nodehold --remote` covers 0005 too.
+
+## 2026-12-01 — v2 overhaul step 2: raids you can watch (O2.1–O2.3)
+What changed: `src/game/replay.ts` (battle script, stars), new `BattleScene` in `src/web/art.tsx`, replay styles. Combat math and rewards are unchanged; no migration.
+Check: pass (lint, typecheck, 142 tests, raid smoke). Watched Strike (win, 1 star), Swarm and Siege (held) drills in the practice build in a headless browser.

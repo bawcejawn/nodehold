@@ -28,6 +28,8 @@ export function RaidResult({
         breached={report.winner === 'attacker'}
         attackerName={mine ? 'You' : report.opponentName}
         defenderName={mine ? report.opponentName : 'your node'}
+        seed={report.raidId}
+        viewerAttacked={mine}
       />
       <p>
         {mine ? `You raided ${report.opponentName}` : `${report.opponentName} raided you`} with {STANCE_NAMES[report.stance]}

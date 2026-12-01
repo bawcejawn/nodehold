@@ -1,9 +1,10 @@
 // Original vector art for Nodehold: circuit-board buildings and the raid replay.
 // Everything is drawn here as SVG, so there are no image files to download.
-import { type ReactElement, useEffect, useState } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { fx } from './fx';
 import { play } from './sfx';
 import type { BuildingType, Stance } from './api';
+import { FIELD, type UnitKind, buildReplay, unitDistance, wallIndex } from '../game/replay';
 import { STANCE_NAMES, n } from './format';
 
 const S = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
@@ -76,98 +77,213 @@ export interface BattleProps {
   breached: boolean;
   attackerName: string;
   defenderName: string;
+  /** Makes the replay look the same every time it is watched (for example the raid id). */
+  seed?: string;
+  /** True when the viewer was the attacker (picks the win or lose sound). */
+  viewerAttacked?: boolean;
 }
 
-const UNITS: Record<Stance, { x: number; y: number; r: number }[]> = {
-  strike: [
-    { x: 30, y: 60, r: 9 },
-    { x: 48, y: 85, r: 9 },
-    { x: 30, y: 110, r: 9 },
-  ],
-  siege: [
-    { x: 34, y: 70, r: 13 },
-    { x: 34, y: 104, r: 13 },
-  ],
-  swarm: [
-    { x: 22, y: 52, r: 5 },
-    { x: 40, y: 62, r: 5 },
-    { x: 26, y: 74, r: 5 },
-    { x: 46, y: 85, r: 5 },
-    { x: 26, y: 96, r: 5 },
-    { x: 40, y: 108, r: 5 },
-    { x: 22, y: 118, r: 5 },
-  ],
-};
+const BX = 190;
+const BY = 100;
+const SCALE = 1.35;
+/** Battlefield polar point to screen, squashed for the isometric look. */
+function bp(angle: number, d: number) {
+  return { x: BX + Math.cos(angle) * d * SCALE, y: BY + Math.sin(angle) * d * 0.55 * SCALE };
+}
+
+function arc(a0: number, a1: number, d: number) {
+  const pts: string[] = [];
+  const steps = 8;
+  for (let i = 0; i <= steps; i++) {
+    const p = bp(a0 + ((a1 - a0) * i) / steps, d);
+    pts.push(`${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`);
+  }
+  return pts.join('');
+}
+
+function reducedMotion(): boolean {
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
+function UnitShape({ kind, x, y }: { kind: UnitKind; x: number; y: number }) {
+  if (kind === 'ram') return <rect x={x - 11} y={y - 8} width="22" height="15" rx="4" className="b-unit" />;
+  if (kind === 'mite') return <circle cx={x} cy={y} r="5" className="b-unit" />;
+  return <path d={`M${x + 10} ${y}L${x - 9} ${y - 8}L${x - 4} ${y}L${x - 9} ${y + 8}z`} className="b-unit" />;
+}
+
+export function Stars({ count, show = true }: { count: number; show?: boolean }) {
+  return (
+    <div className={`stars${show ? ' show' : ''}`} aria-label={`${count} of 3 stars`}>
+      {[0, 1, 2].map((i) => (
+        <svg key={i} viewBox="0 0 24 24" width="30" height="30" className={i < count ? 'star on' : 'star'} style={{ animationDelay: `${i * 180}ms` }} aria-hidden="true">
+          <path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.5L12 17.3l-5.9 3.2 1.3-6.5-4.9-4.6 6.6-.8z" />
+        </svg>
+      ))}
+    </div>
+  );
+}
 
 /**
- * A short replay of a raid that the server already resolved. It only shows the
- * result; nothing here decides anything. Skippable, and still under reduced motion.
+ * A replay of a raid that the server already resolved: raiders walk in, turrets
+ * fire, walls break. It only shows the result; nothing here decides anything.
  */
 export function BattleScene(p: BattleProps) {
-  const [skipped, setSkipped] = useState(false);
+  const script = useMemo(
+    () => buildReplay({ attack: p.attack, defense: p.defense, stance: p.stance, breached: p.breached, seed: p.seed ?? 'replay' }),
+    [p.attack, p.defense, p.stance, p.breached, p.seed],
+  );
+  const [t, setT] = useState(() => (reducedMotion() ? script.duration : 0));
+  const done = t >= script.duration;
+  const heard = useRef({ shot: -1, walls: new Set<number>(), core: false, end: false, lastZap: 0 });
+
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      if (p.breached) {
+    if (t >= script.duration) return;
+    let raf = 0;
+    const start = performance.now() - t;
+    const tick = (now: number) => {
+      const next = Math.min(script.duration, now - start);
+      setT(next);
+      if (next < script.duration) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // Restart only when the script changes or after a skip.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [script]);
+
+  // Sounds follow the timeline.
+  useEffect(() => {
+    const h = heard.current;
+    const skipping = t >= script.duration;
+    if (!skipping) {
+      script.shots.forEach((s, i) => {
+        if (i > h.shot && s.at <= t) {
+          h.shot = i;
+          if (t - h.lastZap > 110) {
+            h.lastZap = t;
+            play('zap');
+          }
+        }
+      });
+      for (const w of script.walls) {
+        if (w.breaksAt !== null && w.breaksAt <= t && !h.walls.has(w.id)) {
+          h.walls.add(w.id);
+          play('boom');
+        }
+      }
+      if (script.coreFallsAt !== null && script.coreFallsAt <= t && !h.core) {
+        h.core = true;
         play('boom');
         fx.shake();
-        window.setTimeout(() => play('win'), 250);
-      } else play('lose');
-    }, 1400);
-    return () => window.clearTimeout(t);
-  }, [p.breached]);
+      }
+    }
+    if (skipping && !h.end) {
+      h.end = true;
+      const good = p.breached === (p.viewerAttacked ?? true);
+      window.setTimeout(() => play(good ? 'win' : 'lose'), skipping && h.core ? 250 : 0);
+    }
+  }, [t, script, p.breached, p.viewerAttacked]);
+
   const max = Math.max(p.attack, p.defense, 1);
-  const segs = Math.max(2, Math.min(12, Math.round(p.defense / 600)));
-  const ring = [];
-  for (let i = 0; i < segs; i++) {
-    const a0 = (i / segs) * Math.PI * 2 + 0.08;
-    const a1 = ((i + 1) / segs) * Math.PI * 2 - 0.08;
-    const r = 46;
-    ring.push(
-      <path
-        key={i}
-        d={`M${250 + r * Math.cos(a0)} ${85 + r * Math.sin(a0)} A${r} ${r} 0 0 1 ${250 + r * Math.cos(a1)} ${85 + r * Math.sin(a1)}`}
-        className="b-wall"
-      />,
-    );
-  }
-  const units = UNITS[p.stance];
+  const coreDown = script.coreFallsAt !== null && t >= script.coreFallsAt;
+  const lastShotFor = new Map<number, number>();
+  for (const s of script.shots) if (s.at <= t) lastShotFor.set(s.turret, s.unit);
+
   return (
-    <figure className={`battle ${p.breached ? 'breached' : 'held'} stance-${p.stance}${skipped ? ' skipped' : ''}`}>
-      <svg viewBox="0 0 320 170" role="img" aria-label={`${p.attackerName} attacked ${p.defenderName} with ${STANCE_NAMES[p.stance]}. Attack ${n(p.attack)} against defense ${n(p.defense)}. ${p.breached ? 'The defense was broken.' : 'The defense held.'}`}>
+    <figure className={`battle ${p.breached ? 'breached' : 'held'} stance-${p.stance}${done ? ' done' : ''}`}>
+      <svg
+        viewBox="0 0 320 190"
+        role="img"
+        aria-label={`${p.attackerName} attacked ${p.defenderName} with ${STANCE_NAMES[p.stance]}. Attack ${n(p.attack)} against defense ${n(p.defense)}. ${p.breached ? 'The defense was broken.' : 'The defense held.'}`}
+      >
         <defs>
-          <pattern id="b-grid" width="20" height="20" patternUnits="userSpaceOnUse">
-            <path d="M20 0H0V20" fill="none" className="b-gridline" />
+          <pattern id="b-grid" width="24" height="13.2" patternUnits="userSpaceOnUse" patternTransform="translate(190 100)">
+            <path d="M0 6.6L12 0L24 6.6L12 13.2z" fill="none" className="b-gridline" />
           </pattern>
+          <radialGradient id="b-glow">
+            <stop offset="0" stopColor="#46d6b0" stopOpacity="0.35" />
+            <stop offset="1" stopColor="#46d6b0" stopOpacity="0" />
+          </radialGradient>
         </defs>
-        <rect width="320" height="170" fill="url(#b-grid)" />
-        <path d="M60 85H200" className="b-trace" />
-        <g className="b-target">
-          {ring}
-          <path d="M250 55l26 15v30l-26 15-26-15V70z" className="b-core" />
-          <circle cx="250" cy="85" r="8" className="b-core-dot" />
-        </g>
-        <g className="b-units">
-          {units.map((u, i) => (
-            <g key={i} className="b-unit" style={{ animationDelay: `${i * 60}ms` }}>
-              {p.stance === 'siege' ? (
-                <rect x={u.x - u.r} y={u.y - u.r / 1.6} width={u.r * 2} height={u.r * 1.25} rx="3" />
-              ) : p.stance === 'strike' ? (
-                <path d={`M${u.x + u.r} ${u.y}L${u.x - u.r} ${u.y - u.r * 0.8}L${u.x - u.r * 0.4} ${u.y}L${u.x - u.r} ${u.y + u.r * 0.8}z`} />
-              ) : (
-                <circle cx={u.x} cy={u.y} r={u.r} />
-              )}
+        <rect width="320" height="190" fill="url(#b-grid)" />
+        <ellipse cx={BX} cy={BY} rx="120" ry="66" fill="url(#b-glow)" />
+        {/* Attack lanes */}
+        {script.units.map((u) => {
+          const a = bp(u.angle, FIELD.spawn);
+          const b = bp(u.angle, FIELD.wall + 8);
+          return <path key={`lane-${u.id}`} d={`M${a.x} ${a.y}L${b.x} ${b.y}`} className="b-lane" />;
+        })}
+        {/* Back half of the wall ring first, so units in front draw over it. */}
+        {script.walls.map((w) => {
+          const broken = w.breaksAt !== null && t >= w.breaksAt;
+          const hitting = w.hit && !broken && script.units.some((u) => {
+            const d = unitDistance(script, u, t);
+            return d !== null && d <= FIELD.wall + 7 && (u.diesAt === null || t < u.diesAt) && wallIndex(u.angle, script.walls.length) === w.id;
+          });
+          return (
+            <path
+              key={`w-${w.id}`}
+              d={arc(w.a0, w.a1, FIELD.wall)}
+              className={`b-wall${broken ? ' broken' : ''}${hitting ? ' hitting' : ''}`}
+            />
+          );
+        })}
+        {script.turrets.map((tr) => {
+          const at = bp(tr.angle, FIELD.turret);
+          const target = lastShotFor.get(tr.id);
+          const u = target === undefined ? undefined : script.units[target];
+          const ud = u ? unitDistance(script, u, t) : null;
+          const aim = u && ud !== null ? bp(u.angle, ud) : bp(Math.PI, FIELD.spawn);
+          const ang = Math.atan2(aim.y - at.y, aim.x - at.x);
+          return (
+            <g key={`t-${tr.id}`} className="b-turret">
+              <ellipse cx={at.x} cy={at.y + 4} rx="11" ry="6" className="b-turret-base" />
+              <rect x={at.x - 7} y={at.y - 9} width="14" height="13" rx="3" className="b-turret-body" />
+              <path d={`M${at.x} ${at.y - 4}l${Math.cos(ang) * 13} ${Math.sin(ang) * 13}`} className="b-barrel" />
             </g>
-          ))}
+          );
+        })}
+        <g className={`b-target${coreDown ? ' fallen' : ''}`}>
+          <path d={`M${BX} ${BY - 30}l22 12v22l-22 12-22-12v-22z`} className="b-core" />
+          <circle cx={BX} cy={BY - 7} r="7" className="b-core-dot" />
+          {coreDown && <circle cx={BX} cy={BY - 7} r={8 + Math.min(50, (t - (script.coreFallsAt as number)) / 10)} className="b-blast" />}
         </g>
-        <g className="b-shots">
-          {[60, 85, 110].map((y, i) => (
-            <circle key={i} cx="70" cy={y} r="3.5" className="b-shot" style={{ animationDelay: `${900 + i * 120}ms` }} />
-          ))}
-        </g>
-        <text x="160" y="28" textAnchor="middle" className="b-banner">
-          {p.breached ? 'BREACHED' : 'HELD'}
-        </text>
+        {script.units.map((u) => {
+          const d = unitDistance(script, u, t);
+          if (d === null) return null;
+          const pos = bp(u.angle, d);
+          if (u.diesAt !== null && t >= u.diesAt) {
+            const age = t - u.diesAt;
+            if (age > 350) return null;
+            return <circle key={`u-${u.id}`} cx={pos.x} cy={pos.y} r={4 + age / 25} className="b-pop" style={{ opacity: 1 - age / 350 }} />;
+          }
+          return <UnitShape key={`u-${u.id}`} kind={u.kind} x={pos.x} y={pos.y} />;
+        })}
+        {script.shots.map((s, i) => {
+          const age = t - s.at;
+          if (age < 0 || age > 220) return null;
+          const tr = script.turrets[s.turret];
+          const u = script.units[s.unit];
+          if (!tr || !u) return null;
+          const from = bp(tr.angle, FIELD.turret);
+          const d = unitDistance(script, u, Math.min(t, u.diesAt ?? t)) ?? FIELD.spawn;
+          const to = bp(u.angle, d);
+          const k = age / 220;
+          const x = from.x + (to.x - from.x) * k;
+          const y = from.y - 6 + (to.y - from.y + 6) * k;
+          return <circle key={`s-${i}`} cx={x} cy={y} r="3.2" className="b-bolt" />;
+        })}
+        {done && (
+          <text x="160" y="26" textAnchor="middle" className="b-banner">
+            {p.breached ? 'BREACHED' : 'HELD'}
+          </text>
+        )}
       </svg>
+      {p.breached && <Stars count={script.stars} show={done} />}
       <div className="b-bars" aria-hidden="true">
         <div className="b-row">
           <span>Attack</span>
@@ -184,8 +300,8 @@ export function BattleScene(p: BattleProps) {
           <strong>{n(p.defense)}</strong>
         </div>
       </div>
-      {!skipped && (
-        <button type="button" className="b-skip" onClick={() => setSkipped(true)}>
+      {!done && (
+        <button type="button" className="b-skip" onClick={() => setT(script.duration)}>
           Skip
         </button>
       )}
