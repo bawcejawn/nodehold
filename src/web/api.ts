@@ -1,3 +1,5 @@
+import { PRACTICE } from './practice/mode';
+
 // Thin client for the Nodehold API. The server decides every outcome.
 
 export class ApiFailure extends Error {
@@ -14,12 +16,17 @@ export class ApiFailure extends Error {
 export async function api<T = Record<string, unknown>>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, {
-      method,
-      credentials: 'same-origin',
-      headers: body === undefined ? {} : { 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    if (PRACTICE) {
+      const { practiceFetch } = await import('./practice/backend');
+      res = await practiceFetch(method, path, body === undefined ? undefined : JSON.stringify(body));
+    } else {
+      res = await fetch(`/api${path}`, {
+        method,
+        credentials: 'same-origin',
+        headers: body === undefined ? {} : { 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    }
   } catch {
     throw new ApiFailure(0, 'offline', 'Could not reach the game server. Check your connection and try again.');
   }

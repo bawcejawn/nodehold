@@ -211,3 +211,4 @@ p { margin: 0.5rem 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+.row-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }

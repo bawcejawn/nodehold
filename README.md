@@ -16,6 +16,11 @@ cannot be cashed out. Wallets are never raided.
 The locked design is in [`NODEHOLD_OUTLINE.md`](NODEHOLD_OUTLINE.md). Build progress is in
 [`TASKS.md`](TASKS.md) and [`PROGRESS.md`](PROGRESS.md).
 
+## Play online
+
+- **Practice version (GitHub Pages):** https://bawcejawn.github.io/nodehold/ . The whole game runs in your browser and saves in that browser only. You raid computer-run bases, and **Menu → Practice tools** lets you skip time ahead. It is rebuilt automatically every time `main` changes.
+- **Multiplayer version (Cloudflare, free plan):** one shared server and database, so players can scout and raid each other. Set up with the launch checklist below.
+
 ---
 
 ## Play it on your Windows PC (beginner steps)

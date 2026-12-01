@@ -3,6 +3,7 @@ import { api } from '../api';
 import { HowItWorks } from '../chrome';
 import { SMALL_PRINT, TAGLINE } from '../copy';
 import { useGame } from '../game';
+import { PRACTICE } from '../practice/mode';
 import { WALLET_OUTCOME_TEXT, walletSignIn } from '../wallet';
 
 export function FirstRun() {
@@ -52,11 +53,19 @@ export function FirstRun() {
         <button type="button" className="btn wide" onClick={() => setShowHow(true)}>
           How it works
         </button>
-        <button type="button" className="btn ghost wide" onClick={wallet} disabled={busy}>
-          Sign in with a Koinos wallet
-        </button>
+        {!PRACTICE && (
+          <button type="button" className="btn ghost wide" onClick={wallet} disabled={busy}>
+            Sign in with a Koinos wallet
+          </button>
+        )}
       </div>
       <p className="small-print">{SMALL_PRINT}</p>
+      {PRACTICE && (
+        <p className="note">
+          Practice version: the whole game runs in this browser and saves here only. You raid computer-run bases. Playing with other
+          people and wallet sign-in come with the online version.
+        </p>
+      )}
       <p className="small-print">
         A wallet is optional. It only saves your base so you can open it on another device. Signing in never moves VHP or KOIN.
       </p>
