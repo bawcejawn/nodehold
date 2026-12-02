@@ -165,3 +165,7 @@ Check: pass (lint, typecheck, 259 tests, raid smoke).
 ## 2026-12-02 — v2 overhaul step 27: builders and upgrade timers (O27.1–O27.3)
 Carl asked for builders and upgrade timers (short, fair, no paid speed-ups). `src/game/builders.ts`, `src/worker/builds.ts` (`finishBuilds` in `loadLive` and for raid defenders), upgrade route starts a build. Migration `0019_builds.sql`.
 Check: pass (lint, typecheck, 261 tests, raid smoke). Practice build: two builders busy, countdowns on tiles, Army Camp training.
+
+## 2026-12-02 — v2 overhaul step 28: trophies, Star Bonus, achievements (O28.1–O28.3)
+Carl asked to keep researching what brings players back. Added the league ladder, a daily stars goal and long-term achievements. `src/game/leagues.ts`, `starbonus.ts`, `achievements.ts`, `routes/goals.ts`. Migration `0020_trophies.sql`.
+Check: pass (lint, typecheck, 266 tests, raid smoke). Practice build: +12 trophies after a 3-star win, Star Bonus 3/5, Flawless ready to claim.

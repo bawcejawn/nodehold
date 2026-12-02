@@ -81,6 +81,19 @@ export function RaidResult({
       {planned && done && (
         <p className="bt-final">
           <Stars n={report.stars ?? 0} /> <strong>{report.destruction ?? 0}% destroyed</strong>
+          {report.trophies !== undefined && report.trophies !== 0 && (
+            <span className={report.trophies > 0 ? "bt-trophy up" : "bt-trophy down"}>
+              {" "}
+              🏆 {report.trophies > 0 ? "+" : ""}
+              {report.trophies}
+            </span>
+          )}
+        </p>
+      )}
+      {planned && done && mine && me && (
+        <p className="muted small" style={{ textAlign: "center" }}>
+          {report.leagueBonusCore ? `League bonus +${n(report.leagueBonusCore)} Core. ` : ""}
+          Daily Star Bonus: {Math.min(me.starBonus.goal, me.starBonus.stars)} / {me.starBonus.goal} stars today.
         </p>
       )}
       {done && (<>

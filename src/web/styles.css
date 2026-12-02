@@ -961,3 +961,16 @@ body.shake .app { animation: shake 0.4s; }
 .builders-count { font-weight: 700; }
 .builder-job { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid #7ff5d655; }
 .build-timer { display: inline-block; padding: 1px 6px; border-radius: 6px; background: #0b1620e6; color: #7ff5d6; font-size: 0.75rem; font-weight: 700; border: 1px solid #7ff5d6; white-space: nowrap; }
+.climb-card .climb-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.climb-card .climb-league { font-weight: 800; color: #f2b84b; }
+.climb-card .star-bonus { margin-top: 10px; padding-top: 8px; border-top: 1px solid #1b2d3b; }
+.climb-card .star-bonus p { margin: 2px 0 0; }
+.climb-card .bt-stars span { font-size: 1rem; }
+.ach-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.ach { display: flex; gap: 10px; align-items: center; }
+.ach .ach-text { flex: 1; display: grid; gap: 3px; min-width: 0; }
+.ach .bt-stars span { font-size: 0.9rem; }
+.ach.ready { border-left: 3px solid #f2b84b; padding-left: 8px; }
+.ach.done { opacity: 0.6; }
+.bt-trophy.up { color: #7ff5d6; }
+.bt-trophy.down { color: #ff7a59; }

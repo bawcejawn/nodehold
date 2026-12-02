@@ -91,6 +91,8 @@ export interface MeResponse {
     formName: string;
   }[];
   rank: { rank: number; pending: number[]; pendingCore: number; pendingPulse: number; nextReward: number };
+  starBonus: { stars: number; goal: number; claimed: boolean; reward: { core: number; pulse: number } };
+  league: { trophies: number; id: string; name: string; bonusPct: number; next: { name: string; min: number } | null };
   builders: { total: number; busy: number; nextAt: number | null; builds: { type: BuildingType; level: number; doneAt: number }[] };
   fork: { forks: number; badge: string | null; can: boolean; unlockAt: number; max: number; coreBp: number; attackPct: number };
   player: {
@@ -236,6 +238,8 @@ export interface Report {
   revengeUntil: number | null;
   stars?: number;
   destruction?: number;
+  trophies?: number;
+  leagueBonusCore?: number;
 }
 
 export interface RaidResponse {
@@ -277,6 +281,8 @@ export interface RivalNode {
   isYou: boolean;
   house: boolean;
   forkBadge: string | null;
+  trophies: number;
+  league: string;
   badge: string | null;
   strength: number;
   attack: number;

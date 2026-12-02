@@ -56,6 +56,8 @@ export interface PlayerRow {
   last_upgrade_at: number;
   is_bot: number;
   forks: number;
+  trophies: number;
+  best_trophies: number;
   revision: number;
   eligible_for_prizes: number;
   created_at: number;
@@ -97,6 +99,8 @@ const MUTABLE_COLUMNS = [
   'last_raid_req_at',
   'last_upgrade_at',
   'forks',
+  'trophies',
+  'best_trophies',
 ] as const satisfies readonly (keyof PlayerRow)[];
 
 export interface BoostInfo {
