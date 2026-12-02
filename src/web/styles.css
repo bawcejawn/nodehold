@@ -781,7 +781,7 @@ body.shake .app { animation: shake 0.4s; }
 .rv-big { font-size: 1.6rem; font-weight: 800; color: var(--accent); line-height: 1.1; }
 .rv-chase { margin: 0; }
 .rv-go { font-weight: 700; color: var(--accent); font-size: 0.85rem; }
-.rv-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.rv-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; }
 .rv-tabs button { min-height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: inherit; font-weight: 700; cursor: pointer; }
 .rv-tabs button.on { border-color: var(--accent); color: var(--accent); background: rgba(70, 214, 176, 0.08); }
 .rv-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
@@ -888,3 +888,10 @@ body.shake .app { animation: shake 0.4s; }
 .wbase-wanted { position: absolute; left: 50%; top: -22px; transform: translateX(-50%); font-size: 0.58rem; font-weight: 800; padding: 1px 5px; border-radius: 6px; background: #ffd479; color: #2a1b00; white-space: nowrap; box-shadow: 0 0 8px rgba(255, 212, 121, 0.6); }
 .wbase.wanted svg { filter: drop-shadow(0 0 6px #ffd479); }
 .wanted-line { color: #ffd479; }
+.skin-season_halo .tile .tile-icon { color: #7fd8ff; filter: drop-shadow(0 0 4px #7fd8ff); }
+.skin-season_crown .tile .tile-icon { color: #ffd479; filter: drop-shadow(0 0 5px #ffd479); }
+.skin-season_crown .tile { box-shadow: inset 0 0 0 1px rgba(255, 212, 121, 0.35); }
+.skin-card.skin-season_halo .swatch { background: radial-gradient(circle, #7fd8ff, #12304a); }
+.skin-card.skin-season_crown .swatch { background: linear-gradient(135deg, #ffd479, #b3832a); }
+.season-result { display: grid; gap: 4px; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid #7fd8ff; background: linear-gradient(90deg, rgba(127, 216, 255, 0.14), rgba(127, 216, 255, 0.02)); }
+.season-result.won { border-color: #ffd479; background: linear-gradient(90deg, rgba(255, 212, 121, 0.18), rgba(255, 212, 121, 0.03)); }

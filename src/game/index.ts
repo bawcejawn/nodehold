@@ -16,6 +16,7 @@ export * from './goal';
 export * from './layout';
 export * from './strength';
 export * from './rivals';
+export * from './seasons';
 export * from './collection';
 export * from './events';
 export * from './unlocks';

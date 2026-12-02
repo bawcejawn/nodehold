@@ -277,6 +277,8 @@ export interface RivalNode {
   raidedYouThisWeek: number;
   coreTakenThisWeek: number;
   wanted: boolean;
+  seasonRating: number;
+  seasonRank: number | null;
   winsThisWeek: number;
   revengeRaidId: string | null;
   beatable: boolean;
@@ -294,6 +296,12 @@ export interface RivalsResponse {
   nemesis: RivalNode | null;
   wanted: RivalNode | null;
   wantedBounty: number;
+  season: {
+    number: number;
+    endsAt: number;
+    ladder: RivalNode[];
+    lastResult: { number: number; rank: number; rating: number; title: string | null } | null;
+  };
 }
 
 export interface IndexResponse {
