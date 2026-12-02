@@ -21,6 +21,7 @@ import {
   signalRating,
   weekStartMs,
   weekTitle,
+  wantedBounty,
 } from '../../game';
 import { loadLive } from '../common';
 import { randomId } from '../crypto';
@@ -29,6 +30,7 @@ import { type PlayerRow, StaleRevisionError, guardStatement, runGuardedBatch, up
 import { loadLayoutPct, loadPower } from '../power';
 import { placedFor } from './bases';
 import { loadStars } from './campaign';
+import { findWanted } from '../wanted';
 
 export const rivals = new Hono<AppEnv>();
 
@@ -82,11 +84,13 @@ rivals.get('/rivals', async (c) => {
     Promise.all(all.map((a) => strengthOf(db, a.base))),
     db.prepare(`SELECT player_id, page FROM index_claims WHERE player_id IN (${marks})`).bind(...ids).all<{ player_id: string; page: string }>(),
     db
-      .prepare(`SELECT player_id, COUNT(*) AS n FROM world_claims WHERE kind = 'zap' AND at >= ? AND player_id IN (${marks}) GROUP BY player_id`)
+      .prepare(`SELECT player_id, kind, COUNT(*) AS n FROM world_claims WHERE kind IN ('zap', 'bounty') AND at >= ? AND player_id IN (${marks}) GROUP BY player_id, kind`)
       .bind(weekStart, ...ids)
-      .all<{ player_id: string; n: number }>(),
+      .all<{ player_id: string; kind: string; n: number }>(),
   ]);
-  const zapsOf = new Map(zaps.results.map((z) => [z.player_id, z.n]));
+  const zapsOf = new Map(zaps.results.filter((z) => z.kind === 'zap').map((z) => [z.player_id, z.n]));
+  const bountiesOf = new Map(zaps.results.filter((z) => z.kind === 'bounty').map((z) => [z.player_id, z.n]));
+  const wanted = await findWanted(db, placed.map((p) => p.base.id), weekStart);
   const records: RaidRecord[] = raids.results.map((r) => ({
     attackerId: r.attacker_id,
     defenderId: r.defender_id,
@@ -111,7 +115,9 @@ rivals.get('/rivals', async (c) => {
       strength: s.power,
       attack: s.attack,
       defense: s.defense,
-      rating: signalRating(records, b.id, zapsOf.get(b.id) ?? 0),
+      rating: signalRating(records, b.id, zapsOf.get(b.id) ?? 0, bountiesOf.get(b.id) ?? 0),
+      wanted: wanted?.id === b.id,
+      winsThisWeek: raids.results.filter((r) => r.attacker_id === b.id && r.winner === 'attacker').length,
       zapsThisWeek: zapsOf.get(b.id) ?? 0,
       raidedYouThisWeek: raidedYou.length,
       coreTakenThisWeek: raidedYou.filter((r) => r.winner === 'attacker').reduce((sum, r) => sum + r.loot_core, 0),
@@ -143,6 +149,8 @@ rivals.get('/rivals', async (c) => {
     byStrength,
     ladder,
     nemesis: nemesis ?? null,
+    wanted: nodes.find((nd) => nd.wanted) ?? null,
+    wantedBounty: wantedBounty(live.node_core_lvl),
   });
 });
 

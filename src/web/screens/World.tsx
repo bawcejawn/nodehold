@@ -239,7 +239,7 @@ function MiniMap(props: {
     for (const b of bases) {
       const p = world.plots[b.plot];
       if (!p || !seen(p)) continue;
-      g.fillStyle = b.revengeRaidId ? '#ff5c7a' : '#c79bff';
+      g.fillStyle = b.wanted ? '#ffd479' : b.revengeRaidId ? '#ff5c7a' : '#c79bff';
       g.fillRect(p.x * MM - 1, p.y * MM - 1, MM + 2, MM + 2);
     }
     for (const p of emps) {
@@ -946,10 +946,10 @@ export function WorldScreen() {
               <button
                 key={`b-${b.id}`}
                 type="button"
-                className={`wbase wbase-${state}${b.house ? ' outpost' : ''}`}
+                className={`wbase wbase-${state}${b.house ? ' outpost' : ''}${b.wanted ? ' wanted' : ''}`}
                 style={{ left: p.x * T, top: p.y * T }}
                 onClick={() => tapTile(p.x, p.y)}
-                aria-label={`${b.house ? 'Outpost' : 'Base'} ${b.name}. ${state === 'win' ? 'You can win here.' : state === 'revenge' ? 'Raided you. Revenge ready.' : state}`}
+                aria-label={`${b.wanted ? 'Wanted: ' : ''}${b.house ? 'Outpost' : 'Base'} ${b.name}. ${state === 'win' ? 'You can win here.' : state === 'revenge' ? 'Raided you. Revenge ready.' : state}`}
               >
                 <svg viewBox="0 0 40 48" aria-hidden="true">
                   <ellipse cx="20" cy="42" rx="16" ry="5" className="shadow" />
@@ -961,6 +961,7 @@ export function WorldScreen() {
                   {b.shielded && <ellipse cx="20" cy="26" rx="19" ry="18" className="wbase-shield" />}
                 </svg>
                 <span className="wbase-tag">{state === 'revenge' ? '⚔' : state === 'win' ? '★' : `L${b.intel?.nodeCore ?? 1}`}</span>
+                {b.wanted && <span className="wbase-wanted">🎯 Wanted</span>}
               </button>
             );
           })}

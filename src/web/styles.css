@@ -879,3 +879,12 @@ body.shake .app { animation: shake 0.4s; }
 .hunter.scared svg { animation: shiver 0.2s linear infinite; }
 @keyframes shiver { 50% { transform: translateX(1px); } }
 @media (prefers-reduced-motion: reduce) { .emp-ring, .emp-chip, .hunter.scared svg { animation: none; } }
+
+/* ---------- Wanted ---------- */
+.wanted { display: grid; gap: 4px; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; border: 1px dashed #ffd479; background: linear-gradient(90deg, rgba(255, 212, 121, 0.14), rgba(255, 212, 121, 0.02)); }
+.wanted-kicker { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: #ffd479; font-weight: 700; }
+.wanted-name { font-size: 1.15rem; color: #fff0c9; }
+.wanted-go { margin-top: 4px; border-color: #ffd479; color: #fff0c9; background: rgba(255, 212, 121, 0.12); }
+.wbase-wanted { position: absolute; left: 50%; top: -22px; transform: translateX(-50%); font-size: 0.58rem; font-weight: 800; padding: 1px 5px; border-radius: 6px; background: #ffd479; color: #2a1b00; white-space: nowrap; box-shadow: 0 0 8px rgba(255, 212, 121, 0.6); }
+.wbase.wanted svg { filter: drop-shadow(0 0 6px #ffd479); }
+.wanted-line { color: #ffd479; }

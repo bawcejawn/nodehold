@@ -1,7 +1,7 @@
 // The raid sheet: pick a stance, compare your attack with their defense per stance, send the raid.
 import { useRef, useState } from 'react';
 import { api, newIdempotencyKey, type MapBase, type RaidResponse, type Stance } from './api';
-import { attackPower, boosted, defensePower, stancePct } from '../game';
+import { WANTED_SIGNAL_POINTS, attackPower, boosted, defensePower, stancePct } from '../game';
 import { PowerPreview } from './art';
 import { Sheet } from './chrome';
 import { STANCE_LINES } from './copy';
@@ -36,6 +36,7 @@ export function RaidConfirm({
         revengeRaidId: revenge && target.revengeRaidId ? target.revengeRaidId : undefined,
         idempotencyKey: key.current,
       });
+      if (res.bounty && res.bounty > 0) say(`Wanted bounty claimed! +${res.bounty} Core and +${WANTED_SIGNAL_POINTS} Signal Rating this week.`);
       await onDone(res.report, Boolean(res.refunded));
     } catch (e) {
       say(e instanceof Error ? e.message : 'The raid could not be sent.');
