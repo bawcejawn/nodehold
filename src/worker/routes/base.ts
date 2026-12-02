@@ -3,6 +3,7 @@ import {
   STREAK_SHIELD_MS,
   UPGRADE_RATE_LIMIT_MS,
   checkLayout,
+  crewTest,
   checkUpgrade,
   fitIntoVault,
   isBuildingType,
@@ -25,7 +26,8 @@ import { ApiError, activeShieldEndsAt, checkRevision, loadLive, loadScout, readJ
 import type { AppEnv } from '../env';
 import { guardStatement, raidsLeft, runGuardedBatch, updatePlayerStatement } from '../player';
 import { buildingsView, levelOf, meView, type MeExtras } from '../view';
-import { loadLayout, loadUnits } from '../power';
+import { loadLayout, loadPower, loadUnits } from '../power';
+import { crewSetup } from '../crews';
 import { bumpStatement, loadDaily, loadDrillDone, loadMilestones, loadMods, loadOverclockAt } from '../daily';
 import type { PlayerRow } from '../player';
 
@@ -200,6 +202,27 @@ base.post('/layout', async (c) => {
     .bind(live.id, JSON.stringify(layout), c.var.now)
     .run();
   return c.json({ ok: true, bonus: layoutBonus(layout) });
+});
+
+/**
+ * POST /api/layout/test { walls, turrets }: a rival crew tries every side of this layout (saved or not).
+ * Returns how each side went and the battle on your weakest side to watch. Never writes.
+ */
+base.post('/layout/test', async (c) => {
+  const body = await readJson(c);
+  const cells = (v: unknown) =>
+    Array.isArray(v) ? v.map((x) => ({ x: Number((x as { x: unknown }).x), y: Number((x as { y: unknown }).y) })) : null;
+  const walls = cells(body.walls);
+  const turrets = cells(body.turrets);
+  if (!walls || !turrets || walls.length > 64 || turrets.length > 64) throw new ApiError(400, 'bad_layout', 'That layout could not be read.');
+  const { live } = await loadLive(c);
+  const layout = { walls, turrets };
+  const problem = checkLayout(layout, live.walls_lvl, live.turrets_lvl);
+  if (problem) throw new ApiError(400, 'bad_layout', problem);
+  const power = await loadPower(c.env.DB, live.id);
+  const setup = crewSetup(live, layout, power.defensePct, 0);
+  const test = crewTest(setup);
+  return c.json({ sides: test.sides, worst: test.worst, battle: { setup, drops: test.drops } });
 });
 
 /**

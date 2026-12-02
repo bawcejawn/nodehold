@@ -240,6 +240,8 @@ export interface Report {
   destruction?: number;
   trophies?: number;
   leagueBonusCore?: number;
+  /** Rival crew raids: the side of your base they came in from. */
+  from?: 'west' | 'south' | 'east' | 'north';
 }
 
 export interface RaidResponse {

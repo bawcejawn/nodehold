@@ -173,3 +173,7 @@ Check: pass (lint, typecheck, 266 tests, raid smoke). Practice build: +12 trophi
 ## 2026-12-02 — v2 overhaul step 29: obvious troops and defending, lively and live battles (O29.1–O29.4)
 Carl's playtest: could not find how to use troops or defend in Explore, still bland. Explore now has Army and Attack buttons, ⚔ tags, a first-attack prompt and a hunter alert with the way to the EMP. Battles have effects and are now live (Carl approved lifting "no real-time combat" for raids). No migration.
 Check: pass (lint, typecheck, 269 tests, raid smoke). Practice build: live battle with Surge, 3 stars, +12 trophies.
+
+## 2026-12-02 — v2 overhaul step 30: hunters without the reset, defense that matters (O30.1–O30.3)
+Carl: hunters' reset to the start is annoying, and the game still misses a core loop. Diagnosis: the defend half of the loop was missing (crew raids were number rolls, so your base never mattered). Hunters are now a light hazard (PR #35). Crew raids are now real battles on your layout with replays, and the layout editor has a Test button. No migration.
+Check: pass (lint, typecheck, 275 tests, raid smoke). Practice build: layout test shows each side, replay of the weakest side.

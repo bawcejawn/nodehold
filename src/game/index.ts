@@ -29,3 +29,4 @@ export * from './builders';
 export * from './leagues';
 export * from './starbonus';
 export * from './achievements';
+export * from './crews';

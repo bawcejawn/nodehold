@@ -27,7 +27,7 @@ export function RaidResult({
   /** The player just fought it live, so jump to the end. */
   watched?: boolean;
 }) {
-  const { me } = useGame();
+  const { me, go } = useGame();
   const planned = report.stars !== undefined;
   const [battle, setBattle] = useState<RaidBattle>(given ?? null);
   const [done, setDone] = useState(!planned);
@@ -97,6 +97,24 @@ export function RaidResult({
         <p className="muted small" style={{ textAlign: "center" }}>
           {report.leagueBonusCore ? `League bonus +${n(report.leagueBonusCore)} Core. ` : ""}
           Daily Star Bonus: {Math.min(me.starBonus.goal, me.starBonus.stars)} / {me.starBonus.goal} stars today.
+        </p>
+      )}
+      {planned && done && !mine && "from" in report && report.from && (
+        <p className="note defense-hint">
+          {won
+            ? `They came in from the ${report.from} and your base held. `
+            : `They broke in from the ${report.from} side. Cover it with a turret or walls, then test your layout. `}
+          <button
+            type="button"
+            className="btn small"
+            onClick={() => {
+              onClose();
+              go("base");
+              window.setTimeout(() => document.getElementById("layout")?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+            }}
+          >
+            {won ? "Check my layout" : "Fix my layout"}
+          </button>
         </p>
       )}
       {done && (<>

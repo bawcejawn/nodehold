@@ -1,10 +1,15 @@
-// Base layout editor: tap tiles to place Walls and Turrets around your core.
+// Base layout editor: tap tiles to place Walls and Turrets around your core, then test it against a rival crew.
 import { useEffect, useState } from 'react';
-import { LAYOUT_CENTER, LAYOUT_MAX_PCT, LAYOUT_SIZE, type Layout, checkLayout, defaultLayout, layoutBonus } from '../game';
+import { type BattleSetup, type Drop, LAYOUT_CENTER, LAYOUT_SIZE, type Layout, type Side, type SideTest, checkLayout, defaultLayout } from '../game';
 import { api } from './api';
-import { STANCE_NAMES } from './format';
+import { BattlePlayback, Stars } from './battle';
+import { Sheet } from './chrome';
 import { useGame } from './game';
 import { play } from './sfx';
+
+type Test = { key: string; sides: SideTest[]; worst: Side; battle: { setup: BattleSetup; drops: Drop[] } };
+
+const SIDE_LABEL: Record<Side, string> = { north: 'North', south: 'South', west: 'West', east: 'East' };
 
 type Tool = 'wall' | 'turret' | 'erase';
 
@@ -13,13 +18,18 @@ export function LayoutEditor() {
   const [draft, setDraft] = useState<Layout | null>(null);
   const [tool, setTool] = useState<Tool>('wall');
   const [busy, setBusy] = useState(false);
+  const [test, setTest] = useState<Test | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [watch, setWatch] = useState(false);
+  const [watched, setWatched] = useState(false);
   const saved = me?.layout;
   const savedKey = saved ? JSON.stringify({ w: saved.walls, t: saved.turrets }) : '';
   useEffect(() => setDraft(null), [savedKey]);
   if (!me || !saved) return null;
   const lay: Layout = draft ?? { walls: saved.walls, turrets: saved.turrets };
   const max = saved.max;
-  const bonus = layoutBonus(lay);
+  const layKey = JSON.stringify(lay);
+  const result = test && test.key === layKey ? test : null;
   const at = (x: number, y: number) =>
     lay.walls.some((c) => c.x === x && c.y === y) ? 'wall' : lay.turrets.some((c) => c.x === x && c.y === y) ? 'turret' : null;
 
@@ -42,6 +52,22 @@ export function LayoutEditor() {
     setDraft(next);
   }
 
+  async function runTest() {
+    const problem = checkLayout(lay, me!.player.levels.walls, me!.player.levels.turrets);
+    if (problem) return say(problem);
+    setTesting(true);
+    try {
+      const r = await api<Omit<Test, 'key'>>('POST', '/layout/test', lay);
+      setTest({ ...r, key: layKey });
+      const held = r.sides.filter((x) => x.stars === 0).length;
+      play(held === 4 ? 'win' : 'tap');
+    } catch (e) {
+      say(e instanceof Error ? e.message : 'The test could not run.');
+    } finally {
+      setTesting(false);
+    }
+  }
+
   async function save() {
     const problem = checkLayout(lay, me!.player.levels.walls, me!.player.levels.turrets);
     if (problem) return say(problem);
@@ -49,7 +75,7 @@ export function LayoutEditor() {
     try {
       await api('POST', '/layout', lay);
       play('upgrade');
-      say('Layout saved. Raiders now face this setup.');
+      say('Layout saved. Rival crews now face this setup.');
       await refresh();
     } catch (e) {
       say(e instanceof Error ? e.message : 'Could not save the layout.');
@@ -67,7 +93,7 @@ export function LayoutEditor() {
         <button
           key={`${x},${y}`}
           type="button"
-          className={`lc is-${what ?? 'empty'}${!core && x <= 2 && y >= 2 && y <= 4 ? ' in-west' : ''}${!core && y >= 4 && x >= 2 && x <= 4 ? ' in-south' : ''}`}
+          className={`lc is-${what ?? 'empty'}`}
           onClick={() => tap(x, y)}
           aria-label={core ? 'Your core' : `Tile ${x + 1}, ${y + 1}: ${what ?? 'empty'}`}
         >
@@ -82,12 +108,19 @@ export function LayoutEditor() {
   return (
     <section id="layout" className="layout-card" aria-label="Base layout">
       <h2>Base layout</h2>
-      <p className="muted small">Strike raids hit from the west, Siege from the south, Swarm from every side. Walls in a lane and Turrets beside it add defense, up to +{LAYOUT_MAX_PCT}% per side.</p>
+      <p className="muted small">
+        Rival crews attack this base while you are away. They scout it and come in from your weakest side, so cover every side. Tap Test to see how each side holds.
+      </p>
       <div className="layout-wrap">
-        <span className="lane-tag lane-n">Swarm</span>
-        <span className="lane-tag lane-w">Strike ➜</span>
-        <span className="lane-tag lane-e">Swarm</span>
-        <span className="lane-tag lane-s">Siege ⬆</span>
+        {(['north', 'west', 'east', 'south'] as Side[]).map((side) => {
+          const r = result?.sides.find((x) => x.side === side);
+          return (
+            <span key={side} className={`lane-tag lane-${side[0]}${r ? (r.stars === 0 ? ' held' : ' broke') : ''}${result?.worst === side && r && r.stars > 0 ? ' worst' : ''}`}>
+              {SIDE_LABEL[side]}
+              {r ? (r.stars === 0 ? ` held ${r.destruction}%` : ` ${'★'.repeat(r.stars)} ${r.destruction}%`) : ''}
+            </span>
+          );
+        })}
         <div className="layout-grid">{cells}</div>
       </div>
       <div className="layout-tools" role="radiogroup" aria-label="Tool">
@@ -97,21 +130,48 @@ export function LayoutEditor() {
           </button>
         ))}
       </div>
-      <div className="np-row">
-        {(['strike', 'siege', 'swarm'] as const).map((s) => (
-          <span key={s}>
-            vs {STANCE_NAMES[s]} <strong>+{bonus[s]}%</strong>
-          </span>
-        ))}
-      </div>
+      {result && (
+        <p className={`note${result.sides.every((x) => x.stars === 0) ? '' : ' warn'}`}>
+          {result.sides.every((x) => x.stars === 0)
+            ? 'Every side held against a crew at your level. Nice base.'
+            : result.sides.filter((x) => x.stars > 0).length >= 3
+              ? `Crews break in on most sides. With ${max.turrets} turret${max.turrets === 1 ? '' : 's'} you cannot cover them all yet: upgrade Turrets and Walls on your Base to place more.`
+              : `Weakest side: ${SIDE_LABEL[result.worst]}. A crew would break in there. Move a turret or some walls toward it, then test again.`}{' '}
+          <button
+            type="button"
+            className="btn small"
+            onClick={() => {
+              setWatched(false);
+              setWatch(true);
+            }}
+          >
+            Watch the {SIDE_LABEL[result.worst]} attack
+          </button>
+        </p>
+      )}
       <div className="layout-actions">
         <button type="button" className="btn" onClick={() => setDraft(defaultLayout(me.player.levels.walls, me.player.levels.turrets))}>
           Balanced
+        </button>
+        <button type="button" className="btn" disabled={testing} onClick={runTest}>
+          {testing ? 'Testing…' : '⚔ Test'}
         </button>
         <button type="button" className="btn primary" disabled={busy || draft === null} onClick={save}>
           {draft === null ? 'Saved' : 'Save layout'}
         </button>
       </div>
+      {watch && result && (
+        <Sheet title={`Crew test: ${SIDE_LABEL[result.worst]} side`} onClose={() => setWatch(false)}>
+          <BattlePlayback setup={result.battle.setup} drops={result.battle.drops} onEnd={() => setWatched(true)} />
+          {watched && <p className="bt-final">
+            <Stars n={result.sides.find((x) => x.side === result.worst)?.stars ?? 0} /> <strong>{result.sides.find((x) => x.side === result.worst)?.destruction ?? 0}% destroyed</strong>
+          </p>}
+          <p className="muted small">A test only. Nothing is lost.</p>
+          <button type="button" className="btn primary wide" onClick={() => setWatch(false)}>
+            Back to layout
+          </button>
+        </Sheet>
+      )}
     </section>
   );
 }
