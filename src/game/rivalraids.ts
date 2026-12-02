@@ -68,3 +68,16 @@ export function dueRivalRaids(playerId: string, lastSlot: number, now: number): 
   }
   return { raids, synced };
 }
+
+/** Real neighbours at which rival crews stop raiding you: they step back as real players fill your Wastes. */
+export const CREW_STEP_BACK_AT = 10;
+
+/**
+ * Whether a planned crew raid still happens with this many real players nearby.
+ * 0 real neighbours: every planned raid. Each real neighbour drops about a tenth of them; 10 or more: none.
+ */
+export function crewRaidKept(slot: number, realNeighbours: number): boolean {
+  if (realNeighbours <= 0) return true;
+  if (realNeighbours >= CREW_STEP_BACK_AT) return false;
+  return (((slot * 7919) % CREW_STEP_BACK_AT) + CREW_STEP_BACK_AT) % CREW_STEP_BACK_AT >= realNeighbours;
+}

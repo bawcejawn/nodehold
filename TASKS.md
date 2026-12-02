@@ -215,3 +215,9 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 
 - [x] O20.1 Wanted (`findWanted` in `src/worker/wanted.ts`): the nearby node (player or crew) with the most raid wins this week. Shown on Rivals (its own card, or a line on the Nemesis card when they are the same), with a 🎯 tag on its base in Explore and a gold dot on the minimap.
 - [x] O20.2 Beat the Wanted node: the game pays a bounty of 150 × your Node Core Core (fits the Vault, never taken from anyone) and +10 Signal Rating, once a day per target. Stored in `world_claims` (kind `bounty`), so no new migration.
+
+## v2 Overhaul step 21 — Launch prep (fair world)
+
+- [x] O21.1 Rival crews step back as real players move in (`crewRaidKept`): each real neighbour drops about a tenth of crew raids, none at 10 or more.
+- [x] O21.2 Weekly titles go to players only; crews stay on the board to chase.
+- [x] O21.3 Explore anti-cheat: the server remembers where it last saw you (`world_pos`, migration `0014_world_pos.sql`) and refuses a shard, stray or EMP pickup you could not have walked to in time (half walking speed, 1 s slack). A hunter catch puts you back at the start.

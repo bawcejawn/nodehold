@@ -42,11 +42,13 @@ import {
   empSpots,
   hunterBounty,
   hunterRoutes,
+  buildWorld,
 } from '../../game';
 import { ApiError, checkRevision, loadLive, readJson } from '../common';
 import { grantUnitStatement, loadPower, loadUnits } from '../power';
 import { bumpStatement } from '../daily';
 import type { AppEnv } from '../env';
+import { checkReach, seenAt } from '../reach';
 import { StaleRevisionError, guardStatement, runGuardedBatch, updatePlayerStatement } from '../player';
 
 export const campaign = new Hono<AppEnv>();
@@ -221,6 +223,7 @@ campaign.post('/world/shards/:index/collect', async (c) => {
   if (!spot) throw new ApiError(404, 'no_shard', 'There is no shard there.');
   const [stars, power] = await Promise.all([loadStars(db, live.id), loadPower(db, live.id)]);
   if (zoneOf(spot.y) > openGateCount(stars)) throw new ApiError(400, 'locked', 'That zone is still behind a gate.');
+  const reach = await checkReach(db, live.id, spot, c.var.now);
   const gold = isGoldShard(periodDay(live.period_id), index);
   const core = withEventBonus(boosted(shardRewardCore(live.node_core_lvl), power.salvagePct), worldEventFor(periodDay(live.period_id)).shardPct) * (gold ? GOLD_SHARD_MULT : 1);
   const after = { ...live, core: fitIntoVault(live.core, core, vaultCapacity(live.vault_lvl)) };
@@ -229,6 +232,7 @@ campaign.post('/world/shards/:index/collect', async (c) => {
       db.prepare('INSERT INTO world_shards (player_id, period_id, idx) VALUES (?, ?, ?)').bind(live.id, live.period_id, index),
       updatePlayerStatement(db, row, after),
       guardStatement(db),
+      reach,
       // The "moves" counter now counts shards picked up (the old scout walk is gone).
       ...[bumpStatement(db, live.id, live.period_id, { moves: 1 })].filter((x): x is D1PreparedStatement => x !== null),
     ]);
@@ -251,11 +255,13 @@ campaign.post('/world/strays/:index/recruit', async (c) => {
   if (!spot) throw new ApiError(404, 'no_stray', 'There is no unit there.');
   const [stars, units] = await Promise.all([loadStars(db, live.id), loadUnits(db, live.id)]);
   if (zoneOf(spot.y) > openGateCount(stars)) throw new ApiError(400, 'locked', 'That zone is still behind a gate.');
+  const reach = await checkReach(db, live.id, spot, c.var.now);
   const kind = strayKind(day, index);
   const prime = primeStray(day) === index;
   try {
     await db.batch([
       db.prepare('INSERT INTO stray_pickups (player_id, period_id, idx) VALUES (?, ?, ?)').bind(live.id, live.period_id, index),
+      reach,
       grantUnitStatement(db, live.id, kind, units),
       ...(prime ? [db.prepare('INSERT OR IGNORE INTO unit_primes (player_id, kind, at) VALUES (?, ?, ?)').bind(live.id, kind, c.var.now)] : []),
     ]);
@@ -296,6 +302,7 @@ campaign.post('/world/caught', async (c) => {
       guardStatement(db),
       updatePlayerStatement(db, row, after),
       guardStatement(db),
+      seenAt(db, live.id, buildWorld().start, now),
     ]);
   } catch (err) {
     if (stale(err)) return c.json({ ok: true, lost: 0, cooldown: true });
@@ -315,11 +322,14 @@ campaign.post('/world/emp', async (c) => {
   const stars = await loadStars(db, live.id);
   if (zone > openGateCount(stars)) throw new ApiError(400, 'locked', 'That zone is still behind a gate.');
   const day = periodDay(live.period_id);
-  const res = await db
-    .prepare("INSERT OR IGNORE INTO world_claims (player_id, day, kind, key, at) VALUES (?, ?, 'emp', ?, ?)")
-    .bind(live.id, day, String(zone), now)
-    .run();
-  if ((res.meta.changes ?? 0) === 0) throw new ApiError(400, 'taken', 'You already used this zone\'s EMP today.');
+  const spot = empSpots(day)[zone];
+  if (!spot) throw new ApiError(404, 'no_emp', 'There is no EMP spike in that zone today.');
+  const reach = await checkReach(db, live.id, spot, now);
+  const [res] = await db.batch([
+    db.prepare("INSERT OR IGNORE INTO world_claims (player_id, day, kind, key, at) VALUES (?, ?, 'emp', ?, ?)").bind(live.id, day, String(zone), now),
+    reach,
+  ]);
+  if ((res?.meta.changes ?? 0) === 0) throw new ApiError(400, 'taken', 'You already used this zone\'s EMP today.');
   return c.json({ ok: true, until: now + EMP_MS });
 });
 

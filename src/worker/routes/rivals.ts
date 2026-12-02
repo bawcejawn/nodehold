@@ -21,6 +21,7 @@ import {
   signalRating,
   weekStartMs,
   weekTitle,
+  crewRaidKept,
   wantedBounty,
 } from '../../game';
 import { loadLive } from '../common';
@@ -132,7 +133,12 @@ rivals.get('/rivals', async (c) => {
   });
   // Rival crews (computer-run) are on the weekly board too, so there is always someone to pass.
   const players = [...nodes].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.strength - a.strength);
-  const ladder = players.map((nd, i) => ({ ...nd, weekRank: i + 1, title: (nd.rating ?? 0) > 0 ? weekTitle(i + 1) : null }));
+  // Weekly titles go to players only: crews are on the board to chase, but never take a title.
+  let titleRank = 0;
+  const ladder = players.map((nd, i) => {
+    const title = !nd.house && (nd.rating ?? 0) > 0 ? weekTitle(++titleRank) : null;
+    return { ...nd, weekRank: i + 1, title };
+  });
   const byStrength = [...nodes].sort((a, b) => b.strength - a.strength);
   // Your Nemesis: whoever took the most Core from you this week.
   const nemesis = nodes
@@ -170,7 +176,10 @@ rivals.post('/rivals/sync', async (c) => {
   const { raids: plans, synced } = dueRivalRaids(live.id, saved.slot, now);
   if (synced === saved.slot) return c.json({ ok: true, raids: 0 });
   const mark = db.prepare('UPDATE rival_sync SET slot = ? WHERE player_id = ? AND slot = ?').bind(synced, live.id, saved.slot);
-  const crews = plans.length ? (await placedFor(db, live)).filter((p) => p.base.is_bot === 1).map((p) => p.base) : [];
+  const near = plans.length ? await placedFor(db, live) : [];
+  const crews = near.filter((p) => p.base.is_bot === 1).map((p) => p.base);
+  // Crews step back as real players move in: fewer crew raids, none at 10 real neighbours.
+  const realNeighbours = near.filter((p) => p.base.is_bot !== 1).length;
   if (crews.length === 0) {
     await mark.run();
     return c.json({ ok: true, raids: 0 });
@@ -184,6 +193,7 @@ rivals.post('/rivals/sync', async (c) => {
   let count = 0;
   for (const plan of plans) {
     if (plan.at < live.created_at) continue;
+    if (!crewRaidKept(plan.slot, realNeighbours)) continue;
     if (isShielded({ newbieShieldEndsAt: p.newbie_shield_ends_at, shieldEndsAt: p.shield_ends_at }, plan.at)) continue;
     const crew = crews[plan.pick % crews.length]!;
     const outcome = resolveRaid({

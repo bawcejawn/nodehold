@@ -357,3 +357,15 @@ export function plotZone(plot: number): number {
   const p = buildWorld().plots[plot];
   return p ? zoneOf(p.y) : ZONE_COUNT;
 }
+
+/** The scout walks one tile every 150 ms. */
+export const WALK_MS_PER_TILE = 150;
+
+/**
+ * Fewest milliseconds a walk from `a` to `b` could take, with generous slack for network jitter:
+ * half the straight-line walking time, minus one second. Pickups faster than this are refused.
+ */
+export function minWalkMs(a: Point, b: Point): number {
+  const tiles = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+  return Math.max(0, (tiles * WALK_MS_PER_TILE) / 2 - 1000);
+}
