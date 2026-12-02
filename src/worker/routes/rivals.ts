@@ -2,6 +2,7 @@
 import { Hono } from 'hono';
 import {
   REVENGE_WINDOW_MS,
+  bestIndexTitle,
   type RaidRecord,
   buildWorld,
   isBullying,
@@ -50,7 +51,7 @@ rivals.get('/rivals', async (c) => {
   const all = [{ base: live as PlayerRow, plot: -1 }, ...placed];
   const ids = all.map((a) => a.base.id);
   const marks = ids.map(() => '?').join(', ');
-  const [raids, strengths] = await Promise.all([
+  const [raids, strengths, claims] = await Promise.all([
     db
       .prepare(
         `SELECT id, attacker_id, defender_id, attack, defense, winner, revenge, revenge_used, created_at FROM raids
@@ -69,6 +70,7 @@ rivals.get('/rivals', async (c) => {
         created_at: number;
       }>(),
     Promise.all(all.map((a) => strengthOf(db, a.base))),
+    db.prepare(`SELECT player_id, page FROM index_claims WHERE player_id IN (${marks})`).bind(...ids).all<{ player_id: string; page: string }>(),
   ]);
   const records: RaidRecord[] = raids.results.map((r) => ({
     attackerId: r.attacker_id,
@@ -90,6 +92,7 @@ rivals.get('/rivals', async (c) => {
       name: b.display_name,
       isYou,
       house: b.is_bot === 1,
+      badge: bestIndexTitle(claims.results.filter((r) => r.player_id === b.id).map((r) => r.page)),
       strength: s.power,
       attack: s.attack,
       defense: s.defense,

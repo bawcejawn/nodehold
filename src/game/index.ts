@@ -16,3 +16,4 @@ export * from './goal';
 export * from './layout';
 export * from './strength';
 export * from './rivals';
+export * from './collection';

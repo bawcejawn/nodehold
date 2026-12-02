@@ -158,3 +158,10 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O11.1 Signal Rating (`src/game/rivals.ts`): a weekly score from raids (win = 10 per star, +5 for revenge; lose = -3; hold off a raid = +8; get broken into = -4; never below 0). Weeks run Monday to Sunday UTC. Top 3 nearby players get a title for the week (Sector Prime, Signal Keeper, Relay Captain). Titles only, no prizes.
 - [x] O11.2 `GET /api/rivals`: you and the nodes in your Wastes with Strength, attack, defense, rating, who raided you this week, revenge, and their plot. Read only.
 - [x] O11.3 The Reports tab is now Rivals: your Strength rank and rating, a "Next rival" card (revenge first, then a base you can beat, then whoever is just above you) that walks you there in Explore, and Strength / This week boards with Go buttons. Raid reports sit below.
+
+## v2 Overhaul step 12 — Node Index
+
+- [x] O12.1 Node Index (`src/game/collection.ts`): three pages (Raiders, Defenders, Prime forms), 16 spots. A full page pays Core once (400, 400, 2,000) and gives a title you keep (Raid Collector, Wall Keeper, Prime Archivist). Titles only, no power.
+- [x] O12.2 Prime strays: about every other day one of the day's strays is a gold Prime unit, at a fixed spot, the same for everyone. Recruiting it adds its Prime form to the Index (and counts as a copy as usual). Free, never bought.
+- [x] O12.3 `GET /api/index`, `POST /api/index/:page/claim`; migration `0010_node_index.sql` (`unit_primes`, `index_claims`). Your best title shows next to your name on the Rivals board.
+- [x] O12.4 Node Index sheet from the Squad card: found count, today's or the next Prime, silhouettes for what is missing, and a claim button on full pages.

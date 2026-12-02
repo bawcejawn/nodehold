@@ -8,6 +8,7 @@ import { campaign } from './routes/campaign';
 import { units } from './routes/units';
 import { bases } from './routes/bases';
 import { rivals } from './routes/rivals';
+import { collection } from './routes/collection';
 import { pulse } from './routes/pulse';
 import { world } from './routes/world';
 import { MissingSecretError, readSession } from './session';
@@ -40,6 +41,7 @@ app.route('/api', campaign);
 app.route('/api', units);
 app.route('/api', bases);
 app.route('/api', rivals);
+app.route('/api', collection);
 
 app.notFound((c) => c.json({ error: 'not_found', message: 'Not found.' }, 404));
 

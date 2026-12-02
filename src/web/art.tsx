@@ -419,9 +419,15 @@ const UNIT_ART: Record<UnitKindName, ReactElement> = {
 };
 
 /** An original creature-bot for each unit kind. */
-export function UnitArt({ kind, big = false }: { kind: UnitKindName; big?: boolean }) {
+export function UnitArt({ kind, big = false, prime = false, unfound = false }: { kind: UnitKindName; big?: boolean; prime?: boolean; unfound?: boolean }) {
   return (
-    <svg viewBox="0 0 40 40" width={big ? 72 : 40} height={big ? 72 : 40} aria-hidden="true" className={`unit-art unit-${kind}`}>
+    <svg
+      viewBox="0 0 40 40"
+      width={big ? 72 : 40}
+      height={big ? 72 : 40}
+      aria-hidden="true"
+      className={`unit-art unit-${kind}${prime ? ' prime' : ''}${unfound ? ' unfound' : ''}`}
+    >
       <ellipse cx="20" cy="36" rx="11" ry="3" className="shadow" />
       {UNIT_ART[kind]}
     </svg>

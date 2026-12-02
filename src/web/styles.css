@@ -754,3 +754,20 @@ body.shake .app { animation: shake 0.4s; }
 .rv-tag.you, .rv-tag.win { color: var(--accent); border-color: var(--accent); }
 .rv-tag.revenge { color: #ff6b6b; border-color: #ff6b6b; }
 .rv-tag.tough { color: #f2b84b; border-color: #f2b84b; }
+
+/* Node Index and Prime units */
+.unit-art.prime { filter: drop-shadow(0 0 5px #ffd479) saturate(1.4) hue-rotate(-18deg) brightness(1.15); }
+.unit-art.unfound { filter: brightness(0) opacity(0.35); }
+.stray.prime svg { filter: drop-shadow(0 0 10px #ffd479) drop-shadow(0 0 3px #fff3c4) saturate(1.4) hue-rotate(-18deg) brightness(1.15); }
+.stray.prime::after { content: '✦'; color: #ffd479; }
+.prime-note { color: #ffd479; font-weight: 700; }
+.ix-open { margin: 8px 0 4px; }
+.ix-prime { display: flex; align-items: center; gap: 10px; width: 100%; margin: 10px 0; padding: 8px 12px; text-align: left; color: inherit; border-radius: 12px; border: 1px dashed #ffd479; background: rgba(255, 212, 121, 0.06); cursor: default; }
+.ix-prime.today { cursor: pointer; border-style: solid; background: rgba(255, 212, 121, 0.14); font-weight: 700; }
+.ix-page { margin: 12px 0; }
+.ix-page h3 { margin: 0 0 6px; font-size: 1rem; }
+.ix-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 6px; }
+.ix-cell { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); text-align: center; }
+.ix-cell.missing { opacity: 0.8; border-style: dashed; }
+.ix-done { color: var(--accent); font-weight: 700; }
+.rv-badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; font-size: 0.7rem; color: #c9a7ff; border: 1px solid #c9a7ff; }
