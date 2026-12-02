@@ -45,6 +45,9 @@ describe('units', () => {
     // Stray 1 is behind the first gate.
     expect((await client.call('POST', '/api/world/strays/1/recruit')).status).toBe(400);
     await api.db.prepare('INSERT INTO campaign_progress (player_id, stage, stars, at) VALUES (?, 10, 1, 0)').bind(id).run();
+    // Stray 1 is a long walk away: an instant pickup is refused, one after the walk time is fine.
+    expect((await client.call<{ error: string }>('POST', '/api/world/strays/1/recruit')).status).toBe(400);
+    await api.db.prepare('UPDATE world_pos SET at = at - 600000 WHERE player_id = ?').bind(id).run();
     const again = await client.call<{ kind: string }>('POST', '/api/world/strays/1/recruit');
     expect(again.status).toBe(200);
     const u = (await me(client)).units;
