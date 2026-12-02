@@ -84,6 +84,41 @@ describe('rival crews', () => {
     if ((lost?.n ?? 0) > 0) expect(others).toContain(rv.nemesis?.id);
   });
 
+  it('crew raids are real battles on your layout that you can watch', async () => {
+    const { me } = await target();
+    const r = await me.client.call<{ raids: number }>('POST', '/api/rivals/sync');
+    expect(r.body.raids).toBeGreaterThan(0);
+    const reports = (
+      await me.client.call<{ reports: { raidId: string; winner: string; stars?: number; destruction?: number; from?: string; trophies?: number }[] }>('GET', '/api/reports')
+    ).body.reports;
+    for (const rep of reports) {
+      expect(rep.stars).toBeGreaterThanOrEqual(0);
+      expect(rep.winner).toBe(rep.stars! > 0 ? 'attacker' : 'defender');
+      expect(['west', 'south', 'east', 'north']).toContain(rep.from);
+      expect(typeof rep.trophies).toBe('number');
+      const b = await me.client.call<{ battle: { setup: { structures: unknown[] }; drops: { at?: number }[] } | null }>('GET', `/api/raids/${rep.raidId}/battle`);
+      expect(b.body.battle?.setup.structures.length).toBeGreaterThan(0);
+      expect(b.body.battle?.drops.every((d) => typeof d.at === 'number')).toBe(true);
+    }
+  });
+
+  it('the layout test tries every side and never writes', async () => {
+    const { me } = await sector(0);
+    const lay = (await me.client.call<{ layout: { walls: unknown[]; turrets: unknown[] } }>('GET', '/api/me')).body.layout;
+    const before = await api.db.prepare('SELECT revision FROM players WHERE id = ?').bind(me.id).first<{ revision: number }>();
+    const r = await me.client.call<{ sides: { side: string; stars: number }[]; worst: string; battle: { drops: unknown[] } }>('POST', '/api/layout/test', {
+      walls: lay.walls,
+      turrets: lay.turrets,
+    });
+    expect(r.status).toBe(200);
+    expect(r.body.sides.map((x) => x.side).sort()).toEqual(['east', 'north', 'south', 'west']);
+    expect(r.body.battle.drops.length).toBeGreaterThan(0);
+    const after = await api.db.prepare('SELECT revision FROM players WHERE id = ?').bind(me.id).first<{ revision: number }>();
+    expect(after?.revision).toBe(before?.revision);
+    const bad = await me.client.call('POST', '/api/layout/test', { walls: [{ x: 3, y: 3 }], turrets: [] });
+    expect(bad.status).toBe(400);
+  });
+
   it('a shield keeps rival crews away', async () => {
     const { me } = await target();
     await api.db.prepare('UPDATE players SET newbie_shield_ends_at = ? WHERE id = ?').bind(Date.now() + HOUR, me.id).run();

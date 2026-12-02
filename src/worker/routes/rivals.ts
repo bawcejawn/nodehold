@@ -6,7 +6,10 @@ import {
   dueRivalRaids,
   fitIntoVault,
   protectWithMods,
-  resolveRaid,
+  crewAttack,
+  defenseReward,
+  simulate,
+  trophyChange,
   rivalSlot,
   vaultCapacity,
   vaultProtectPct,
@@ -31,10 +34,11 @@ import {
   leagueOf,
 } from '../../game';
 import { loadLive } from '../common';
+import { crewSetup } from '../crews';
 import { randomId } from '../crypto';
 import type { AppEnv } from '../env';
 import { type PlayerRow, StaleRevisionError, guardStatement, runGuardedBatch, updatePlayerStatement } from '../player';
-import { loadLayoutPct, loadPower } from '../power';
+import { loadLayout, loadLayoutPct, loadPower } from '../power';
 import { placedFor } from './bases';
 import { loadStars } from './campaign';
 import { findWanted } from '../wanted';
@@ -225,10 +229,7 @@ rivals.post('/rivals/sync', async (c) => {
     await mark.run();
     return c.json({ ok: true, raids: 0 });
   }
-  const [power, layout] = await Promise.all([
-    loadPower(db, live.id),
-    loadLayoutPct(db, { id: live.id, walls: live.walls_lvl, turrets: live.turrets_lvl, isBot: false }),
-  ]);
+  const [power, layout] = await Promise.all([loadPower(db, live.id), loadLayout(db, live.id, live.walls_lvl, live.turrets_lvl)]);
   const p: PlayerRow = { ...live };
   const statements: D1PreparedStatement[] = [];
   let count = 0;
@@ -237,20 +238,27 @@ rivals.post('/rivals/sync', async (c) => {
     if (!crewRaidKept(plan.slot, realNeighbours)) continue;
     if (isShielded({ newbieShieldEndsAt: p.newbie_shield_ends_at, shieldEndsAt: p.shield_ends_at }, plan.at)) continue;
     const crew = crews[plan.pick % crews.length]!;
-    const outcome = resolveRaid({
-      attackerRaidCampLevel: Math.max(1, p.node_core_lvl),
-      stance: plan.stance,
-      revenge: false,
-      defenderWallsLevel: p.walls_lvl,
-      defenderTurretsLevel: p.turrets_lvl,
-      defenderCore: p.core,
-      defenderPulse: 0,
-      defenderProtectPct: protectWithMods(vaultProtectPct(p.vault_lvl), power.protectPct),
-      attackBonusPct: plan.bonusPct,
-      defenseBonusPct: power.defensePct + layout[plan.stance],
-    });
-    // The crew keeps pace with you: it grows to your Node Core level (walls and turrets one behind).
+    // The crew keeps pace with you: it fights at your Node Core level (walls and turrets one behind).
     const grow = Math.min(8, Math.max(1, p.node_core_lvl));
+    // A real battle on your own layout. The crew scouts two sides and comes in where you are weaker.
+    const setup = crewSetup(p, layout, power.defensePct, plan.bonusPct);
+    const attack = crewAttack(setup, plan.pick);
+    const result = simulate(setup, attack.drops);
+    const dProtect = protectWithMods(vaultProtectPct(p.vault_lvl), power.protectPct);
+    const unprotected = Math.floor((p.core * (100 - dProtect)) / 100);
+    const won = result.stars > 0;
+    const outcome = {
+      winner: (won ? 'attacker' : 'defender') as 'attacker' | 'defender',
+      attack: 0,
+      defense: 0,
+      lootCore: won ? Math.max(0, Math.floor((Math.min(200 * grow, Math.floor((unprotected * 20) / 100)) * result.destruction) / 100)) : 0,
+      defenseRewardCore: won ? 0 : defenseReward(p.walls_lvl, p.turrets_lvl),
+    };
+    // Trophies: holding wins some, losing costs half what a real attack would (a crew is not a real player).
+    const tc = trophyChange(result.stars, p.trophies ?? 0, p.trophies ?? 0);
+    const dTrophies = won ? -Math.min(p.trophies ?? 0, Math.ceil(-tc.defender / 2)) : tc.defender;
+    p.trophies = Math.max(0, (p.trophies ?? 0) + dTrophies);
+    p.best_trophies = Math.max(p.best_trophies ?? 0, p.trophies);
     statements.push(
       db
         .prepare(
@@ -276,10 +284,27 @@ rivals.post('/rivals/sync', async (c) => {
       db
         .prepare(
           `INSERT INTO raids (id, attacker_id, defender_id, stance, revenge, revenge_for_raid_id, idempotency_key, period_id,
-             attack, defense, winner, loot_core, loot_pulse, defense_reward_core, defender_shield_ends_at, created_at)
-           VALUES (?, ?, ?, ?, 0, NULL, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+             attack, defense, winner, loot_core, loot_pulse, defense_reward_core, defender_shield_ends_at, created_at, stars, destruction, battle)
+           VALUES (?, ?, ?, ?, 0, NULL, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)`,
         )
-        .bind(raidId, crew.id, p.id, plan.stance, `rival:${p.id}:${plan.slot}`, p.period_id, outcome.attack, outcome.defense, outcome.winner, outcome.lootCore, reward, shield ?? 0, plan.at),
+        .bind(
+          raidId,
+          crew.id,
+          p.id,
+          plan.stance,
+          `rival:${p.id}:${plan.slot}`,
+          p.period_id,
+          outcome.attack,
+          outcome.defense,
+          outcome.winner,
+          outcome.lootCore,
+          reward,
+          shield ?? 0,
+          plan.at,
+          result.stars,
+          result.destruction,
+          JSON.stringify({ setup, drops: attack.drops }),
+        ),
       db.prepare('INSERT INTO reports (id, player_id, raid_id, role, unread, body, created_at) VALUES (?, ?, ?, ?, 1, ?, ?)').bind(
         randomId(12),
         p.id,
@@ -300,6 +325,10 @@ rivals.post('/rivals/sync', async (c) => {
           defenseRewardCore: reward,
           defenderShieldEndsAt: shield,
           revengeUntil: outcome.winner === 'attacker' ? plan.at + REVENGE_WINDOW_MS : null,
+          stars: result.stars,
+          destruction: result.destruction,
+          trophies: dTrophies,
+          from: attack.side,
         }),
         plan.at,
       ),
