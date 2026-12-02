@@ -254,3 +254,9 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O27.1 Builders: 2 to start, a 3rd at Node Core 4 and a 4th at Node Core 7. Never bought.
 - [x] O27.2 Upgrade timers by level reached: level 2 instant, then 30s, 2m, 10m, 30m, 1h, 2h. No paid speed-ups. Finished upgrades apply on the next visit (Core is counted at the old rate until the finish time), and before anyone attacks you. Migration 0019 adds `builds`.
 - [x] O27.3 Base: countdown chips on buildings, a Builders strip, upgrade time in the building sheet. Hard Fork clears upgrades in progress.
+
+## v2 Overhaul step 28 — Reasons to come back (trophies, Star Bonus, achievements)
+
+- [x] O28.1 Trophies and 7 leagues (Copper to Prime). Stars win trophies, a failed attack or a lost defense costs a few; outposts give half and never lose any. League bonus: +5% to +30% loot on wins, paid by the game. Trophies tab on Rivals. Migration 0020.
+- [x] O28.2 Daily Star Bonus: win 5 stars in a day for a fixed Core and Pulse reward.
+- [x] O28.3 Achievements in 3 tiers (stars, three-star wins, defenses, Node Core, trophies, units) with fixed one-time rewards, in Menu.

@@ -36,6 +36,8 @@ import {
   wantedBounty,
   weekStartMs,
   type BattleSetup,
+  trophyChange,
+  leagueBonus,
   type ArmyState,
   spendTroops,
   defenseReward,
@@ -301,6 +303,9 @@ export interface ReportBody {
   /** Planned attacks only. */
   stars?: number;
   destruction?: number;
+  /** Trophies won (or lost, when negative) by this side. */
+  trophies?: number;
+  leagueBonusCore?: number;
 }
 
 /** Read the client's troop drops. Anything odd is rejected later by checkDrops. */
@@ -510,6 +515,24 @@ world.post('/raids', async (c) => {
     }
   }
 
+  // Trophies and the league bonus (planned attacks only). Outposts give half the trophies and never lose any.
+  let aTrophies = 0;
+  let dTrophies = 0;
+  let bonusCore = 0;
+  if (stars !== null) {
+    const tc = trophyChange(stars, attacker.trophies ?? 0, d.is_bot === 1 ? attacker.trophies ?? 0 : defender.trophies ?? 0);
+    aTrophies = d.is_bot === 1 && tc.attacker > 0 ? Math.max(1, Math.floor(tc.attacker / 2)) : tc.attacker;
+    dTrophies = d.is_bot === 1 ? 0 : tc.defender;
+    a.trophies = Math.max(0, (a.trophies ?? 0) + aTrophies);
+    a.best_trophies = Math.max(a.best_trophies ?? 0, a.trophies);
+    d.trophies = Math.max(0, (d.trophies ?? 0) + dTrophies);
+    if (outcome.winner === 'attacker') {
+      const before = a.core;
+      a.core = fitIntoVault(a.core, leagueBonus(attacker.trophies ?? 0, outcome.lootCore), vaultCapacity(a.vault_lvl));
+      bonusCore = a.core - before;
+    }
+  }
+
   const raidId = randomId(12);
   const common = {
     raidId,
@@ -524,21 +547,29 @@ world.post('/raids', async (c) => {
     defenderShieldEndsAt: defenderShield,
     ...(stars !== null ? { stars, destruction: destruction ?? 0 } : {}),
   };
-  const attackerReport: ReportBody = { ...common, role: 'attacker', opponentId: d.id, opponentName: d.display_name, revengeUntil: null };
+  const attackerReport: ReportBody = {
+    ...common,
+    role: 'attacker',
+    opponentId: d.id,
+    opponentName: d.display_name,
+    revengeUntil: null,
+    ...(stars !== null ? { trophies: aTrophies, leagueBonusCore: bonusCore } : {}),
+  };
   const defenderReport: ReportBody = {
     ...common,
     role: 'defender',
     opponentId: a.id,
     opponentName: a.display_name,
     revengeUntil: outcome.winner === 'attacker' ? now + REVENGE_WINDOW_MS : null,
+    ...(stars !== null ? { trophies: dTrophies } : {}),
   };
 
   const statements: D1PreparedStatement[] = [
     db
       .prepare(
         `INSERT INTO raids (id, attacker_id, defender_id, stance, revenge, revenge_for_raid_id, idempotency_key, period_id,
-           attack, defense, winner, loot_core, loot_pulse, defense_reward_core, defender_shield_ends_at, created_at, stars, destruction, battle)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           attack, defense, winner, loot_core, loot_pulse, defense_reward_core, defender_shield_ends_at, created_at, stars, destruction, battle, trophies)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         raidId,
@@ -560,6 +591,7 @@ world.post('/raids', async (c) => {
         stars,
         destruction,
         battle ? JSON.stringify(battle) : null,
+        stars !== null ? aTrophies : null,
       ),
     updatePlayerStatement(db, aRow, a),
     guardStatement(db),

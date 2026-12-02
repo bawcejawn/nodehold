@@ -7,6 +7,7 @@ import { useGame } from '../game';
 import { PRACTICE } from '../practice/mode';
 import { PracticeTools } from '../practice/PracticeTools';
 import { WALLET_OUTCOME_TEXT, walletSignIn } from '../wallet';
+import { Achievements } from '../goals';
 
 export function MenuScreen() {
   const { me, go, refresh, say, setShowHowItWorks, setSignedOut, serverNow } = useGame();
@@ -65,6 +66,8 @@ export function MenuScreen() {
         <MusicToggle />
         </li>
       </ul>
+
+      <Achievements />
 
       <section className="card">
         <h2 className="section-title">Streak</h2>

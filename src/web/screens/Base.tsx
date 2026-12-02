@@ -17,6 +17,7 @@ import { EventBanner } from '../events';
 import { BaseNemesis } from '../rivals';
 import { HardForkCard } from '../fork';
 import { ArmyCard } from '../army';
+import { ClimbCard } from '../goals';
 
 
 /** Builders at work, with a countdown for each upgrade. Refreshes the base when one finishes. */
@@ -224,6 +225,7 @@ export function BaseScreen() {
       {!guiding && <BaseNemesis />}
       {!guiding && <LoopCard />}
       {!guiding && <EventBanner />}
+      {!guiding && <ClimbCard />}
       {!guiding && <TonightStrip />}
       {p && !guiding && (
         <section id="vault" className={`vault-meter${full ? ' full' : ''}`} aria-label="Vault">

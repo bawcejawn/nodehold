@@ -1,3 +1,4 @@
+import { goals } from './routes/goals';
 import { army } from './routes/army';
 import { Hono } from 'hono';
 import { ApiError } from './common';
@@ -44,6 +45,7 @@ app.route('/api', bases);
 app.route('/api', rivals);
 app.route('/api', collection);
 app.route('/api', army);
+app.route('/api', goals);
 
 app.notFound((c) => c.json({ error: 'not_found', message: 'Not found.' }, 404));
 

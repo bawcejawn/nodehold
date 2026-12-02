@@ -180,7 +180,7 @@ export function BaseNemesis() {
 export function Rivals() {
   const { me, go, serverNow } = useGame();
   const [data, setData] = useState<RivalsResponse | null>(null);
-  const [tab, setTab] = useState<'strength' | 'week' | 'season'>('strength');
+  const [tab, setTab] = useState<'strength' | 'trophies' | 'week' | 'season'>('strength');
   const [all, setAll] = useState(false);
 
   useEffect(() => {
@@ -199,6 +199,8 @@ export function Rivals() {
   const rows: (RivalNode & { rank: number; title?: string | null })[] =
     tab === 'strength'
       ? data.byStrength.map((x, i) => ({ ...x, rank: i + 1 }))
+      : tab === 'trophies'
+        ? [...data.byStrength].sort((a, b) => b.trophies - a.trophies || b.strength - a.strength).map((x, i) => ({ ...x, rank: i + 1, title: x.league }))
       : tab === 'season'
         ? data.season.ladder.map((x, i) => ({ ...x, rank: i + 1, title: x.seasonRank !== null && x.seasonRank <= 3 ? `on track: ${SEASON_TITLES[x.seasonRank - 1]}` : null }))
         : data.ladder.map((x) => ({ ...x, rank: x.weekRank }));
@@ -234,6 +236,9 @@ export function Rivals() {
         <button type="button" role="tab" aria-selected={tab === 'strength'} className={tab === 'strength' ? 'on' : ''} onClick={() => setTab('strength')}>
           Strength
         </button>
+        <button type="button" role="tab" aria-selected={tab === 'trophies'} className={tab === 'trophies' ? 'on' : ''} onClick={() => setTab('trophies')}>
+          Trophies
+        </button>
         <button type="button" role="tab" aria-selected={tab === 'week'} className={tab === 'week' ? 'on' : ''} onClick={() => setTab('week')}>
           This week
         </button>
@@ -265,7 +270,7 @@ export function Rivals() {
               {x.house && !x.isYou && <span className="rv-crew">crew</span>}
               {x.raidedYouThisWeek > 0 && !x.isYou && <span className="muted small"> · raided you {x.raidedYouThisWeek}×</span>}
             </span>
-            <span className="rv-val">{tab === 'strength' ? n(x.strength) : tab === 'season' ? n(x.seasonRating) : n(x.rating ?? 0)}</span>
+            <span className="rv-val">{tab === 'strength' ? n(x.strength) : tab === 'trophies' ? `🏆 ${n(x.trophies)}` : tab === 'season' ? n(x.seasonRating) : n(x.rating ?? 0)}</span>
             <Tag x={x} />
             {!x.isYou && x.at && !x.locked ? (
               <button type="button" className="btn small-btn" onClick={() => walk(x)} aria-label={`Walk to ${x.name}`}>

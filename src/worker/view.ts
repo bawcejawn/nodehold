@@ -38,6 +38,10 @@ import {
   forkBadge,
   forkCoreBp,
   type Build,
+  STAR_BONUS_GOAL,
+  starBonusReward,
+  leagueOf,
+  nextLeague,
   builderCount,
   nextBuilderAt,
   buildSeconds,
@@ -58,6 +62,7 @@ export interface MeExtras {
   units: OwnedUnit[];
   layout: Layout;
   builds: Build[];
+  stars: { stars: number; claimed: boolean };
 }
 
 export function levelOf(p: PlayerRow, type: BuildingType): number {
@@ -108,6 +113,13 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
     power: combinePower(modBonuses(extras.mods), extras.units, forkAttackPct(p.forks ?? 0)),
     layout: { ...extras.layout, max: maxPieces(p.walls_lvl, p.turrets_lvl), bonus: layoutBonus(extras.layout) },
     units: extras.units.map((u) => ({ ...u, ...UNITS[u.kind], next: unitLevelCost(u.level), form: unitForm(u.level), formName: unitFormName(u.kind, u.level) })),
+    starBonus: { stars: extras.stars.stars, goal: STAR_BONUS_GOAL, claimed: extras.stars.claimed, reward: starBonusReward(p.node_core_lvl) },
+    league: (() => {
+      const t = p.trophies ?? 0;
+      const l = leagueOf(t);
+      const nx = nextLeague(t);
+      return { trophies: t, id: l.id, name: l.name, bonusPct: l.bonusPct, next: nx ? { name: nx.name, min: nx.min } : null };
+    })(),
     builders: { total: builderCount(p.node_core_lvl), busy: extras.builds.length, nextAt: nextBuilderAt(p.node_core_lvl), builds: extras.builds },
     fork: { forks: p.forks ?? 0, badge: forkBadge(p.forks ?? 0), can: canFork(p.node_core_lvl, p.forks ?? 0), unlockAt: FORK_UNLOCK_NODE_CORE, max: MAX_FORKS, coreBp: forkCoreBp(p.forks ?? 0), attackPct: forkAttackPct(p.forks ?? 0) },
     player: {
