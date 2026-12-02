@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { WANTED_SIGNAL_POINTS, wantedBounty } from '../../src/game';
+import { WANTED_SIGNAL_POINTS, seasonEndMs, seasonIndex, seasonStartMs, wantedBounty } from '../../src/game';
 import { type LocalApi, startLocalApi } from '../support/local-api';
 
 let api: LocalApi;
@@ -103,5 +103,39 @@ describe('rivals', () => {
     expect(raid.body.bounty).toBe(wantedBounty(1));
     const after = (await me.client.call<RR>('GET', '/api/rivals')).body;
     expect(after.you.rating).toBeGreaterThanOrEqual(WANTED_SIGNAL_POINTS);
+  });
+
+  it('a season ranks players on Signal Rating and the finish is written once with its base look', async () => {
+    const { me, others } = await sector(1);
+    const r = (await me.client.call<RR & { season: { number: number; ladder: { id: string; seasonRating: number }[] } }>('GET', '/api/rivals')).body;
+    expect(r.season.number).toBeGreaterThanOrEqual(1);
+    expect(r.season.ladder).toHaveLength(2);
+    const { settleLastSeason } = await import('../../src/worker/seasons');
+    const s1 = seasonIndex(Date.UTC(2026, 11, 2));
+    // Season 1 is the first: during it there is nothing to settle.
+    expect(await settleLastSeason(api.db, me.id, [{ id: me.id, house: false }], seasonStartMs(s1) + 1)).toHaveLength(0);
+    // A won raid late in Season 1, then the first visit in Season 2.
+    const period = (await api.db.prepare('SELECT period_id FROM players WHERE id = ?').bind(me.id).first<{ period_id: string }>())!.period_id;
+    await api.db
+      .prepare(
+        `INSERT INTO raids (id, attacker_id, defender_id, stance, revenge, revenge_for_raid_id, idempotency_key, period_id,
+           attack, defense, winner, loot_core, loot_pulse, defense_reward_core, defender_shield_ends_at, created_at)
+         VALUES (?, ?, ?, 'strike', 0, NULL, ?, ?, 300, 50, 'attacker', 10, 0, 0, 0, ?)`,
+      )
+      .bind(`season-${key()}`, me.id, others[0], key(), period, seasonEndMs(s1) - 60_000)
+      .run();
+    const nodes = [
+      { id: me.id, house: false },
+      { id: others[0]!, house: false },
+    ];
+    const inS2 = seasonStartMs(s1 + 1) + 1;
+    await api.db.batch(await settleLastSeason(api.db, me.id, nodes, inS2));
+    const row = await api.db.prepare('SELECT rank, rating FROM season_results WHERE player_id = ?').bind(me.id).first<{ rank: number; rating: number }>();
+    expect(row?.rank).toBe(1);
+    expect(row?.rating).toBeGreaterThan(0);
+    const skin = await api.db.prepare("SELECT 1 AS x FROM cosmetics WHERE player_id = ? AND skin_id = 'season_crown'").bind(me.id).first();
+    expect(skin).not.toBeNull();
+    // Written once.
+    expect(await settleLastSeason(api.db, me.id, nodes, inS2)).toHaveLength(0);
   });
 });

@@ -22,6 +22,10 @@ import {
   weekStartMs,
   weekTitle,
   crewRaidKept,
+  seasonEndMs,
+  seasonIndex,
+  seasonNumber,
+  seasonStartMs,
   wantedBounty,
 } from '../../game';
 import { loadLive } from '../common';
@@ -32,6 +36,7 @@ import { loadLayoutPct, loadPower } from '../power';
 import { placedFor } from './bases';
 import { loadStars } from './campaign';
 import { findWanted } from '../wanted';
+import { ratingsBetween, seasonRanks, seasonTitle, settleLastSeason } from '../seasons';
 
 export const rivals = new Hono<AppEnv>();
 
@@ -100,6 +105,18 @@ rivals.get('/rivals', async (c) => {
     winner: r.winner,
     revenge: r.revenge === 1,
   }));
+  const season = seasonIndex(now);
+  const [seasonRatings, lastSeason] = await Promise.all([
+    ratingsBetween(db, ids, seasonStartMs(season), now + 1),
+    db
+      .prepare('SELECT season, rank, rating FROM season_results WHERE player_id = ? ORDER BY season DESC LIMIT 1')
+      .bind(live.id)
+      .first<{ season: number; rank: number; rating: number }>(),
+  ]);
+  const seasonRankOf = seasonRanks(
+    all.map((a) => ({ id: a.base.id, house: a.base.is_bot === 1 })),
+    seasonRatings,
+  );
   const myStrength = strengths[0]!;
   const w = buildWorld();
   const nodes = all.map(({ base: b, plot }, i) => {
@@ -118,6 +135,8 @@ rivals.get('/rivals', async (c) => {
       defense: s.defense,
       rating: signalRating(records, b.id, zapsOf.get(b.id) ?? 0, bountiesOf.get(b.id) ?? 0),
       wanted: wanted?.id === b.id,
+      seasonRating: seasonRatings.get(b.id) ?? 0,
+      seasonRank: seasonRankOf.get(b.id) ?? null,
       winsThisWeek: raids.results.filter((r) => r.attacker_id === b.id && r.winner === 'attacker').length,
       zapsThisWeek: zapsOf.get(b.id) ?? 0,
       raidedYouThisWeek: raidedYou.length,
@@ -156,6 +175,14 @@ rivals.get('/rivals', async (c) => {
     ladder,
     nemesis: nemesis ?? null,
     wanted: nodes.find((nd) => nd.wanted) ?? null,
+    season: {
+      number: seasonNumber(season),
+      endsAt: seasonEndMs(season),
+      ladder: [...nodes].sort((a, b) => b.seasonRating - a.seasonRating || b.strength - a.strength),
+      lastResult: lastSeason
+        ? { number: seasonNumber(lastSeason.season), rank: lastSeason.rank, rating: lastSeason.rating, title: seasonTitle(lastSeason.rank) }
+        : null,
+    },
     wantedBounty: wantedBounty(live.node_core_lvl),
   });
 });
@@ -168,6 +195,15 @@ rivals.post('/rivals/sync', async (c) => {
   const db = c.env.DB;
   const now = c.var.now;
   const { row, live } = await loadLive(c, true);
+  // Seasons: write your finish for the season that just ended (once) and unlock its base looks.
+  const neighbours = await placedFor(db, live);
+  const settle = await settleLastSeason(
+    db,
+    live.id,
+    [{ id: live.id, house: false }, ...neighbours.map((p) => ({ id: p.base.id, house: p.base.is_bot === 1 }))],
+    now,
+  );
+  if (settle.length) await db.batch(settle);
   const saved = await db.prepare('SELECT slot FROM rival_sync WHERE player_id = ?').bind(live.id).first<{ slot: number }>();
   if (!saved) {
     await db.prepare('INSERT OR IGNORE INTO rival_sync (player_id, slot) VALUES (?, ?)').bind(live.id, rivalSlot(now)).run();
@@ -176,7 +212,7 @@ rivals.post('/rivals/sync', async (c) => {
   const { raids: plans, synced } = dueRivalRaids(live.id, saved.slot, now);
   if (synced === saved.slot) return c.json({ ok: true, raids: 0 });
   const mark = db.prepare('UPDATE rival_sync SET slot = ? WHERE player_id = ? AND slot = ?').bind(synced, live.id, saved.slot);
-  const near = plans.length ? await placedFor(db, live) : [];
+  const near = plans.length ? neighbours : [];
   const crews = near.filter((p) => p.base.is_bot === 1).map((p) => p.base);
   // Crews step back as real players move in: fewer crew raids, none at 10 real neighbours.
   const realNeighbours = near.filter((p) => p.base.is_bot !== 1).length;

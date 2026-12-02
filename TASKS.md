@@ -221,3 +221,8 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O21.1 Rival crews step back as real players move in (`crewRaidKept`): each real neighbour drops about a tenth of crew raids, none at 10 or more.
 - [x] O21.2 Weekly titles go to players only; crews stay on the board to chase.
 - [x] O21.3 Explore anti-cheat: the server remembers where it last saw you (`world_pos`, migration `0014_world_pos.sql`) and refuses a shard, stray or EMP pickup you could not have walked to in time (half walking speed, 1 s slack). A hunter catch puts you back at the start.
+
+## v2 Overhaul step 22 — Free seasons
+
+- [x] O22.1 Seasons (`src/game/seasons.ts`): back-to-back 4-week seasons (Season 1 holds 2 Dec 2026). Season rating = Signal Rating over the season. Rivals gets a "Season N" tab with an "on track" title for the top 3 players.
+- [x] O22.2 When a season ends, your first sync writes your finish once (`season_results`, migration `0015_seasons.sql`, `src/worker/seasons.ts`): top 3 players nearby keep a season title and unlock base looks (Signal Halo for the top 3, Prime Crown for #1). A "Season N is over" card shows your result. Titles and looks only, no prizes; `SEASON_PASS_ENABLED` stays false.

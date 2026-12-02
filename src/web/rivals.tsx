@@ -1,5 +1,5 @@
 // Rivals: who is near you, who to chase, and this week's Signal Rating board (titles only, no prizes).
-import { WANTED_SIGNAL_POINTS } from '../game';
+import { SEASON_TITLES, WANTED_SIGNAL_POINTS } from '../game';
 import { useEffect, useState } from 'react';
 import { api, type RivalNode, type RivalsResponse } from './api';
 import { duration, n } from './format';
@@ -116,6 +116,51 @@ export function WantedCard({ data }: { data: RivalsResponse }) {
   );
 }
 
+/** Your finish in the season that just ended. Shown until you close it. */
+function SeasonResult({ data }: { data: RivalsResponse }) {
+  const r = data.season.lastResult;
+  const key = r ? `nodehold.seasonSeen.${r.number}` : '';
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return !r || localStorage.getItem(key) === '1';
+    } catch {
+      return false;
+    }
+  });
+  if (!r || hidden) return null;
+  const close = () => {
+    setHidden(true);
+    try {
+      localStorage.setItem(key, '1');
+    } catch {
+      /* private mode */
+    }
+  };
+  return (
+    <section className={`season-result${r.rank > 0 ? ' won' : ''}`} aria-label={`Season ${r.number} result`}>
+      <span className="wanted-kicker">Season {r.number} is over</span>
+      {r.title ? (
+        <>
+          <strong className="wanted-name">
+            #{r.rank} nearby: {r.title}
+          </strong>
+          <span className="small">
+            {n(r.rating)} Signal Rating. Your title stays with you, and you unlocked {r.rank === 1 ? 'the Prime Crown and Signal Halo base looks' : 'the Signal Halo base look'}{' '}
+            (Menu, then Skins).
+          </span>
+        </>
+      ) : (
+        <span className="small">
+          You finished with {n(r.rating)} Signal Rating. Season {data.season.number} has started fresh: everyone is back to zero, so this is your shot at the top 3.
+        </span>
+      )}
+      <button type="button" className="btn wide" onClick={close}>
+        On to Season {data.season.number}
+      </button>
+    </section>
+  );
+}
+
 /** Nemesis card for the Base screen (loads rivals on its own). */
 export function BaseNemesis() {
   const { me } = useGame();
@@ -135,7 +180,7 @@ export function BaseNemesis() {
 export function Rivals() {
   const { me, go, serverNow } = useGame();
   const [data, setData] = useState<RivalsResponse | null>(null);
-  const [tab, setTab] = useState<'strength' | 'week'>('strength');
+  const [tab, setTab] = useState<'strength' | 'week' | 'season'>('strength');
   const [all, setAll] = useState(false);
 
   useEffect(() => {
@@ -154,12 +199,15 @@ export function Rivals() {
   const rows: (RivalNode & { rank: number; title?: string | null })[] =
     tab === 'strength'
       ? data.byStrength.map((x, i) => ({ ...x, rank: i + 1 }))
-      : data.ladder.map((x) => ({ ...x, rank: x.weekRank }));
+      : tab === 'season'
+        ? data.season.ladder.map((x, i) => ({ ...x, rank: i + 1, title: x.seasonRank !== null && x.seasonRank <= 3 ? `on track: ${SEASON_TITLES[x.seasonRank - 1]}` : null }))
+        : data.ladder.map((x) => ({ ...x, rank: x.weekRank }));
   const youIdx = rows.findIndex((x) => x.isYou);
   const shown = all ? rows : rows.filter((_, i) => i < 5 || Math.abs(i - youIdx) <= 1);
 
   return (
     <section className="rivals" aria-label="Rivals">
+      <SeasonResult data={data} />
       <NemesisCard data={data} />
       <WantedCard data={data} />
       <div className="rv-you">
@@ -189,7 +237,16 @@ export function Rivals() {
         <button type="button" role="tab" aria-selected={tab === 'week'} className={tab === 'week' ? 'on' : ''} onClick={() => setTab('week')}>
           This week
         </button>
+        <button type="button" role="tab" aria-selected={tab === 'season'} className={tab === 'season' ? 'on' : ''} onClick={() => setTab('season')}>
+          Season {data.season.number}
+        </button>
       </div>
+      {tab === 'season' && (
+        <p className="muted small">
+          Season {data.season.number} adds up your Signal Rating over 4 weeks. When it ends, the top 3 players nearby keep a season title for good, and get a base look
+          (Signal Halo for the top 3, Prime Crown for #1). Then a fresh season starts. Ends in {resetIn(Math.max(0, data.season.endsAt - serverNow()))}.
+        </p>
+      )}
       {tab === 'week' && (
         <p className="muted small">
           Win raids (more stars, more rating), hold off raiders, take revenge, beat the Wanted node, and zap Glitch Hunters with an EMP in Explore. Top 3 nearby earn a title for the week. Resets in{' '}
@@ -207,7 +264,7 @@ export function Rivals() {
               {x.house && !x.isYou && <span className="rv-crew">crew</span>}
               {x.raidedYouThisWeek > 0 && !x.isYou && <span className="muted small"> · raided you {x.raidedYouThisWeek}×</span>}
             </span>
-            <span className="rv-val">{tab === 'strength' ? n(x.strength) : n(x.rating ?? 0)}</span>
+            <span className="rv-val">{tab === 'strength' ? n(x.strength) : tab === 'season' ? n(x.seasonRating) : n(x.rating ?? 0)}</span>
             <Tag x={x} />
             {!x.isYou && x.at && !x.locked ? (
               <button type="button" className="btn small-btn" onClick={() => walk(x)} aria-label={`Walk to ${x.name}`}>

@@ -16,6 +16,8 @@ export const SKINS: readonly SkinDef[] = [
   { id: 'obsidian', name: 'Obsidian', unlock: 'Upgrade Node Core to level 5.' },
   { id: 'bastion', name: 'Bastion', unlock: 'Win your first defense.' },
   { id: 'comet', name: 'Comet', unlock: 'Win your first raid.' },
+  { id: 'season_halo', name: 'Signal Halo', unlock: 'Finish a season in the top 3 nearby.' },
+  { id: 'season_crown', name: 'Prime Crown', unlock: 'Finish a season #1 nearby.' },
 ];
 
 export interface UnlockFacts {
