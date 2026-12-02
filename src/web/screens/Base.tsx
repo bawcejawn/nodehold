@@ -15,6 +15,7 @@ import { LoopCard } from '../loop';
 import { BaseScene } from '../basescene';
 import { EventBanner } from '../events';
 import { BaseNemesis } from '../rivals';
+import { HardForkCard } from '../fork';
 
 
 /** Core waiting at the Generator. Tap it to bank it with a burst of orbs. */
@@ -244,6 +245,7 @@ export function BaseScreen() {
       <NodePower onPick={() => window.dispatchEvent(new Event('nodehold:mods'))} />
       <Squad />
       <LayoutEditor />
+      {!guiding && <HardForkCard />}
       {building && data && (
         <Sheet title={`${building.name} · level ${building.level}`} onClose={() => setSelected(null)}>
           <p>Now: {building.effect}</p>

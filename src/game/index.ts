@@ -17,6 +17,7 @@ export * from './layout';
 export * from './strength';
 export * from './rivals';
 export * from './seasons';
+export * from './fork';
 export * from './collection';
 export * from './events';
 export * from './unlocks';

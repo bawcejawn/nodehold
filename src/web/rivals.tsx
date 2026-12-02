@@ -260,6 +260,7 @@ export function Rivals() {
             <span className="rv-name">
               {x.name}
               {x.title && <span className="rv-title">{x.title}</span>}
+              {x.forkBadge && <span className="rv-badge rv-fork">{x.forkBadge}</span>}
               {x.badge && <span className="rv-badge">{x.badge}</span>}
               {x.house && !x.isYou && <span className="rv-crew">crew</span>}
               {x.raidedYouThisWeek > 0 && !x.isYou && <span className="muted small"> · raided you {x.raidedYouThisWeek}×</span>}
