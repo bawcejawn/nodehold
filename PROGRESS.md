@@ -85,3 +85,7 @@ Check: pass (lint, typecheck, 174 tests, raid smoke). In the practice build, tap
 What changed: `src/game/layout.ts`, `src/web/layout.tsx`, layout loading in `src/worker/power.ts`, `POST /api/layout` in `routes/base.ts`, layout in raid defense and intel in `routes/world.ts`, migration `0009_layouts.sql`. The raid smoke test gives its defenders an empty layout so the worked examples keep their exact numbers.
 Check: pass (lint, typecheck, 183 tests, raid smoke). In the practice build, moved all pieces to the west lane and saved: +6% vs Strike, +0% vs Siege.
 Deploy note: `npx wrangler d1 migrations apply nodehold --remote` covers 0009 too.
+
+## 2026-12-02 — v2 overhaul step 8: clear core loop (O8.1–O8.4)
+What changed: `src/game/strength.ts`, `src/web/loop.tsx` (Strength stat, sound button, loop card), top bar, Base order, goal bar hidden during the guide. No server change, no migration.
+Check: pass (lint, typecheck, 186 tests, raid smoke). In the practice build Strength went 249 to 352 after upgrading Node Core and Raid Camp, and the speaker button muted sound.

@@ -112,6 +112,7 @@ export function Coach() {
   const finish = () => {
     writeCoachDone();
     setTick((t) => t + 1);
+    window.dispatchEvent(new Event('nodehold:world'));
   };
   return (
     <section className="coach" aria-label="Getting started">

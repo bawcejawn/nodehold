@@ -11,6 +11,7 @@ import { useGame } from '../game';
 import { ModList, NodePower } from '../mods';
 import { Squad } from '../squad';
 import { LayoutEditor } from '../layout';
+import { LoopCard } from '../loop';
 
 // Node Core in the middle, the others around it.
 const LAYOUT: (BuildingType | null)[] = [
@@ -140,9 +141,10 @@ export function BaseScreen() {
 
   return (
     <>
+      <LoopCard />
       <TonightStrip />
       {p && (
-        <section className={`vault-meter${full ? ' full' : ''}`} aria-label="Vault">
+        <section id="vault" className={`vault-meter${full ? ' full' : ''}`} aria-label="Vault">
           <div className="vault-row">
             <strong>Vault</strong>
             <span>
@@ -166,9 +168,6 @@ export function BaseScreen() {
         </section>
       )}
       <h1 className="screen-title">Your base</h1>
-      <NodePower onPick={() => window.dispatchEvent(new Event('nodehold:mods'))} />
-      <Squad />
-      <LayoutEditor />
       {hint && !coach && (
         <button type="button" className="hint" onClick={() => setSelected(hint.type)}>
           <span className="hint-label">Suggested next</span>
@@ -182,7 +181,7 @@ export function BaseScreen() {
         <p className="muted">Loading…</p>
       ) : (
         <>
-          <div className="yard" role="list" aria-label="Buildings">
+          <div id="yard" className="yard" role="list" aria-label="Buildings">
             {LAYOUT.map((type, i) => {
               if (!type) return <div key={`empty-${i}`} className="yard-empty" aria-hidden="true" />;
               const b = data.buildings.find((x) => x.type === type)!;
@@ -209,6 +208,9 @@ export function BaseScreen() {
           <MissionsCard />
         </>
       )}
+      <NodePower onPick={() => window.dispatchEvent(new Event('nodehold:mods'))} />
+      <Squad />
+      <LayoutEditor />
       {building && data && (
         <Sheet title={`${building.name} · level ${building.level}`} onClose={() => setSelected(null)}>
           <p>Now: {building.effect}</p>

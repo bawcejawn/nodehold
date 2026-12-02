@@ -131,3 +131,10 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O7.1 A 7×7 layout grid around the core (`src/game/layout.ts`). Walls give 2 pieces per level, Turrets 1 per level. Strike attacks from the west, Siege from the south, Swarm from every side. Walls in a lane and Turrets beside it add up to +15% defense against that stance.
 - [x] O7.2 Every base starts with a balanced layout. `POST /api/layout` saves your own (migration 0009). Raids, map intel and raid previews use the defender's layout for the chosen stance. Computer outposts get no layout bonus.
 - [x] O7.3 Layout editor on Base: tap to place Walls and Turrets, live bonus per stance, Balanced reset, Save.
+
+## v2 Overhaul step 8 — Make the core loop clear
+
+- [x] O8.1 Speaker button in the top bar turns sound on or off (kept in sync with the Menu toggle).
+- [x] O8.2 One Strength number (`src/game/strength.ts`): best attack plus defense with mods, units and layout, divided by 10. Shown first in the top bar; it pops "+N Strength" when it rises.
+- [x] O8.3 Loop card at the top of Base: grow Core, get stronger, win more Core, hold your base, each with live numbers and a button. Buildings now come before bonuses, squad and layout on Base.
+- [x] O8.4 The next-goal bar hides while the getting-started guide shows, so there is only one pointer at a time.

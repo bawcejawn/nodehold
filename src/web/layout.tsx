@@ -80,7 +80,7 @@ export function LayoutEditor() {
   }
 
   return (
-    <section className="layout-card" aria-label="Base layout">
+    <section id="layout" className="layout-card" aria-label="Base layout">
       <h2>Base layout</h2>
       <p className="muted small">Strike raids hit from the west, Siege from the south, Swarm from every side. Walls in a lane and Turrets beside it add defense, up to +{LAYOUT_MAX_PCT}% per side.</p>
       <div className="layout-wrap">

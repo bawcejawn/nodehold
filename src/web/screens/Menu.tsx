@@ -140,6 +140,7 @@ function SoundToggle() {
       onClick={() => {
         setMuted(!off);
         setOff(!off);
+        window.dispatchEvent(new Event('nodehold:sound'));
         if (off) play('tap');
       }}
     >
