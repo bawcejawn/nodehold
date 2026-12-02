@@ -1,5 +1,6 @@
 // The goal bar: one tap to the best next thing to do.
 import { useEffect, useState } from 'react';
+import { useCoachStep } from './coach';
 import { BUILDING_NAMES, MAX_LEVEL, type Point, buildWorld, nextGoal, suggestUpgrade, upgradeCost, zoneOf } from '../game';
 import type { DefenseMix, UnitKind } from '../game';
 import { api } from './api';
@@ -53,7 +54,10 @@ export function GoalBar() {
       live = false;
     };
   }, [revision, screen, tick]);
+  const coach = useCoachStep();
   if (!me) return null;
+  // While the getting-started guide shows, it is the one goal. Two pointers at once is confusing.
+  if (coach && screen !== 'world') return null;
 
   const p = me.player;
   const open = camp?.openGates ?? 0;

@@ -85,7 +85,7 @@ export function NodePower({ onPick }: { onPick: () => void }) {
   const pending = me.mods.pending.length;
   return (
     <div className="node-power">
-      <h2 className="np-title">Node power</h2>
+      <h2 className="np-title">Bonuses</h2>
       <div className="np-row">
         <span>
           Attack <strong>+{b.attackPct.strike}% / +{b.attackPct.siege}% / +{b.attackPct.swarm}%</strong>

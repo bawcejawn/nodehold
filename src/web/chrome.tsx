@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { SoundButton, StrengthStat } from './loop';
 import { HOW_IT_WORKS, SMALL_PRINT } from './copy';
 import { duration, easternTime, n } from './format';
 import { useCoachStep } from './coach';
@@ -23,13 +24,15 @@ export function TopBar() {
           {me.rank.pending.length > 0 && <span className="rank-dot" aria-hidden="true" />}
         </button>{' '}
         {p.name}
+        <SoundButton />
       </div>
       <dl className="topbar-stats">
+        <StrengthStat />
         <div className="stat" title="Core" id="stat-core">
           <dt>Core</dt>
           <dd aria-live="off">{n(liveCore)}</dd>
         </div>
-        <div className="stat" title="Pulse">
+        <div className="stat stat-pulse" title="Pulse">
           <dt>Pulse</dt>
           <dd>{n(livePulse)}</dd>
         </div>
