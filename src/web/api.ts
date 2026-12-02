@@ -87,6 +87,8 @@ export interface MeResponse {
     copies: number;
     equipped: boolean;
     next: { copies: number; core: number } | null;
+    form: number;
+    formName: string;
   }[];
   rank: { rank: number; pending: number[]; pendingCore: number; pendingPulse: number; nextReward: number };
   player: {

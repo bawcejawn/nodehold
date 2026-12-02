@@ -20,11 +20,12 @@ export function Squad() {
     setBusy(kind);
     const at = centerOf(e.currentTarget);
     try {
-      await api('POST', `/units/${kind}/level`, { revision: me?.player.revision });
-      play('upgrade');
-      buzz(30);
-      fx.burst(at.x, at.y, '#ffd479', 18);
-      fx.float(at.x, at.y - 24, 'Level up!', '#ffd479');
+      const r = await api<{ evolved: string | null }>('POST', `/units/${kind}/level`, { revision: me?.player.revision });
+      play(r.evolved ? 'rank' : 'upgrade');
+      buzz(r.evolved ? 60 : 30);
+      fx.burst(at.x, at.y, '#ffd479', r.evolved ? 32 : 18);
+      fx.float(at.x, at.y - 24, r.evolved ? `Evolved into ${r.evolved}!` : 'Level up!', '#ffd479');
+      if (r.evolved) say(`Your unit evolved into ${r.evolved}!`);
     } catch (err) {
       say(err instanceof Error ? err.message : 'Could not level up.');
     } finally {
@@ -61,15 +62,17 @@ export function Squad() {
         <div className="squad-list">
           {units.map((u) => (
             <div key={u.kind} className={`unit-row${u.equipped ? ' in-squad' : ''}`}>
-              <UnitArt kind={u.kind} />
+              <UnitArt kind={u.kind} form={u.form} />
               <div>
                 <strong>
-                  {u.name} · Lv {u.level}
+                  {u.formName} · Lv {u.level}
+                  {u.form > 0 && <span className={`form-tag f${u.form}`}>Form {u.form + 1}</span>}
                 </strong>
                 <span className="small muted">{u.text}</span>
                 <span className="small">
                   {u.role === 'raider' ? 'Raider' : 'Defender'}
                   {u.next ? ` · copies ${u.copies}/${u.next.copies}` : ' · top level'}
+                  {u.level < 3 ? ' · new form at Lv 3' : u.level < 5 ? ' · final form at Lv 5' : ''}
                 </span>
               </div>
               <div className="unit-actions">

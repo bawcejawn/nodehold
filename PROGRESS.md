@@ -113,3 +113,7 @@ Check: pass (lint, typecheck, 211 tests, raid smoke). In the practice build this
 ## 2026-12-02 — v2 overhaul step 14: building milestones and unlock track (O14.1–O14.3)
 What changed: `src/game/unlocks.ts`, milestone bonus in `POST /api/buildings/:type/upgrade`, "Coming up" track and next-level unlocks on the Base screen, milestone burst after an upgrade. No migration.
 Check: pass (lint, typecheck, 215 tests, raid smoke). In the practice build "Coming up" listed Walls 2, Turrets 2 and Node Core 3, and the Walls sheet listed its next-level unlocks.
+
+## 2026-12-02 — v2 overhaul step 15: unit forms (O15.1–O15.2)
+What changed: `UNIT_FORMS`, `unitForm`, `unitFormName` in `src/game/units.ts`; `form`/`formName` in the `/api/me` units; `evolved` on unit level-up; form layers in `UnitArt`; Squad and Node Index show forms. No migration.
+Check: pass (lint, typecheck, 217 tests, raid smoke). In the practice build a Mite Swarm levelled to 3 and evolved into Hive Cluster.

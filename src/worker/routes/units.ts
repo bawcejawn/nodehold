@@ -1,6 +1,6 @@
 // Your units: level them up with copies and Core, and pick who is in your squad.
 import { Hono } from 'hono';
-import { SQUAD_SLOTS, UNITS, isUnitKind, unitLevelCost } from '../../game';
+import { SQUAD_SLOTS, UNITS, UNIT_FORM_LEVELS, isUnitKind, unitFormName, unitLevelCost } from '../../game';
 import { ApiError, checkRevision, loadLive, readJson } from '../common';
 import type { AppEnv } from '../env';
 import { StaleRevisionError, guardStatement, runGuardedBatch, updatePlayerStatement } from '../player';
@@ -36,7 +36,9 @@ units.post('/units/:kind/level', async (c) => {
     if (err instanceof StaleRevisionError) throw new ApiError(409, 'stale', 'That changed in another tab. Please try again.');
     throw err;
   }
-  return c.json({ ok: true, kind, level: owned.level + 1, spentCore: cost.core, revision: row.revision + 1 });
+  const level = owned.level + 1;
+  const evolved = (UNIT_FORM_LEVELS as readonly number[]).includes(level) ? unitFormName(kind, level) : null;
+  return c.json({ ok: true, kind, level, evolved, spentCore: cost.core, revision: row.revision + 1 });
 });
 
 /** POST /api/units/:kind/equip { equipped }: put a unit in or out of your squad (3 raiders, 3 defenders). */

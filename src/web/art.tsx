@@ -419,17 +419,40 @@ const UNIT_ART: Record<UnitKindName, ReactElement> = {
 };
 
 /** An original creature-bot for each unit kind. */
-export function UnitArt({ kind, big = false, prime = false, unfound = false }: { kind: UnitKindName; big?: boolean; prime?: boolean; unfound?: boolean }) {
+export function UnitArt({
+  kind,
+  big = false,
+  prime = false,
+  unfound = false,
+  form = 0,
+}: {
+  kind: UnitKindName;
+  big?: boolean;
+  prime?: boolean;
+  unfound?: boolean;
+  /** 0, 1 or 2: the unit's form (levels 3 and 5 change it). */
+  form?: number;
+}) {
   return (
     <svg
       viewBox="0 0 40 40"
       width={big ? 72 : 40}
       height={big ? 72 : 40}
       aria-hidden="true"
-      className={`unit-art unit-${kind}${prime ? ' prime' : ''}${unfound ? ' unfound' : ''}`}
+      className={`unit-art unit-${kind} form-${form}${prime ? ' prime' : ''}${unfound ? ' unfound' : ''}`}
     >
+      {form >= 1 && !unfound && <circle cx="20" cy="20" r="17" className="u-aura" />}
+      {form >= 2 && !unfound && (
+        <g className="u-orbit">
+          <circle cx="20" cy="3" r="2" />
+          <circle cx="35" cy="28" r="2" />
+          <circle cx="5" cy="28" r="2" />
+        </g>
+      )}
       <ellipse cx="20" cy="36" rx="11" ry="3" className="shadow" />
       {UNIT_ART[kind]}
+      {form >= 1 && !unfound && <path d="M14 8l3 3 3-4 3 4 3-3" className="u-crest" />}
+      {form >= 2 && !unfound && <path d="M13 6.5l2.5 4h9l2.5-4-4.5 2-2.5-4-2.5 4z" className="u-crown" />}
     </svg>
   );
 }

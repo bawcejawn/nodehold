@@ -2,6 +2,8 @@ import {
   BUILDING_NAMES,
   BUILDING_TYPES,
   OVERCLOCK_COOLDOWN_MS,
+  unitForm,
+  unitFormName,
   periodDay,
   withEventBonus,
   worldEventInfo,
@@ -94,7 +96,7 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
     },
     power: combinePower(modBonuses(extras.mods), extras.units),
     layout: { ...extras.layout, max: maxPieces(p.walls_lvl, p.turrets_lvl), bonus: layoutBonus(extras.layout) },
-    units: extras.units.map((u) => ({ ...u, ...UNITS[u.kind], next: unitLevelCost(u.level) })),
+    units: extras.units.map((u) => ({ ...u, ...UNITS[u.kind], next: unitLevelCost(u.level), form: unitForm(u.level), formName: unitFormName(u.kind, u.level) })),
     player: {
       id: p.id,
       name: p.display_name,

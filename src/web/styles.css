@@ -792,3 +792,16 @@ body.shake .app { animation: shake 0.4s; }
 .ut-cost.ok { color: var(--core, #f2b84b); }
 .unlock-list { margin: 0 0 10px; padding-left: 18px; }
 .unlock-list li.ms { color: #ffd479; font-weight: 700; }
+
+/* Unit forms (levels 3 and 5) */
+.unit-art .u-aura { fill: rgba(127, 245, 214, 0.08); stroke: #7ff5d6; stroke-width: 1; stroke-dasharray: 3 3; }
+.unit-art.form-2 .u-aura { fill: rgba(255, 212, 121, 0.1); stroke: #ffd479; stroke-dasharray: none; }
+.unit-art .u-crest { fill: none; stroke: #7ff5d6; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.unit-art.form-2 .u-crest { display: none; }
+.unit-art .u-crown { fill: #ffd479; stroke: #fff3c4; stroke-width: 0.6; }
+.unit-art .u-orbit circle { fill: #ffd479; }
+.unit-art .u-orbit { transform-origin: 20px 20px; animation: orbit 6s linear infinite; }
+@keyframes orbit { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .unit-art .u-orbit { animation: none; } }
+.form-tag { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 6px; font-size: 0.68rem; font-weight: 700; color: #7ff5d6; border: 1px solid #7ff5d6; }
+.form-tag.f2 { color: #ffd479; border-color: #ffd479; }

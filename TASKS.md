@@ -177,3 +177,8 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O14.1 Building milestones (`src/game/unlocks.ts`): the first time any building reaches level 4 it pays +400 Core and +3 Pulse; level 8 pays +5,000 Core and +15 Pulse. Paid in the upgrade itself (fits the Vault) and recorded in `milestones` as `bm:<building>:<level>`. No migration.
 - [x] O14.2 `levelUnlocks`: what a level opens (milestone, new mod, layout pieces, Node Core cap, new look at 3 and 6). Shown in each building's sheet.
 - [x] O14.3 "Coming up" on Base: the next three upgrades that open something, cheapest first, always keeping the nearest milestone in view. Tap one to open its building.
+
+## v2 Overhaul step 15 — Unit forms
+
+- [x] O15.1 Every unit changes form at level 3 and level 5: a new name (for example Spark Dart → Arc Lance → Storm Comet) and a new look (a crest and aura, then a crown and orbiting sparks). Looks only; power still comes from level.
+- [x] O15.2 Squad shows the form name, a Form tag and when the next form comes; levelling into a new form plays an "Evolved into …" burst. The Node Index shows your units in their current form. `POST /api/units/:kind/level` returns `evolved`.
