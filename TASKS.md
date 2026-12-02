@@ -145,3 +145,10 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O9.2 `GET /api/world/bases` lists them with their defense and a win hint per stance; `POST /api/world/bases/:id/visit` counts for the "walk up to bases" mission. Raids now need the target in your Wastes and its zone open (the scout range check is gone).
 - [x] O9.3 Bases in Explore: outposts gold, players teal, ★ beatable, ⚔ raided you (revenge), shield bubble, dimmed when locked or still growing. Walk into one to open the raid sheet and watch the battle.
 - [x] O9.4 The isometric raid map and its nav tab are retired. Guide, goal bar, loop card, reports and help text point to Explore. Mission "Walk your scout 6 tiles" is now "Pick up 2 data shards".
+
+## v2 Overhaul step 10 — A base you can see grow
+
+- [x] O10.1 Base scene (`src/web/basescene.tsx`): a top-down base with the Node Core in the middle, your Walls and Turrets where your layout puts them, and the other buildings around the edge. Each building changes look at levels 3 and 6. Tap a building to upgrade it; ones you can afford glow.
+- [x] O10.2 Defense replays play on your own base: raiders come in from their stance's side (Strike west, Siege south, Swarm all around), your turrets fire and the walls they hit break (`BASE_LANES` in `replay.ts`).
+- [x] O10.3 Welcome-back card after 20+ minutes away: Core waiting, raids on your base with Watch buttons, revenge, and what is new today. It shows before the mod picker and rank-up.
+- [x] O10.4 Practice tools: watch a pretend raid on your base (nothing saved).

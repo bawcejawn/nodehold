@@ -12,13 +12,8 @@ import { ModList, NodePower } from '../mods';
 import { Squad } from '../squad';
 import { LayoutEditor } from '../layout';
 import { LoopCard } from '../loop';
+import { BaseScene } from '../basescene';
 
-// Node Core in the middle, the others around it.
-const LAYOUT: (BuildingType | null)[] = [
-  'walls', 'raid_camp', 'turrets',
-  'generator', 'node_core', 'vault',
-  null, 'pulse_beacon', null,
-];
 
 /** Core waiting at the Generator. Tap it to bank it with a burst of orbs. */
 function CollectBubble() {
@@ -181,29 +176,24 @@ export function BaseScreen() {
         <p className="muted">Loading…</p>
       ) : (
         <>
-          <div id="yard" className="yard" role="list" aria-label="Buildings">
-            {LAYOUT.map((type, i) => {
-              if (!type) return <div key={`empty-${i}`} className="yard-empty" aria-hidden="true" />;
-              const b = data.buildings.find((x) => x.type === type)!;
-              return (
-                <button
-                  key={type}
-                  type="button"
-                  role="listitem"
-                  className={`tile tile-${type}${b.canUpgrade && liveCore >= (b.nextCost ?? Infinity) ? ' can' : ''}${coach?.building === type ? ' coach-target' : ''}`}
-                  onClick={() => setSelected(type)}
-                  aria-label={`${b.name}, level ${b.level}. ${b.effect}. Open upgrade.`}
-                >
-                  <span className="tile-icon" aria-hidden="true">
-                    <BuildingIcon type={type} />
-                  </span>
-                  {type === 'generator' && <CollectBubble />}
-                  <span className="tile-name">{b.name}</span>
-                  <span className="tile-level">Lv {b.level}</span>
-                  <span className="tile-effect">{b.effect}</span>
-                </button>
-              );
-            })}
+          <div id="yard">
+            <BaseScene
+              levels={data.player.levels}
+              layout={me?.layout ?? { walls: [], turrets: [] }}
+              ready={
+                new Set(
+                  data.buildings
+                    .filter((b) => (b.canUpgrade && liveCore >= (b.nextCost ?? Infinity)) || coach?.building === b.type)
+                    .map((b) => b.type),
+                )
+              }
+              onBuilding={(type) => {
+                play('tap');
+                setSelected(type);
+              }}
+              overlay={{ generator: <CollectBubble /> }}
+            />
+            <p className="muted small base-tip">Tap a building to upgrade it. Glowing ones are ready.</p>
           </div>
           <MissionsCard />
         </>

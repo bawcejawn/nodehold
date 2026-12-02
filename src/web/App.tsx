@@ -5,6 +5,7 @@ import { Coach } from './coach';
 import { FxLayer } from './fx';
 import { GoalBar } from './goal';
 import { ModPicker } from './mods';
+import { WelcomeBack } from './welcome';
 import { useGame } from './game';
 import { BaseScreen } from './screens/Base';
 import { FirstRun } from './screens/FirstRun';
@@ -21,6 +22,7 @@ export function App() {
   const lastPending = useRef<number | null>(null);
   const pending = me?.rank.pending.length ?? 0;
   const [modOpen, setModOpen] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
   const lastMods = useRef<number | null>(null);
   const modsPending = me?.mods.pending.length ?? 0;
 
@@ -80,8 +82,9 @@ export function App() {
       </main>
       <BottomNav />
       {showHowItWorks && <HowItWorks onClose={() => setShowHowItWorks(false)} />}
-      {modOpen && !showBoot && modsPending > 0 && <ModPicker onClose={() => setModOpen(false)} />}
-      {rankOpen && !showBoot && !(modOpen && modsPending > 0) && <RankUp onClose={() => setRankOpen(false)} />}
+      {modOpen && !showBoot && !welcomeOpen && modsPending > 0 && <ModPicker onClose={() => setModOpen(false)} />}
+      {rankOpen && !showBoot && !welcomeOpen && !(modOpen && modsPending > 0) && <RankUp onClose={() => setRankOpen(false)} />}
+      <WelcomeBack blocked={showBoot} onOpenChange={setWelcomeOpen} />
       {showBoot && <BootSequence onDone={hideBoot} />}
       <FxLayer />
       <Toast />

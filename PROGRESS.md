@@ -93,3 +93,7 @@ Check: pass (lint, typecheck, 186 tests, raid smoke). In the practice build Stre
 ## 2026-12-02 — v2 overhaul step 9: raids inside Explore (O9.1–O9.4)
 What changed: plots and `placeBases` in `src/game/world.ts`, `src/worker/routes/bases.ts`, raid placement check in `routes/world.ts`, `src/web/raid.tsx` (raid sheet moved out of the map), bases in `World.tsx`, map screen and `iso.tsx` removed. No migration.
 Check: pass (lint, typecheck, 193 tests, raid smoke). In the practice build, walked into Quiet Validator from Explore and won the raid (+120 Core, +5 Pulse) with the battle replay.
+
+## 2026-12-02 — v2 overhaul step 10: a base you can see grow (O10.1–O10.4)
+What changed: `src/web/basescene.tsx`, `src/web/welcome.tsx`, lane option in `buildReplay`, Base screen uses the scene instead of the tile grid, defense reports replay on your base, practice demo raids. No server change, no migration.
+Check: pass (lint, typecheck, tests, raid smoke). In the practice build: the base grew as buildings levelled, a Siege demo raid came from the south and broke the south walls, and the welcome-back card showed after a pretend 30-hour absence.

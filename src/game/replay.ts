@@ -80,7 +80,22 @@ export function wallArrival(u: ReplayUnit): number {
   return u.spawnAt + (FIELD.spawn - FIELD.wall) / u.speed;
 }
 
-export function buildReplay(input: { attack: number; defense: number; stance: Stance; breached: boolean; seed: string }): ReplayScript {
+/** Where attackers come from on a top-down base: Strike from the west, Siege from the south, Swarm from every side. */
+export const BASE_LANES: Record<Stance, { center: number; spread: number }> = {
+  strike: { center: Math.PI, spread: 0.9 },
+  siege: { center: Math.PI / 2, spread: 0.9 },
+  swarm: { center: Math.PI, spread: Math.PI * 2 * (11 / 12) },
+};
+
+export function buildReplay(input: {
+  attack: number;
+  defense: number;
+  stance: Stance;
+  breached: boolean;
+  seed: string;
+  /** Lane centre and spread in radians. Default: from the left, 1.1 wide. */
+  lane?: { center: number; spread: number };
+}): ReplayScript {
   const { attack, defense, stance, breached } = input;
   const rand = rng(`${input.seed}|${attack}|${defense}|${stance}`);
   const segs = Math.max(6, Math.min(12, Math.round(defense / 500)));
@@ -94,7 +109,7 @@ export function buildReplay(input: { attack: number; defense: number; stance: St
     units.push({
       id: i,
       kind: UNIT_KIND[stance],
-      angle: Math.PI + spread * 1.1 + (rand() - 0.5) * 0.12,
+      angle: (input.lane?.center ?? Math.PI) + spread * (input.lane?.spread ?? 1.1) + (rand() - 0.5) * 0.12,
       spawnAt: Math.round(i * (stance === 'swarm' ? 90 : 160) + rand() * 80),
       speed: UNIT_SPEED[stance] * (0.92 + rand() * 0.16),
       diesAt: null,
