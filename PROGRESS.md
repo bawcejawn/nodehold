@@ -89,3 +89,7 @@ Deploy note: `npx wrangler d1 migrations apply nodehold --remote` covers 0009 to
 ## 2026-12-02 — v2 overhaul step 8: clear core loop (O8.1–O8.4)
 What changed: `src/game/strength.ts`, `src/web/loop.tsx` (Strength stat, sound button, loop card), top bar, Base order, goal bar hidden during the guide. No server change, no migration.
 Check: pass (lint, typecheck, 186 tests, raid smoke). In the practice build Strength went 249 to 352 after upgrading Node Core and Raid Camp, and the speaker button muted sound.
+
+## 2026-12-02 — v2 overhaul step 9: raids inside Explore (O9.1–O9.4)
+What changed: plots and `placeBases` in `src/game/world.ts`, `src/worker/routes/bases.ts`, raid placement check in `routes/world.ts`, `src/web/raid.tsx` (raid sheet moved out of the map), bases in `World.tsx`, map screen and `iso.tsx` removed. No migration.
+Check: pass (lint, typecheck, 193 tests, raid smoke). In the practice build, walked into Quiet Validator from Explore and won the raid (+120 Core, +5 Pulse) with the battle replay.

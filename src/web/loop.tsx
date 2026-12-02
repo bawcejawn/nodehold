@@ -110,8 +110,8 @@ export function LoopCard() {
       n: 3,
       key: 'attack',
       title: 'Win more Core',
-      body: `Raid nearby bases (${p.raidsLeft} of 3 left today) and beat gyms in the Wastes. Attack ${n(s.attack)}.`,
-      action: { label: p.raidsLeft > 0 ? 'Raid' : 'Explore', run: () => go(p.raidsLeft > 0 ? 'map' : 'world') },
+      body: `Walk the Wastes: raid other bases (${p.raidsLeft} of 3 left today) and beat gyms. Attack ${n(s.attack)}.`,
+      action: { label: 'Explore', run: () => go('world') },
     },
     {
       n: 4,

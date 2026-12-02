@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { accrueCore, coreEarned, pulseEarned } from '../game';
 import { ApiFailure, api, type MeResponse } from './api';
 
-export type Screen = 'base' | 'world' | 'map' | 'reports' | 'pulse' | 'menu' | 'shop';
+export type Screen = 'base' | 'world' | 'reports' | 'pulse' | 'menu' | 'shop';
 
 interface GameState {
   me: MeResponse | null;

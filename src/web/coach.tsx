@@ -67,16 +67,16 @@ export function coachStep(me: MeResponse): CoachStep | null {
   if (!raided && c.scouted === 0)
     return {
       id: 'scout',
-      title: 'Scout a base',
-      body: 'Open the Map. Your scout is the gold drone. Tap a base to plan a walk next to it, then tap Walk. Arriving next to a base reveals its Walls and Turrets.',
-      screen: 'map',
+      title: 'Find a base to raid',
+      body: 'Open Explore. Other nodes\' bases stand beside the road. Outposts glow gold. Walk into one to see its Walls and Turrets.',
+      screen: 'world',
     };
   if (!raided)
     return {
       id: 'raid',
       title: 'Send your first raid',
-      body: 'Tap a base with a gold ring: it is in range. The bars show your attack for each stance. Pick the one marked ★ and send it.',
-      screen: 'map',
+      body: 'Walk into a base marked ★: you can beat it. The bars show your attack for each stance. Pick the one marked ★ and send it.',
+      screen: 'world',
     };
   if (me.unreadReports > 0)
     return {
@@ -88,7 +88,7 @@ export function coachStep(me: MeResponse): CoachStep | null {
   return {
     id: 'finish',
     title: 'You know the basics',
-    body: 'Your base keeps making Core while you are away. Each day you get new missions, 3 raids and 8 scout moves. They refill at the daily reset.',
+    body: 'Your base keeps making Core while you are away. Each day you get new missions, 3 raids, new shards and strays. They refill at the daily reset.',
     screen: 'base',
   };
 }
@@ -134,7 +134,7 @@ export function Coach() {
         )}
         {step.id !== 'drill' && step.id !== 'finish' && screen !== step.screen && (
           <button type="button" className="btn primary" onClick={() => go(step.screen)}>
-            Go to {step.screen === 'map' ? 'the Map' : step.screen === 'reports' ? 'Reports' : 'your base'}
+            Go to {step.screen === 'world' ? 'Explore' : step.screen === 'reports' ? 'Reports' : 'your base'}
           </button>
         )}
         {step.id === 'finish' && (

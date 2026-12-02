@@ -8,7 +8,6 @@ import { ModPicker } from './mods';
 import { useGame } from './game';
 import { BaseScreen } from './screens/Base';
 import { FirstRun } from './screens/FirstRun';
-import { MapScreen } from './screens/Map';
 import { WorldScreen } from './screens/World';
 import { MenuScreen } from './screens/Menu';
 import { PulseScreen } from './screens/Pulse';
@@ -74,7 +73,6 @@ export function App() {
         {screen !== 'world' && <Coach />}
         {screen === 'base' && <BaseScreen />}
         {screen === 'world' && <WorldScreen />}
-        {screen === 'map' && <MapScreen />}
         {screen === 'reports' && <ReportsScreen />}
         {screen === 'pulse' && <PulseScreen />}
         {screen === 'menu' && <MenuScreen />}

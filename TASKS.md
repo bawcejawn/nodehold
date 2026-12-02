@@ -138,3 +138,10 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O8.2 One Strength number (`src/game/strength.ts`): best attack plus defense with mods, units and layout, divided by 10. Shown first in the top bar; it pops "+N Strength" when it rises.
 - [x] O8.3 Loop card at the top of Base: grow Core, get stronger, win more Core, hold your base, each with live numbers and a button. Buildings now come before bonuses, squad and layout on Base.
 - [x] O8.4 The next-goal bar hides while the getting-started guide shows, so there is only one pointer at a time.
+
+## v2 Overhaul step 9 — Raids inside Explore
+
+- [x] O9.1 36 base plots beside the Wastes road, 9 per zone (`buildWorld().plots`). Your sector's closest nodes stand on them, nearest first (`placeBases`).
+- [x] O9.2 `GET /api/world/bases` lists them with their defense and a win hint per stance; `POST /api/world/bases/:id/visit` counts for the "walk up to bases" mission. Raids now need the target in your Wastes and its zone open (the scout range check is gone).
+- [x] O9.3 Bases in Explore: outposts gold, players teal, ★ beatable, ⚔ raided you (revenge), shield bubble, dimmed when locked or still growing. Walk into one to open the raid sheet and watch the battle.
+- [x] O9.4 The isometric raid map and its nav tab are retired. Guide, goal bar, loop card, reports and help text point to Explore. Mission "Walk your scout 6 tiles" is now "Pick up 2 data shards".

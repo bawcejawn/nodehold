@@ -30,6 +30,8 @@ import {
   vaultProtectPct,
   boosted,
   protectWithMods,
+  openGateCount,
+  plotZone,
 } from '../../game';
 import { ApiError, type ScoutRow, loadLive, loadScout, readJson, scoutMovesLeft, unlockStatements } from '../common';
 import { randomId } from '../crypto';
@@ -50,6 +52,8 @@ import { LANDMARK_TILES } from '../world';
 const LANDMARK_KEYS: ReadonlySet<string> = new Set(LANDMARK_TILES.map((l) => `${l.x},${l.y}`));
 import { bumpStatement, remainingCaches } from '../daily';
 import { loadDefenseFor, loadLayoutPct, loadPower } from '../power';
+import { placedFor } from './bases';
+import { loadStars } from './campaign';
 
 export const world = new Hono<AppEnv>();
 
@@ -329,9 +333,11 @@ world.post('/raids', async (c) => {
   if (isBullying(attacker.node_core_lvl, defender.node_core_lvl)) {
     throw new ApiError(400, 'still_growing', 'That node is still growing. Try a closer match.');
   }
-  const scout = await loadScout(db, attacker, now);
-  if (scout.sector_id !== defender.sector_id || manhattan(scout.x, scout.y, defender.x, defender.y) > scoutRange(attacker.raid_camp_lvl)) {
-    throw new ApiError(400, 'out_of_range', 'Move your scout closer first.');
+  // The defender must stand in your Wastes, in a zone you have opened.
+  const placed = defender.sector_id === attacker.sector_id ? (await placedFor(db, attacker)).find((p) => p.base.id === defender.id) : undefined;
+  if (!placed) throw new ApiError(400, 'out_of_range', 'That base is not in your Wastes.');
+  if (plotZone(placed.plot) > openGateCount(await loadStars(db, attacker.id))) {
+    throw new ApiError(400, 'out_of_range', 'That base is behind a gate you have not opened yet.');
   }
 
   let revenge = false;

@@ -8,7 +8,7 @@ type R = RaidResponse['report'] | Report;
 export function RaidResult({
   report,
   onClose,
-  closeLabel = 'Back to map',
+  closeLabel = 'Close',
   refunded = false,
 }: {
   report: R;
@@ -45,7 +45,7 @@ export function RaidResult({
               {mine ? 'Their' : 'Your'} node is shielded until {localTime(report.defenderShieldEndsAt)}.
             </li>
           )}
-          {!mine && report.revengeUntil && <li>Revenge is open until {localTime(report.revengeUntil)}. Find them on the map.</li>}
+          {!mine && report.revengeUntil && <li>Revenge is open until {localTime(report.revengeUntil)}. Find them in the Wastes: their base glows red.</li>}
         </ul>
       ) : (
         <ul className="result-list">

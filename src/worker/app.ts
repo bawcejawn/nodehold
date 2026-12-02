@@ -6,6 +6,7 @@ import { base } from './routes/base';
 import { missions } from './routes/missions';
 import { campaign } from './routes/campaign';
 import { units } from './routes/units';
+import { bases } from './routes/bases';
 import { pulse } from './routes/pulse';
 import { world } from './routes/world';
 import { MissingSecretError, readSession } from './session';
@@ -36,6 +37,7 @@ app.route('/api', pulse);
 app.route('/api', missions);
 app.route('/api', campaign);
 app.route('/api', units);
+app.route('/api', bases);
 
 app.notFound((c) => c.json({ error: 'not_found', message: 'Not found.' }, 404));
 

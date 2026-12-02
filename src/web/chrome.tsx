@@ -84,7 +84,6 @@ export function TonightStrip() {
 const NAV: { id: Screen; label: string; icon: string }[] = [
   { id: 'base', label: 'Base', icon: '⬢' },
   { id: 'world', label: 'Explore', icon: '✦' },
-  { id: 'map', label: 'Raid', icon: '▦' },
   { id: 'reports', label: 'Reports', icon: '✉' },
   { id: 'pulse', label: 'Pulse', icon: '◉' },
   { id: 'menu', label: 'Menu', icon: '☰' },

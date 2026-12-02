@@ -9,7 +9,9 @@ export const ZONE_COUNT = 4;
 export const WORLD_H = ZONE_H * ZONE_COUNT;
 export const SHARDS_PER_DAY = 12;
 
-export type Tile = 'ground' | 'fiber' | 'road' | 'pylon' | 'pool' | 'wall' | 'gate' | 'gym' | 'home';
+export type Tile = 'ground' | 'fiber' | 'road' | 'pylon' | 'pool' | 'wall' | 'gate' | 'gym' | 'home' | 'plot';
+/** Base plots per zone: where other players' bases and outposts stand in the Wastes. */
+export const PLOTS_PER_ZONE = 9;
 
 export interface Point {
   x: number;
@@ -22,11 +24,13 @@ export interface WorldMap {
   gyms: Point[];
   /** Gate position between zone z and z + 1 (index z). Opens when stage 10(z+1) has a star. */
   gates: Point[];
+  /** Base plots in road order, zone by zone. Other nodes' bases stand here. */
+  plots: Point[];
   home: Point;
   start: Point;
 }
 
-const SOLID: ReadonlySet<Tile> = new Set<Tile>(['pylon', 'pool', 'wall', 'gym', 'home']);
+const SOLID: ReadonlySet<Tile> = new Set<Tile>(['pylon', 'pool', 'wall', 'gym', 'home', 'plot']);
 
 export function tileAt(w: WorldMap, x: number, y: number): Tile {
   if (x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) return 'wall';
@@ -145,8 +149,46 @@ export function buildWorld(): WorldMap {
   // Clear space around gyms so each has an open tile on the road side.
   for (const g of gyms) set(g.x, g.y, 'gym');
 
+  // Base plots beside the road, halfway between gyms.
+  const plots: Point[] = [];
+  const near = (a: Point, list: Point[], d: number) => list.some((g) => Math.abs(g.x - a.x) + Math.abs(g.y - a.y) < d);
+  for (let z = 0; z < ZONE_COUNT; z++) {
+    const from = zonePathStart[z] as number;
+    const to = (zonePathStart[z + 1] as number) - (z < ZONE_COUNT - 1 ? ZONE_H - 17 : 0);
+    const len = to - from;
+    for (let k = 0; k < PLOTS_PER_ZONE; k++) {
+      const base = from + 6 + Math.round(((k + 1) * (len - 14)) / 9);
+      let spot: Point | null = null;
+      for (let off = 0; off < 6 && !spot; off++) {
+        for (const idx of [base + off, base - off]) {
+          const p = path[idx];
+          if (!p || idx < from || idx >= to) continue;
+          for (const o of [
+            { x: p.x, y: p.y + 1 },
+            { x: p.x, y: p.y - 1 },
+            { x: p.x + 1, y: p.y },
+            { x: p.x - 1, y: p.y },
+          ]) {
+            if (onPath.has(`${o.x},${o.y}`) || o.x < 1 || o.x > WORLD_W - 2 || zoneOf(o.y) !== z) continue;
+            const t = get(o.x, o.y);
+            if (t === 'wall' || t === 'gate' || t === 'gym') continue;
+            if (near(o, gyms, 2) || near(o, plots, 3)) continue;
+            spot = o;
+            break;
+          }
+          if (spot) break;
+        }
+      }
+      if (spot) {
+        plots.push(spot);
+        set(spot.x, spot.y, 'plot');
+      }
+    }
+  }
+
   const start = path[0] as Point;
   const home = { x: start.x - 1, y: start.y };
+  // (Plots never sit on the home tile: home is left of the first road tile, off the plot search.)
   set(home.x, home.y, 'home');
   // Keep the tiles around home open.
   for (const [dx, dy] of [
@@ -159,7 +201,7 @@ export function buildWorld(): WorldMap {
     if (t === 'pylon' || t === 'pool') set(home.x + dx, home.y + dy, 'ground');
   }
 
-  cached = { tiles, gyms, gates, home, start };
+  cached = { tiles, gyms, gates, plots, home, start };
   return cached;
 }
 
@@ -299,4 +341,19 @@ export function straySpots(day: number): Point[] {
     out.push(inZone[Math.floor(hashDay(day, 500 + z) * inZone.length)] as Point);
   }
   return out;
+}
+
+/** Which plot each nearby node stands on in your Wastes: the closest nodes in your sector go nearest home. */
+export function placeBases<T extends { id: string; x: number; y: number }>(me: { x: number; y: number }, others: readonly T[]): { base: T; plot: number }[] {
+  const plots = buildWorld().plots.length;
+  return [...others]
+    .sort((a, b) => Math.abs(a.x - me.x) + Math.abs(a.y - me.y) - (Math.abs(b.x - me.x) + Math.abs(b.y - me.y)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .slice(0, plots)
+    .map((base, plot) => ({ base, plot }));
+}
+
+/** Zone a plot is in (a base behind a closed gate cannot be reached yet). */
+export function plotZone(plot: number): number {
+  const p = buildWorld().plots[plot];
+  return p ? zoneOf(p.y) : ZONE_COUNT;
 }
