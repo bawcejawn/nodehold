@@ -16,6 +16,7 @@ import { BaseScene } from '../basescene';
 import { EventBanner } from '../events';
 import { BaseNemesis } from '../rivals';
 import { HardForkCard } from '../fork';
+import { ArmyCard } from '../army';
 
 
 /** Core waiting at the Generator. Tap it to bank it with a burst of orbs. */
@@ -242,6 +243,7 @@ export function BaseScreen() {
           <MissionsCard />
         </>
       )}
+      {!guiding && <ArmyCard />}
       <NodePower onPick={() => window.dispatchEvent(new Event('nodehold:mods'))} />
       <Squad />
       <LayoutEditor />

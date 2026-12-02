@@ -49,7 +49,7 @@ describe('planned attacks', () => {
     expect(plan.status).toBe(200);
     const setup = plan.body.setup;
     expect(setup.structures[0]!.kind).toBe('core');
-    expect(setup.army.strike.count).toBe(7);
+    expect(setup.army.strike.count).toBe(5); // the starter army
     const drops: Drop[] = [
       { kind: 'siege', x: -1, y: 3, n: setup.army.siege.count },
       { kind: 'strike', x: -1, y: 2, n: setup.army.strike.count },
@@ -68,6 +68,31 @@ describe('planned attacks', () => {
     expect(again.body.battle.drops).toEqual(drops);
     const row = await api.db.prepare('SELECT stars, destruction FROM raids WHERE id = ?').bind(res.body.report.raidId).first<{ stars: number }>();
     expect(row?.stars).toBe(expected.stars);
+    // Every dropped troop is spent.
+    const army = await a.client.call<{ troops: Record<string, number> }>('GET', '/api/army');
+    expect(army.body.troops).toEqual({ strike: 0, siege: 0, swarm: 0 });
+    const empty = await a.client.call<Plan>('GET', `/api/raids/plan/${d.id}`);
+    expect(empty.body.setup.army.siege.count).toBe(0);
+  });
+
+  it('trains troops with Core, one after another, up to the camp space', async () => {
+    const { a } = await pair(1, 1);
+    await api.db.prepare('UPDATE players SET core = 2000 WHERE id = ?').bind(a.id).run();
+    const before = await a.client.call<{ used: number; capacity: number; kinds: Record<string, { core: number }> }>('GET', '/api/army');
+    expect(before.body.capacity).toBe(30);
+    expect(before.body.used).toBe(24);
+    const ok = await a.client.call<{ queue: { kind: string; at: number }[]; cost: number }>('POST', '/api/army/train', { kind: 'strike', n: 3 });
+    expect(ok.status).toBe(200);
+    expect(ok.body.cost).toBe(3 * before.body.kinds.strike!.core);
+    expect(ok.body.queue).toHaveLength(3);
+    expect(ok.body.queue[1]!.at - ok.body.queue[0]!.at).toBe(15000);
+    const full = await a.client.call<{ error: string }>('POST', '/api/army/train', { kind: 'siege', n: 1 });
+    expect(full.body.error).toBe('camp_full');
+    // Finished troops join the army.
+    await api.db.prepare("UPDATE army SET queue = '[{\"kind\":\"strike\",\"at\":1}]' WHERE player_id = ?").bind(a.id).run();
+    const after = await a.client.call<{ troops: Record<string, number>; queue: unknown[] }>('GET', '/api/army');
+    expect(after.body.troops.strike).toBe(6);
+    expect(after.body.queue).toHaveLength(0);
   });
 
   it('a weak attack on a strong base gets no stars and pays the defender', async () => {
@@ -84,7 +109,7 @@ describe('planned attacks', () => {
     const { a, d } = await pair(1, 1);
     const inside = await a.client.call<{ error: string }>('POST', '/api/raids', { defenderId: d.id, drops: [{ kind: 'strike', x: 3, y: 3, n: 1 }], idempotencyKey: key() });
     expect(inside.body.error).toBe('bad_drops');
-    const many = await a.client.call<{ error: string }>('POST', '/api/raids', { defenderId: d.id, drops: [{ kind: 'siege', x: -1, y: 0, n: 99 }], idempotencyKey: key() });
+    const many = await a.client.call<{ error: string }>('POST', '/api/raids', { defenderId: d.id, drops: [{ kind: 'siege', x: -1, y: 0, n: 2 }], idempotencyKey: key() });
     expect(many.body.error).toBe('bad_drops');
     const stranger = await guest();
     expect((await stranger.client.call('GET', `/api/raids/plan/${d.id}`)).status).toBe(404);

@@ -1,3 +1,4 @@
+import { army } from './routes/army';
 import { Hono } from 'hono';
 import { ApiError } from './common';
 import type { AppEnv } from './env';
@@ -42,6 +43,7 @@ app.route('/api', units);
 app.route('/api', bases);
 app.route('/api', rivals);
 app.route('/api', collection);
+app.route('/api', army);
 
 app.notFound((c) => c.json({ error: 'not_found', message: 'Not found.' }, 404));
 

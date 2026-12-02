@@ -243,3 +243,8 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O25.1 Shared, deterministic battle engine (`src/game/battle.ts`): Sparks, Rams and Mites against the real 7x7 base (core, turrets, walls, Generator, Vault, Raid Camp, Pulse Beacon). Turrets fire, walls block (Rams smash them, Mites crawl over). 1–3 stars: half the base, the Core, everything.
 - [x] O25.2 `POST /api/raids` takes `drops`; the server runs the battle, loot follows how much was destroyed. `GET /api/raids/plan/:id` and `GET /api/raids/:id/battle`. Migration 0017 adds `raids.stars`, `destruction`, `battle`.
 - [x] O25.3 Attack sheet: see their base, pick a troop, tap the edge to drop squads (Undo, Clear, Quick plan). The battle plays back with live stars and %, for the attacker and the defender.
+
+## v2 Overhaul step 26 — Train and spend troops
+
+- [x] O26.1 Army Camp: train Sparks, Rams and Mites with Core, one after another (6–45 seconds each, no paid speed-ups). Camp space grows with the Raid Camp. New nodes start with a small army.
+- [x] O26.2 Attacks use your trained troops; every troop you drop is spent (a rookie retry gives them back). Migration 0018 adds the `army` table.
