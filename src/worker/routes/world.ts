@@ -32,9 +32,13 @@ import {
   protectWithMods,
   openGateCount,
   plotZone,
+  periodDay,
+  wantedBounty,
+  weekStartMs,
 } from '../../game';
 import { ApiError, type ScoutRow, loadLive, loadScout, readJson, scoutMovesLeft, unlockStatements } from '../common';
 import { randomId } from '../crypto';
+import { findWanted } from '../wanted';
 import type { AppEnv } from '../env';
 import { seasonId, sponsorNames } from '../flags';
 import {
@@ -334,7 +338,8 @@ world.post('/raids', async (c) => {
     throw new ApiError(400, 'still_growing', 'That node is still growing. Try a closer match.');
   }
   // The defender must stand in your Wastes, in a zone you have opened.
-  const placed = defender.sector_id === attacker.sector_id ? (await placedFor(db, attacker)).find((p) => p.base.id === defender.id) : undefined;
+  const neighbours = defender.sector_id === attacker.sector_id ? await placedFor(db, attacker) : [];
+  const placed = neighbours.find((p) => p.base.id === defender.id);
   if (!placed) throw new ApiError(400, 'out_of_range', 'That base is not in your Wastes.');
   if (plotZone(placed.plot) > openGateCount(await loadStars(db, attacker.id))) {
     throw new ApiError(400, 'out_of_range', 'That base is behind a gate you have not opened yet.');
@@ -405,6 +410,25 @@ world.post('/raids', async (c) => {
   } else {
     d.core = fitIntoVault(d.core, outcome.defenseRewardCore, vaultCapacity(d.vault_lvl));
     d.first_defense_win = 1;
+  }
+
+  // Wanted bounty: beat the nearby node with the most raid wins this week. Paid by the game, once a day per target.
+  let bounty = 0;
+  const bountyDay = periodDay(a.period_id);
+  if (outcome.winner === 'attacker') {
+    const wanted = await findWanted(db, neighbours.map((p) => p.base.id), weekStartMs(now));
+    if (wanted?.id === d.id) {
+      const had = await db
+        .prepare("SELECT 1 AS x FROM world_claims WHERE player_id = ? AND day = ? AND kind = 'bounty' AND key = ?")
+        .bind(a.id, bountyDay, d.id)
+        .first();
+      if (!had) {
+        const before = a.core;
+        a.core = fitIntoVault(a.core, wantedBounty(a.node_core_lvl), vaultCapacity(a.vault_lvl));
+        bounty = Math.max(0, a.core - before);
+        if (bounty === 0) bounty = -1; // claimed, but the Vault was full
+      }
+    }
   }
 
   const raidId = randomId(12);
@@ -478,6 +502,11 @@ world.post('/raids', async (c) => {
     counter_wins: won && isCounterStance(outcome, revenge) ? 1 : 0,
   });
   if (bump) statements.push(bump);
+  if (bounty !== 0) {
+    statements.push(
+      db.prepare("INSERT INTO world_claims (player_id, day, kind, key, at) VALUES (?, ?, 'bounty', ?, ?)").bind(a.id, bountyDay, d.id, now),
+    );
+  }
   if (revengeRaidId) {
     statements.push(db.prepare('UPDATE raids SET revenge_used = 1 WHERE id = ? AND revenge_used = 0').bind(revengeRaidId), guardStatement(db));
   }
@@ -494,7 +523,7 @@ world.post('/raids', async (c) => {
     }
     throw err;
   }
-  return c.json({ ok: true, replayed: false, report: attackerReport, refunded, revision: aRow.revision + 1 });
+  return c.json({ ok: true, replayed: false, report: attackerReport, refunded, bounty: Math.max(0, bounty), revision: aRow.revision + 1 });
 });
 
 /** GET /api/reports: newest first. Never writes. */

@@ -18,10 +18,12 @@ import {
   stancePct,
   strengthHint,
   vaultCapacity,
+  weekStartMs,
 } from '../../game';
 import { ApiError, loadLive } from '../common';
 import { bumpStatement } from '../daily';
 import type { AppEnv } from '../env';
+import { findWanted } from '../wanted';
 import { seasonId } from '../flags';
 import { type PlayerRow, materialize } from '../player';
 import { loadDefenseFor, loadPower } from '../power';
@@ -57,6 +59,7 @@ bases.get('/world/bases', async (c) => {
     db,
     placed.map(({ base }) => ({ id: base.id, walls: base.walls_lvl, turrets: base.turrets_lvl, isBot: base.is_bot === 1 })),
   );
+  const wanted = await findWanted(db, placed.map((p) => p.base.id), weekStartMs(now));
   const w = buildWorld();
   const season = seasonId(c.env);
   return c.json({
@@ -84,6 +87,7 @@ bases.get('/world/bases', async (c) => {
         growing: isBullying(live.node_core_lvl, b.node_core_lvl),
         visited: seen.has(b.id),
         revengeRaidId: revengeBy.get(b.id) ?? null,
+        wanted: wanted?.id === b.id,
         intel: {
           walls: b.walls_lvl,
           turrets: b.turrets_lvl,

@@ -1,4 +1,5 @@
 // Rivals: who is near you, who to chase, and this week's Signal Rating board (titles only, no prizes).
+import { WANTED_SIGNAL_POINTS } from '../game';
 import { useEffect, useState } from 'react';
 import { api, type RivalNode, type RivalsResponse } from './api';
 import { duration, n } from './format';
@@ -49,6 +50,11 @@ export function NemesisCard({ data, compact = false }: { data: RivalsResponse; c
         Took <strong>{n(x.coreTakenThisWeek)} Core</strong> from you this week in {x.raidedYouThisWeek} raid{x.raidedYouThisWeek === 1 ? '' : 's'}. Strength{' '}
         {n(x.strength)} vs your {n(data.you.strength)}.
       </span>
+      {data.wanted?.id === x.id && (
+        <span className="small wanted-line">
+          🎯 Also Wanted: beat them for a <strong>{n(data.wantedBounty)} Core</strong> bounty and +{WANTED_SIGNAL_POINTS} Signal Rating.
+        </span>
+      )}
       {canHit ? (
         <button
           type="button"
@@ -64,6 +70,48 @@ export function NemesisCard({ data, compact = false }: { data: RivalsResponse; c
         <span className="muted small">{x.shielded ? 'They are shielded for now. Build up and hit back later.' : x.locked ? 'Their base is behind a gate. Beat the warden to reach it.' : 'Grow your node to take them on.'}</span>
       )}
       {!x.beatable && canHit && <span className="muted small">Their defense is above your attack. Upgrade your Raid Camp or pick the counter stance.</span>}
+    </section>
+  );
+}
+
+/** Wanted: the nearby node with the most raid wins this week. Beating it pays a bounty. */
+export function WantedCard({ data }: { data: RivalsResponse }) {
+  const { go } = useGame();
+  const x = data.wanted;
+  // When your Nemesis is also Wanted, the Nemesis card carries the bounty instead.
+  if (!x || x.id === data.nemesis?.id) return null;
+  if (x.isYou)
+    return (
+      <section className="wanted" aria-label="You are Wanted">
+        <span className="wanted-kicker">🎯 You are Wanted</span>
+        <span className="small">
+          You won the most raids nearby this week ({x.winsThisWeek}). Anyone who beats you gets a bounty, so keep your walls up.
+        </span>
+      </section>
+    );
+  const canHit = Boolean(x.at) && !x.locked && !x.shielded && !x.growing;
+  return (
+    <section className="wanted" aria-label="Wanted">
+      <span className="wanted-kicker">🎯 Wanted</span>
+      <strong className="wanted-name">{x.name}</strong>
+      <span className="small">
+        {x.winsThisWeek} raid win{x.winsThisWeek === 1 ? '' : 's'} this week, the most nearby. Beat them for a <strong>{n(data.wantedBounty)} Core</strong> bounty and +
+        {WANTED_SIGNAL_POINTS} Signal Rating.
+      </span>
+      {canHit ? (
+        <button
+          type="button"
+          className="btn wide wanted-go"
+          onClick={() => {
+            play('tap');
+            queueWalk(x.at!, go);
+          }}
+        >
+          Hunt them in Explore →
+        </button>
+      ) : (
+        <span className="muted small">{x.shielded ? 'Shielded for now. Check back later.' : x.locked ? 'Their base is behind a gate you have not opened.' : 'Grow your node to take them on.'}</span>
+      )}
     </section>
   );
 }
@@ -113,6 +161,7 @@ export function Rivals() {
   return (
     <section className="rivals" aria-label="Rivals">
       <NemesisCard data={data} />
+      <WantedCard data={data} />
       <div className="rv-you">
         <div>
           <span className="rv-big">#{data.you.strengthRank}</span>
@@ -143,7 +192,7 @@ export function Rivals() {
       </div>
       {tab === 'week' && (
         <p className="muted small">
-          Win raids (more stars, more rating), hold off raiders, take revenge, and zap Glitch Hunters with an EMP in Explore. Top 3 nearby earn a title for the week. Resets in{' '}
+          Win raids (more stars, more rating), hold off raiders, take revenge, beat the Wanted node, and zap Glitch Hunters with an EMP in Explore. Top 3 nearby earn a title for the week. Resets in{' '}
           {resetIn(Math.max(0, data.weekEndsAt - serverNow()))}.
         </p>
       )}

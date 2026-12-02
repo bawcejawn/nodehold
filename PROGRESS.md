@@ -133,3 +133,7 @@ Check: pass (lint, typecheck, 230 tests, raid smoke). In the practice build the 
 ## 2026-12-02 — v2 overhaul step 19: EMP spikes and hunter zaps (O19.1–O19.4)
 What changed: `empSpots`/`hunterBounty` in `src/game/hunters.ts`, `ZAP_SIGNAL_POINTS` in `rivals.ts`, `POST /api/world/emp` and `/api/world/zap` in `routes/campaign.ts`, zaps counted in `routes/rivals.ts`, EMP and scared hunters in `World.tsx`. Migration `0013_world_claims.sql` (apply on Cloudflare before deploy).
 Check: pass (lint, typecheck, 234 tests, raid smoke). In the practice build, grabbing the EMP turned the zone's hunter blue, touching it paid 40 Core and +6 Signal Rating.
+
+## 2026-12-02 — v2 overhaul step 20: Wanted bounty (O20.1–O20.2)
+What changed: `wantedBounty`/`WANTED_*` in `src/game/rivals.ts`, `src/worker/wanted.ts`, bounty in `POST /api/raids` (`routes/world.ts`), `wanted` on `/api/rivals` and `/api/world/bases`, `WantedCard` in `rivals.tsx`, tag in `World.tsx`. Uses `world_claims` from 0013.
+Check: pass (lint, typecheck, 235 tests, raid smoke). In the practice build after skipping days, the crew that raided you showed as Nemesis and Wanted with a 600 Core bounty.

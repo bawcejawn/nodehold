@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { WANTED_SIGNAL_POINTS, wantedBounty } from '../../src/game';
 import { type LocalApi, startLocalApi } from '../support/local-api';
 
 let api: LocalApi;
@@ -75,5 +76,32 @@ describe('rivals', () => {
     expect(r.you.weekRank).toBe(1);
     expect(r.ladder[0]!.isYou).toBe(true);
     expect(r.ladder[0]!.title).toBe('Sector Prime');
+  });
+
+  it('the node with the most raid wins this week is Wanted, and beating it pays a bounty', async () => {
+    const { me, others } = await sector(2);
+    const [bandit, victim] = others as [string, string];
+    const period = (await api.db.prepare('SELECT period_id FROM players WHERE id = ?').bind(me.id).first<{ period_id: string }>())!.period_id;
+    for (let i = 0; i < 2; i++) {
+      await api.db
+        .prepare(
+          `INSERT INTO raids (id, attacker_id, defender_id, stance, revenge, revenge_for_raid_id, idempotency_key, period_id,
+             attack, defense, winner, loot_core, loot_pulse, defense_reward_core, defender_shield_ends_at, created_at)
+           VALUES (?, ?, ?, 'strike', 0, NULL, ?, ?, 100, 50, 'attacker', 10, 0, 0, 0, ?)`,
+        )
+        .bind(`wanted-${key()}`, bandit, victim, key(), period, Date.now() - 1000)
+        .run();
+    }
+    const before = (await me.client.call<RR & { wanted: RN | null; wantedBounty: number }>('GET', '/api/rivals')).body;
+    expect(before.wanted?.id).toBe(bandit);
+    const bases = (await me.client.call<{ bases: { id: string; wanted?: boolean }[] }>('GET', '/api/world/bases')).body;
+    expect(bases.bases.find((b) => b.id === bandit)?.wanted).toBe(true);
+    await api.db.prepare('UPDATE players SET raid_camp_lvl = 8, core = 0, vault_lvl = 6 WHERE id = ?').bind(me.id).run();
+    const raid = await me.client.call<{ report: { winner: string }; bounty: number }>('POST', '/api/raids', { defenderId: bandit, stance: 'strike', idempotencyKey: key() });
+    expect(raid.status).toBe(200);
+    expect(raid.body.report.winner).toBe('attacker');
+    expect(raid.body.bounty).toBe(wantedBounty(1));
+    const after = (await me.client.call<RR>('GET', '/api/rivals')).body;
+    expect(after.you.rating).toBeGreaterThanOrEqual(WANTED_SIGNAL_POINTS);
   });
 });

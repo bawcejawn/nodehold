@@ -210,3 +210,8 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O19.2 For 10 seconds the hunters in that zone turn blue and run from you. Touch one to zap it: `POST /api/world/zap` pays 40 × zone × Node Core Core (fits the Vault), once per hunter per day, and only while the EMP is live (3 s grace).
 - [x] O19.3 Each zap adds 6 to your weekly Signal Rating (`signalRating(raids, id, zaps)`), so Explore skill counts on the Rivals board.
 - [x] O19.4 Explore shows EMP spikes, scared hunters and a ⚡ countdown chip. The minimap shows spikes and the hunters you can see.
+
+## v2 Overhaul step 20 — Wanted bounty
+
+- [x] O20.1 Wanted (`findWanted` in `src/worker/wanted.ts`): the nearby node (player or crew) with the most raid wins this week. Shown on Rivals (its own card, or a line on the Nemesis card when they are the same), with a 🎯 tag on its base in Explore and a gold dot on the minimap.
+- [x] O20.2 Beat the Wanted node: the game pays a bounty of 150 × your Node Core Core (fits the Vault, never taken from anyone) and +10 Signal Rating, once a day per target. Stored in `world_claims` (kind `bounty`), so no new migration.

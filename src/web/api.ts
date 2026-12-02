@@ -182,6 +182,7 @@ export interface MapBase {
   shieldEndsAt: number | null;
   inRange: boolean;
   revengeRaidId: string | null;
+  wanted?: boolean;
   intel: {
     walls: number;
     turrets: number;
@@ -234,6 +235,7 @@ export interface RaidResponse {
   ok: boolean;
   replayed: boolean;
   refunded?: boolean;
+  bounty?: number;
   report: Omit<Report, 'id' | 'unread' | 'createdAt' | 'revengeAvailable'>;
 }
 
@@ -274,6 +276,8 @@ export interface RivalNode {
   rating: number | null;
   raidedYouThisWeek: number;
   coreTakenThisWeek: number;
+  wanted: boolean;
+  winsThisWeek: number;
   revengeRaidId: string | null;
   beatable: boolean;
   shielded: boolean;
@@ -288,6 +292,8 @@ export interface RivalsResponse {
   byStrength: RivalNode[];
   ladder: (RivalNode & { weekRank: number; title: string | null })[];
   nemesis: RivalNode | null;
+  wanted: RivalNode | null;
+  wantedBounty: number;
 }
 
 export interface IndexResponse {
