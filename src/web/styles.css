@@ -464,13 +464,55 @@ body.shake .app { animation: shake 0.4s; }
 .world-layer { position: absolute; left: 0; top: 0; transition: transform 150ms linear; will-change: transform; }
 .wt { position: absolute; width: 40px; height: 40px; cursor: pointer; }
 .wt svg, .gym svg, .shard svg, .scout svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.wt-ground { background: var(--z-ground); }
-.wt-fiber { background: radial-gradient(circle at 30% 40%, var(--z-fiber) 0 3px, transparent 4px), radial-gradient(circle at 70% 70%, var(--z-fiber) 0 3px, transparent 4px), radial-gradient(circle at 65% 25%, var(--z-fiber) 0 2px, transparent 3px), var(--z-ground); }
-.wt-road { background: linear-gradient(var(--z-road), var(--z-road)) center / 100% 100%, var(--z-ground); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03); }
-.wt-road::after { content: ''; position: absolute; left: 18px; top: 18px; width: 4px; height: 4px; border-radius: 50%; background: rgba(127, 245, 214, 0.25); }
-.wt-pool { background: radial-gradient(circle at 50% 50%, #2ad1ff33, transparent 70%), #0a3348; box-shadow: inset 0 0 8px #041a26; }
-.wt-pylon, .wt-gym, .wt-home, .wt-gate { background: var(--z-ground); }
-.wt-wall { background: repeating-linear-gradient(90deg, #141b26 0 9px, #1c2533 9px 10px), #141b26; box-shadow: inset 0 -4px 0 #0b0f16; }
+/* Circuit-board ground: every tile is a patch of board with faint traces, vias and parts. */
+.wt-ground, .wt-pylon, .wt-gym, .wt-home, .wt-gate, .wt-plot {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.05) 0 1px, transparent 1.5px) 0 0 / 10px 10px,
+    var(--z-ground);
+}
+.wt-ground.v1 { background: linear-gradient(var(--z-fiber), var(--z-fiber)) 0 13px / 100% 2px no-repeat, radial-gradient(circle at 70% 14px, var(--z-fiber) 0 3px, transparent 3.5px), var(--z-ground); }
+.wt-ground.v2 { background: linear-gradient(var(--z-fiber), var(--z-fiber)) 27px 0 / 2px 100% no-repeat, radial-gradient(circle at 28px 75%, var(--z-fiber) 0 3px, #0006 3px 4px, transparent 4.5px), var(--z-ground); }
+.wt-ground.v3 { background: linear-gradient(var(--z-fiber), var(--z-fiber)) 0 26px / 60% 2px no-repeat, linear-gradient(var(--z-fiber), var(--z-fiber)) 22px 26px / 2px 14px no-repeat, var(--z-ground); }
+.wt-ground.v4 { background: linear-gradient(#0b1016, #0b1016) 12px 15px / 16px 9px no-repeat, linear-gradient(90deg, #9aa7b5 0 3px, transparent 3px 13px, #9aa7b5 13px 16px) 12px 15px / 16px 9px no-repeat, radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.05) 0 1px, transparent 1.5px) 0 0 / 10px 10px, var(--z-ground); }
+.wt-fiber {
+  background:
+    radial-gradient(circle at 30% 40%, var(--z-fiber) 0 3px, #0008 3px 4px, transparent 4.5px),
+    radial-gradient(circle at 70% 70%, var(--z-fiber) 0 3px, #0008 3px 4px, transparent 4.5px),
+    linear-gradient(135deg, transparent 47%, var(--z-fiber) 47% 53%, transparent 53%) 12px 16px / 16px 16px no-repeat,
+    var(--z-ground);
+}
+.wt-fiber.v1, .wt-fiber.v3 { background: linear-gradient(#141a22, #141a22) 9px 9px / 22px 22px no-repeat, repeating-linear-gradient(90deg, #c9b37a 0 2px, transparent 2px 5px) 10px 6px / 20px 3px no-repeat, repeating-linear-gradient(90deg, #c9b37a 0 2px, transparent 2px 5px) 10px 31px / 20px 3px no-repeat, var(--z-ground); }
+.wt-road { background: #0b1418; box-shadow: inset 0 0 0 1px rgba(127, 245, 214, 0.06); }
+.wt-road::before, .wt-road::after { content: ''; position: absolute; opacity: 0; }
+.wt-road.rd-h::before { opacity: 1; left: 0; right: 0; top: 18px; height: 4px; border-radius: 2px; background: repeating-linear-gradient(90deg, rgba(127, 245, 214, 0.85) 0 6px, rgba(127, 245, 214, 0.2) 6px 20px); box-shadow: 0 0 6px rgba(70, 214, 176, 0.55); animation: bus-h 1.2s linear infinite; }
+.wt-road.rd-v::after { opacity: 1; top: 0; bottom: 0; left: 18px; width: 4px; border-radius: 2px; background: repeating-linear-gradient(180deg, rgba(127, 245, 214, 0.85) 0 6px, rgba(127, 245, 214, 0.2) 6px 20px); box-shadow: 0 0 6px rgba(70, 214, 176, 0.55); animation: bus-v 1.2s linear infinite; }
+.wt-road.wz-1.rd-h::before, .wt-road.wz-1.rd-v::after { filter: hue-rotate(-40deg); }
+.wt-road.wz-2.rd-h::before, .wt-road.wz-2.rd-v::after { filter: hue-rotate(-150deg) saturate(1.4); }
+.wt-road.wz-3.rd-h::before, .wt-road.wz-3.rd-v::after { filter: hue-rotate(90deg); }
+@keyframes bus-h { to { background-position: 20px 0; } }
+@keyframes bus-v { to { background-position: 0 20px; } }
+.wt-pool { background: radial-gradient(circle at 50% 50%, #2ad1ff44, transparent 70%), repeating-radial-gradient(circle at 50% 50%, #0a3348 0 4px, #0d3c55 4px 6px); box-shadow: inset 0 0 8px #041a26; }
+/* Walls are chips: a black package with gold pins along the edges. */
+.wt-wall {
+  background:
+    linear-gradient(#10151c, #171e28) 4px 6px / 32px 28px no-repeat,
+    repeating-linear-gradient(90deg, #b89a52 0 3px, transparent 3px 7px) 6px 2px / 28px 4px no-repeat,
+    repeating-linear-gradient(90deg, #b89a52 0 3px, transparent 3px 7px) 6px 34px / 28px 4px no-repeat,
+    #070a0f;
+}
+.wt-wall::after { content: ''; position: absolute; left: 8px; top: 10px; width: 4px; height: 4px; border-radius: 50%; background: #2a3442; }
+.wt-wall.v2, .wt-wall.v4 { background: linear-gradient(#10151c, #171e28) 6px 4px / 28px 32px no-repeat, repeating-linear-gradient(180deg, #b89a52 0 3px, transparent 3px 7px) 2px 6px / 4px 28px no-repeat, repeating-linear-gradient(180deg, #b89a52 0 3px, transparent 3px 7px) 34px 6px / 4px 28px no-repeat, #070a0f; }
+/* Fog of war: unseen board is dark until you walk near it. */
+.fog { position: absolute; width: 41px; height: 41px; z-index: 4; background: radial-gradient(circle at 50% 50%, rgba(80, 110, 140, 0.08) 0 1px, transparent 1.5px) 0 0 / 8px 8px, #04070b; }
+.fog-edge { background: rgba(4, 7, 11, 0.72); backdrop-filter: blur(1px); }
+.dest-mark { position: absolute; width: 40px; height: 40px; pointer-events: none; z-index: 1; }
+.dest-mark::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; border: 2px solid var(--core); box-shadow: 0 0 8px rgba(242, 184, 75, 0.7); animation: dest 1s ease-in-out infinite; }
+@keyframes dest { 50% { transform: scale(0.7); opacity: 0.6; } }
+.minimap { position: absolute; left: 8px; top: 8px; z-index: 6; padding: 4px; border-radius: 10px; background: rgba(4, 7, 11, 0.85); border: 1px solid var(--line); }
+.minimap-scroll { max-height: 108px; overflow: hidden; border-radius: 6px; }
+.minimap canvas { display: block; width: 90px; height: 240px; cursor: crosshair; image-rendering: pixelated; touch-action: none; }
+.minimap-hide { position: absolute; right: -8px; top: -8px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 0.8rem; line-height: 1; cursor: pointer; }
+.minimap-open { position: absolute; left: 8px; top: 8px; z-index: 6; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: rgba(4, 7, 11, 0.85); color: var(--text); font-size: 0.75rem; cursor: pointer; }
 .wz-0 { --z-ground: #0f2420; --z-fiber: #1f5a46; --z-road: #1a3a3f; }
 .wz-1 { --z-ground: #1c2026; --z-fiber: #3a4658; --z-road: #2a3442; }
 .wz-2 { --z-ground: #261a16; --z-fiber: #5a3626; --z-road: #3a2a26; }
@@ -523,7 +565,7 @@ body.shake .app { animation: shake 0.4s; }
 @keyframes walk { 50% { transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) {
   .world-layer, .scout { transition: none; }
-  .scout.walking .scout-body, .shard-gem, .gym-open::before, .pylon-light, .gate-beam { animation: none; }
+  .scout.walking .scout-body, .shard-gem, .gym-open::before, .pylon-light, .gate-beam, .wt-road::before, .wt-road::after, .dest-mark::before { animation: none; }
 }
 
 /* ---------- Node mods ---------- */
@@ -638,7 +680,6 @@ body.shake .app { animation: shake 0.4s; }
 .loop-back { margin: 0; color: #7ff5d6; }
 
 /* ---------- Bases in the Wastes ---------- */
-.wt-plot { background: var(--z-ground); }
 .plot, .wbase { position: absolute; width: 40px; height: 40px; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .plot svg, .wbase svg { position: absolute; left: 0; width: 100%; overflow: visible; pointer-events: none; }
 .plot svg { top: 0; height: 40px; }
