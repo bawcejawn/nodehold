@@ -266,3 +266,4 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O29.1 Explore: Army button (to the Army Camp), Attack nearest base button, ⚔ tags on bases you can attack, a first-attack prompt, and a red alert when a Glitch Hunter chases you with the way to the nearest ⚡ EMP.
 - [x] O29.2 Attack sheet: a 3-step guide on your first attack, glowing drop squares.
 - [x] O29.3 Battle effects: explosions and "Destroyed!" when buildings fall, screen shake when the Core goes down, hit flashes, troop puffs, turret and blast sounds.
+- [x] O29.4 Live battles (Carl said yes on 2026-12-02): the clock starts at your first drop, you keep dropping squads while it runs, and fire ⚡ Surge (troops hit harder) and ✺ EMP Blast (turrets stop) once each. The browser runs the same battle; the server replays your taps (drop times, boosts, end time) and its result counts. Closing the sheet mid-battle ends it, so it cannot be thrown away and retried.

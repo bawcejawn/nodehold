@@ -993,3 +993,14 @@ body.shake .app { animation: shake 0.4s; }
 .attack-guide li.now { opacity: 1; font-weight: 700; }
 .attack-guide li.done { opacity: 0.6; text-decoration: line-through; }
 @media (prefers-reduced-motion: reduce) { .battle-board .bt-ring.pulse { animation: none; } }
+.battle-wrap.live .bt-say { text-align: center; margin: 4px 0; min-height: 1.3em; }
+.bt-clock { font-weight: 800; font-variant-numeric: tabular-nums; }
+.bt-clock.low { color: #ff7a59; }
+.boost-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
+.boost-row .boost.selected { border-color: #ffd479; box-shadow: 0 0 0 1px #ffd479 inset; }
+.boost-surge { color: #ffd479; }
+.boost-emp { color: #8fd0ff; }
+.bt-boost { pointer-events: none; }
+.bt-boost-surge { fill: #ffd47922; stroke: #ffd479; stroke-width: 2; stroke-dasharray: 6 4; }
+.bt-boost-emp { fill: #8fd0ff22; stroke: #8fd0ff; stroke-width: 2; }
+.battle-board.aiming { cursor: crosshair; outline: 2px dashed #ffd479; outline-offset: 2px; border-radius: 6px; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoDrops, battleSetup, checkDrops, defaultLayout, isRingCell, simulate, starsFor } from '../../src/game';
+import { autoDrops, battleSetup, checkBoosts, checkDrops, defaultLayout, isRingCell, simulate, starsFor } from '../../src/game';
 
 const zero = { strike: 0, siege: 0, swarm: 0 };
 function setupAt(def: number, att: number) {
@@ -44,5 +44,39 @@ describe('battle', () => {
     expect(checkDrops(s, [])).not.toBeNull();
     expect(checkDrops(s, [{ kind: 'siege', x: -1, y: 0, n: s.army.siege.count + 1 }])).not.toBeNull();
     expect(checkDrops(s, autoDrops(s, 'strike'))).toBeNull();
+  });
+});
+
+describe('live battles', () => {
+  it('the server, given the taps and the end time, gets the same result the player saw', () => {
+    const s = setupAt(4, 4);
+    const drops = [
+      { kind: 'siege' as const, x: -1, y: 3, n: s.army.siege.count, at: 0 },
+      { kind: 'strike' as const, x: -1, y: 2, n: s.army.strike.count, at: 3.5 },
+      { kind: 'swarm' as const, x: 3, y: 7, n: s.army.swarm.count, at: 8 },
+    ];
+    const boosts = [
+      { kind: 'surge' as const, x: 1, y: 3, at: 6 },
+      { kind: 'emp' as const, x: 2, y: 1, at: 7.25 },
+    ];
+    // What the player sees: the live clock keeps going; they end it at 40s.
+    let seenAt40: { hp: number[] } | null = null;
+    simulate(s, drops, (st) => {
+      if (st.t === 40) seenAt40 = { hp: [...st.hp] };
+    }, { boosts, live: true });
+    const server = simulate(s, drops, undefined, { boosts, endAt: 40 });
+    const down = s.structures.filter((x) => x.kind !== 'wall' && seenAt40!.hp[x.id]! <= 0).length;
+    const total = s.structures.filter((x) => x.kind !== 'wall').length;
+    expect(server.destruction).toBe(Math.floor((100 * down) / total));
+  });
+  it('boosts help and are checked', () => {
+    const s = setupAt(5, 5);
+    const drops = autoDrops(s, 'strike').map((d) => ({ ...d, at: 0 }));
+    const plain = simulate(s, drops);
+    const boosted = simulate(s, drops, undefined, { boosts: [{ kind: 'surge', x: 1, y: 3, at: 2 }, { kind: 'emp', x: 1, y: 2, at: 2 }] });
+    expect(boosted.destruction).toBeGreaterThanOrEqual(plain.destruction);
+    expect(checkBoosts([{ kind: 'surge', x: 1, y: 1, at: 1 }, { kind: 'surge', x: 2, y: 2, at: 2 }])).not.toBeNull();
+    expect(checkBoosts([{ kind: 'emp', x: 1, y: 1, at: 0.3 }])).not.toBeNull();
+    expect(checkDrops(s, [{ kind: 'strike', x: -1, y: 0, n: 1, at: 0 }, { kind: 'strike', x: -1, y: 1, n: 1 }])).not.toBeNull();
   });
 });

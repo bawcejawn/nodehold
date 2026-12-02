@@ -1181,6 +1181,7 @@ export function WorldScreen() {
           report={raidResult.report}
           refunded={raidResult.refunded}
           battle={raidResult.battle}
+          watched
           closeLabel="Keep exploring"
           onClose={() => {
             setRaidResult(null);
