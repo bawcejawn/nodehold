@@ -586,3 +586,28 @@ body.shake .app { animation: shake 0.4s; }
 .goal-mod .goal-kicker, .goal-rank .goal-kicker, .goal-stray .goal-kicker, .goal-mod .goal-arrow, .goal-rank .goal-arrow, .goal-stray .goal-arrow { color: var(--core); }
 @keyframes nudge { 50% { transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { .goal-arrow { animation: none; } }
+
+/* ---------- Base layout ---------- */
+.layout-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--panel); display: grid; gap: 10px; }
+.layout-card h2 { font-size: 1rem; margin: 0; }
+.layout-card p { margin: 0; }
+.layout-wrap { position: relative; padding: 22px 26px; justify-self: center; }
+.layout-grid { display: grid; grid-template-columns: repeat(7, 38px); grid-template-rows: repeat(7, 38px); gap: 3px; }
+.lc { position: relative; border: 1px solid var(--line); border-radius: 6px; background: #0a1420; cursor: pointer; padding: 0; }
+.lc:hover { border-color: var(--accent); }
+.lc.in-west { background: #1d1612; }
+.lc.in-south { background: #1c1a10; }
+.lc.in-west.in-south { background: #1f1a12; }
+.lc-wall { position: absolute; inset: 5px; border-radius: 4px; background: repeating-linear-gradient(90deg, #2f6aa8 0 8px, #5ba8ff 8px 10px); box-shadow: 0 0 6px rgba(91, 168, 255, 0.5); }
+.lc-turret { position: absolute; inset: 8px; border-radius: 50%; background: radial-gradient(circle, #ffd479 0 4px, #c0532b 5px); box-shadow: 0 0 6px rgba(255, 154, 92, 0.6); }
+.lc-core { position: absolute; inset: 4px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: #7ff5d6; }
+.lc.is-core { cursor: default; border-color: rgba(127, 245, 214, 0.5); }
+.lane-tag { position: absolute; font-size: 0.68rem; color: var(--muted); font-weight: 700; }
+.lane-n { top: 2px; left: 50%; transform: translateX(-50%); }
+.lane-s { bottom: 2px; left: 50%; transform: translateX(-50%); color: #f2b84b; }
+.lane-w { left: -6px; top: 50%; transform: translateY(-50%) rotate(-90deg); color: #ff9a5c; }
+.lane-e { right: -6px; top: 50%; transform: translateY(-50%) rotate(90deg); }
+.layout-tools, .layout-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.layout-tools .btn, .layout-actions .btn { flex: 1; min-height: 38px; }
+.layout-tools .btn.selected { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 360px) { .layout-grid { grid-template-columns: repeat(7, 32px); grid-template-rows: repeat(7, 32px); } }

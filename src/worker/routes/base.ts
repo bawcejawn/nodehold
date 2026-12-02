@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
-import { STREAK_SHIELD_MS, UPGRADE_RATE_LIMIT_MS, checkUpgrade, isBuildingType } from '../../game';
+import { STREAK_SHIELD_MS, UPGRADE_RATE_LIMIT_MS, checkLayout, checkUpgrade, isBuildingType, layoutBonus } from '../../game';
 import { ApiError, activeShieldEndsAt, checkRevision, loadLive, loadScout, readJson, resetInfo, scoutMovesLeft, unlockStatements } from '../common';
 import type { AppEnv } from '../env';
 import { guardStatement, raidsLeft, runGuardedBatch, updatePlayerStatement } from '../player';
 import { buildingsView, levelOf, meView, type MeExtras } from '../view';
-import { loadUnits } from '../power';
+import { loadLayout, loadUnits } from '../power';
 import { bumpStatement, loadDaily, loadDrillDone, loadMilestones, loadMods, loadOverclockAt } from '../daily';
 import type { PlayerRow } from '../player';
 
@@ -21,8 +21,13 @@ async function extrasFor(db: D1Database, p: PlayerRow, now: number): Promise<MeE
     loadDrillDone(db, p.id),
     loadOverclockAt(db, p.id),
   ]);
-  const [milestones, mods, units] = await Promise.all([loadMilestones(db, p.id), loadMods(db, p.id), loadUnits(db, p.id)]);
-  return { daily, drillDone, overclockAt, milestones, mods, units };
+  const [milestones, mods, units, layout] = await Promise.all([
+    loadMilestones(db, p.id),
+    loadMods(db, p.id),
+    loadUnits(db, p.id),
+    loadLayout(db, p.id, p.walls_lvl, p.turrets_lvl),
+  ]);
+  return { daily, drillDone, overclockAt, milestones, mods, units, layout };
 }
 
 /** GET /api/me: computed on read, never writes. */
@@ -116,4 +121,24 @@ base.post('/shields/streak', async (c) => {
   const after = { ...live, streak_shield_tokens: live.streak_shield_tokens - 1, shield_ends_at: c.var.now + STREAK_SHIELD_MS };
   await runGuardedBatch(c.env.DB, [updatePlayerStatement(c.env.DB, row, after), guardStatement(c.env.DB)]);
   return c.json({ ok: true, shieldEndsAt: after.shield_ends_at, revision: row.revision + 1 });
+});
+
+/** POST /api/layout { walls, turrets }: save where your Walls and Turrets stand. */
+base.post('/layout', async (c) => {
+  const body = await readJson(c);
+  const cells = (v: unknown) =>
+    Array.isArray(v) ? v.map((x) => ({ x: Number((x as { x: unknown }).x), y: Number((x as { y: unknown }).y) })) : null;
+  const walls = cells(body.walls);
+  const turrets = cells(body.turrets);
+  if (!walls || !turrets || walls.length > 64 || turrets.length > 64) throw new ApiError(400, 'bad_layout', 'That layout could not be read.');
+  const { live } = await loadLive(c);
+  const layout = { walls, turrets };
+  const problem = checkLayout(layout, live.walls_lvl, live.turrets_lvl);
+  if (problem) throw new ApiError(400, 'bad_layout', problem);
+  await c.env.DB.prepare(
+    'INSERT INTO layouts (player_id, data, at) VALUES (?, ?, ?) ON CONFLICT(player_id) DO UPDATE SET data = excluded.data, at = excluded.at',
+  )
+    .bind(live.id, JSON.stringify(layout), c.var.now)
+    .run();
+  return c.json({ ok: true, bonus: layoutBonus(layout) });
 });

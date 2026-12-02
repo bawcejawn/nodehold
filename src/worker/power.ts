@@ -8,6 +8,10 @@ import {
   hasFreeSlot,
   isUnitKind,
   modBonuses,
+  type Layout,
+  type Stance,
+  layoutBonus,
+  parseLayout,
 } from '../game';
 import { loadMods } from './daily';
 
@@ -26,12 +30,32 @@ export async function loadPower(db: D1Database, playerId: string): Promise<Power
   return combinePower(modBonuses(mods), units);
 }
 
-/** Defense bonus for several players (map intel). */
-export async function loadDefenseFor(db: D1Database, ids: string[]): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
+export async function loadLayout(db: D1Database, playerId: string, wallsLevel: number, turretsLevel: number): Promise<Layout> {
+  const row = await db.prepare('SELECT data FROM layouts WHERE player_id = ?').bind(playerId).first<{ data: string }>();
+  return parseLayout(row?.data ?? null, wallsLevel, turretsLevel);
+}
+
+const NO_LAYOUT: Record<Stance, number> = { strike: 0, siege: 0, swarm: 0 };
+
+/** Layout defense per stance. Computer outposts do not get one. */
+export async function loadLayoutPct(
+  db: D1Database,
+  p: { id: string; walls: number; turrets: number; isBot: boolean },
+): Promise<Record<Stance, number>> {
+  if (p.isBot) return NO_LAYOUT;
+  return layoutBonus(await loadLayout(db, p.id, p.walls, p.turrets));
+}
+
+/** Defense bonuses for several players (map intel): mods and squad, plus layout by stance. */
+export async function loadDefenseFor(
+  db: D1Database,
+  list: { id: string; walls: number; turrets: number; isBot: boolean }[],
+): Promise<Map<string, { pct: number; layout: Record<Stance, number> }>> {
+  const out = new Map<string, { pct: number; layout: Record<Stance, number> }>();
   await Promise.all(
-    [...new Set(ids)].map(async (id) => {
-      out.set(id, (await loadPower(db, id)).defensePct);
+    list.map(async (p) => {
+      const [power, layout] = await Promise.all([loadPower(db, p.id), loadLayoutPct(db, p)]);
+      out.set(p.id, { pct: power.defensePct, layout });
     }),
   );
   return out;

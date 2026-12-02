@@ -31,6 +31,9 @@ async function setUp(
       `UPDATE players SET sector_id = 99, x = ?, y = 2, walls_lvl = ?, turrets_lvl = ?, vault_lvl = ?, node_core_lvl = ?,
          core = ?, pulse = ?, core_updated_at = ?, pulse_updated_at = ?, newbie_shield_ends_at = 0, shield_ends_at = 0 WHERE id = ?`,
     ).bind(x, d.walls, d.turrets, d.vault, d.node, d.core, d.pulse, now, now, defenderId),
+    // The worked examples use bare buildings: an empty base layout adds nothing.
+    db.prepare("INSERT INTO layouts (player_id, data, at) VALUES (?, '{\"walls\":[],\"turrets\":[]}', ?) ON CONFLICT(player_id) DO NOTHING")
+      .bind(defenderId, now),
   ]);
 }
 

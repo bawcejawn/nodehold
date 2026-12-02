@@ -71,6 +71,12 @@ export interface MeResponse {
     bonuses: { attackPct: number; defensePct: number; salvagePct: number; protectPct: number };
   };
   power: Power;
+  layout: {
+    walls: { x: number; y: number }[];
+    turrets: { x: number; y: number }[];
+    max: { walls: number; turrets: number };
+    bonus: Record<Stance, number>;
+  };
   units: {
     kind: UnitKind;
     name: string;
@@ -179,6 +185,7 @@ export interface MapBase {
     nodeCore: number;
     mix: 'walls_heavy' | 'turrets_heavy' | 'balanced';
     defenseBonusPct: number;
+    layoutPct: Record<Stance, number>;
     stockpile: 'light' | 'fair' | 'heavy';
     shielded: boolean;
     expiresAt: number;
