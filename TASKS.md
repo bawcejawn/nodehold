@@ -196,3 +196,10 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O17.1 Glitch hunters (`src/game/hunters.ts`): 1, 2, 2 and 3 per zone, patrolling fixed daily routes between shard spots. Within 4 tiles in your zone they chase you (slower than you: 230 ms a tile vs your 150 ms) and give up past 8 tiles or after 15 seconds.
 - [x] O17.2 Caught: you drop Core above your safe share (30 × zone × Node Core level) and go back to the start; 20-second cooldown. `POST /api/world/caught`, migration `0012_hunters.sql`.
 - [x] O17.3 Gold shards: one per zone per day pays 4× Core, and the zone's first hunter patrols right past it.
+
+## v2 Overhaul step 18 — Explore looks and controls
+
+- [x] O18.1 Circuit-board map art: board ground with traces, vias and parts; roads are glowing data buses that flow (colour per zone); walls are chips with gold pins; pools ripple.
+- [x] O18.2 Fog of war: unseen board is dark and clears in a radius of about 4 tiles as you walk. Saved per player on this device. Tap fog to walk toward it.
+- [x] O18.3 Minimap (top left, hide/show, remembered): shows what you uncovered, gyms, bases (revenge in red), your spot and destination. Tap it to walk there.
+- [x] O18.4 Destination marker on the map while you walk a tapped path.

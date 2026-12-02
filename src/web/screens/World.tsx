@@ -106,6 +106,7 @@ const T = 40; // tile size in CSS pixels
 const STEP_MS = 150;
 
 const world = buildWorld();
+const ROADISH = new Set(['road', 'gate', 'home', 'gym', 'plot']);
 
 function loadPos(id: string): { x: number; y: number; dir: Dir } {
   try {
@@ -128,6 +129,154 @@ function savePos(id: string, p: { x: number; y: number; dir: Dir }) {
   }
 }
 
+// Fog of war: tiles you have seen stay revealed (saved on this device).
+const FOG_R2 = 17;
+function loadFog(id: string): Uint8Array {
+  const out = new Uint8Array(WORLD_W * WORLD_H);
+  try {
+    const raw = localStorage.getItem(`nodehold.fog.${id}`);
+    if (raw) {
+      const bin = atob(raw);
+      for (let i = 0; i < bin.length && i * 8 < out.length; i++) {
+        const b = bin.charCodeAt(i);
+        for (let k = 0; k < 8 && i * 8 + k < out.length; k++) out[i * 8 + k] = (b >> k) & 1;
+      }
+    }
+  } catch {
+    /* fresh fog */
+  }
+  return out;
+}
+function saveFog(id: string, fog: Uint8Array) {
+  try {
+    let s = '';
+    for (let i = 0; i < fog.length; i += 8) {
+      let b = 0;
+      for (let k = 0; k < 8; k++) if (fog[i + k]) b |= 1 << k;
+      s += String.fromCharCode(b);
+    }
+    localStorage.setItem(`nodehold.fog.${id}`, btoa(s));
+  } catch {
+    /* private mode */
+  }
+}
+/** Reveal around a point. Returns true when anything new came into view. */
+function reveal(fog: Uint8Array, p: Point): boolean {
+  let changed = false;
+  for (let dy = -4; dy <= 4; dy++) {
+    for (let dx = -4; dx <= 4; dx++) {
+      if (dx * dx + dy * dy > FOG_R2) continue;
+      const x = p.x + dx;
+      const y = p.y + dy;
+      if (x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) continue;
+      const i = y * WORLD_W + x;
+      if (!fog[i]) {
+        fog[i] = 1;
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
+const MM = 3; // minimap pixels per tile
+const MM_COLORS: Record<string, string> = {
+  ground: '#173a33',
+  fiber: '#1f5a46',
+  road: '#3fb89a',
+  pylon: '#5b7fa8',
+  pool: '#1f6f99',
+  wall: '#0a0f16',
+  gate: '#ff5c7a',
+  gym: '#7fd8ff',
+  home: '#f2b84b',
+  plot: '#c79bff',
+};
+
+/** A small map of everything you have uncovered. Tap it to walk there. */
+function MiniMap(props: {
+  pos: Point;
+  fog: Uint8Array | null;
+  fogV: number;
+  openGates: number;
+  gyms: CampaignResponse['stages'];
+  bases: WorldBase[];
+  dest: Point | null;
+  onTap: (x: number, y: number) => void;
+  onHide: () => void;
+}) {
+  const { pos, fog, fogV, openGates, gyms, bases, dest, onTap, onHide } = props;
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current;
+    const g = c?.getContext('2d');
+    if (!c || !g) return;
+    g.fillStyle = '#0b121b';
+    g.fillRect(0, 0, c.width, c.height);
+    for (let y = 0; y < WORLD_H; y++) {
+      for (let x = 0; x < WORLD_W; x++) {
+        if (!fog || fog[y * WORLD_W + x] !== 1) continue;
+        let t: string = tileAt(world, x, y);
+        if (t === 'gate' && world.gates.findIndex((p) => p.x === x && p.y === y) < openGates) t = 'road';
+        g.fillStyle = MM_COLORS[t] ?? '#173a33';
+        g.fillRect(x * MM, y * MM, MM, MM);
+      }
+    }
+    const seen = (p: Point) => fog?.[p.y * WORLD_W + p.x] === 1;
+    for (const s of gyms) {
+      const p = world.gyms[s.stage - 1];
+      if (!p || !seen(p)) continue;
+      g.fillStyle = s.stars === 3 ? '#f2b84b' : s.unlocked ? '#7fd8ff' : '#3a4352';
+      g.fillRect(p.x * MM - 1, p.y * MM - 1, MM + 2, MM + 2);
+    }
+    for (const b of bases) {
+      const p = world.plots[b.plot];
+      if (!p || !seen(p)) continue;
+      g.fillStyle = b.revengeRaidId ? '#ff5c7a' : '#c79bff';
+      g.fillRect(p.x * MM - 1, p.y * MM - 1, MM + 2, MM + 2);
+    }
+    if (dest) {
+      g.strokeStyle = '#f2b84b';
+      g.strokeRect(dest.x * MM - 1.5, dest.y * MM - 1.5, MM + 3, MM + 3);
+    }
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.arc(pos.x * MM + MM / 2, pos.y * MM + MM / 2, 3, 0, Math.PI * 2);
+    g.fill();
+  }, [pos, fog, fogV, openGates, gyms, bases, dest]);
+
+  // Keep the dot in view: the map scrolls with you on short screens.
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const w = wrap.current;
+    if (!w) return;
+    w.scrollTop = Math.max(0, pos.y * MM - w.clientHeight / 2);
+  }, [pos.y]);
+
+  return (
+    <div className="minimap">
+      <div className="minimap-scroll" ref={wrap}>
+        <canvas
+          ref={ref}
+          width={WORLD_W * MM}
+          height={WORLD_H * MM}
+          aria-label="Minimap. Tap a spot to walk there."
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            const r = e.currentTarget.getBoundingClientRect();
+            const x = Math.floor(((e.clientX - r.left) / r.width) * WORLD_W);
+            const y = Math.floor(((e.clientY - r.top) / r.height) * WORLD_H);
+            if (x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H) onTap(x, y);
+          }}
+        />
+      </div>
+      <button type="button" className="minimap-hide" onClick={onHide} aria-label="Hide the minimap">
+        ×
+      </button>
+    </div>
+  );
+}
+
 export function WorldScreen() {
   const { me, refresh, say } = useGame();
   const playerId = me?.player.id ?? 'guest';
@@ -145,9 +294,32 @@ export function WorldScreen() {
   const viewRef = useRef<HTMLDivElement>(null);
   const queue = useRef<Point[]>([]);
   const afterWalk = useRef<Point | null>(null);
+  const [dest, setDest] = useState<Point | null>(null);
+  const [showMap, setShowMap] = useState(() => {
+    try {
+      return localStorage.getItem('nodehold.minimap') !== '0';
+    } catch {
+      return true;
+    }
+  });
   const held = useRef<Dir | null>(null);
   const posRef = useRef(pos);
   posRef.current = pos;
+  const fog = useRef<Uint8Array | null>(null);
+  if (fog.current === null) {
+    fog.current = loadFog(playerId);
+    reveal(fog.current, pos);
+    reveal(fog.current, world.start);
+  }
+  const [fogV, setFogV] = useState(0);
+  const revealed = (x: number, y: number) => x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H || fog.current?.[y * WORLD_W + x] === 1;
+  useEffect(() => {
+    const f = fog.current;
+    if (!f || !reveal(f, pos)) return;
+    setFogV((v) => v + 1);
+    const t = window.setTimeout(() => saveFog(playerId, f), 400);
+    return () => window.clearTimeout(t);
+  }, [pos, playerId]);
   const dataRef = useRef(data);
   dataRef.current = data;
   const collecting = useRef(new Set<number>());
@@ -279,6 +451,7 @@ export function WorldScreen() {
         if (!step(dir)) queue.current = [];
         if (queue.current.length === 0) {
           setWalking(false);
+          setDest(null);
           if (afterWalk.current !== null) {
             const target = afterWalk.current;
             afterWalk.current = null;
@@ -462,14 +635,25 @@ export function WorldScreen() {
     queue.current = path;
     afterWalk.current = solidTarget ? { x, y } : null;
     setWalking(path.length > 0);
+    setDest(path.length > 0 ? { x, y } : null);
   }
 
   tapTileRef.current = tapTile;
+
+  function toggleMap(on: boolean) {
+    setShowMap(on);
+    try {
+      localStorage.setItem('nodehold.minimap', on ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  }
 
   const pad = (dir: Dir | null) => (e: React.PointerEvent) => {
     e.preventDefault();
     queue.current = [];
     afterWalk.current = null;
+    setDest(null);
     held.current = dir;
     if (dir) step(dir);
   };
@@ -490,10 +674,15 @@ export function WorldScreen() {
         const z = zoneOf(y);
         const gateIdx = t === 'gate' ? world.gates.findIndex((g) => g.x === x && g.y === y) : -1;
         const open = gateIdx >= 0 && gateIdx < openGates;
+        const isRoad = t === 'road' || open;
+        // Road direction for the glowing data bus: horizontal, vertical or a junction.
+        const rd = isRoad ? `${ROADISH.has(tileAt(world, x - 1, y)) || ROADISH.has(tileAt(world, x + 1, y)) ? ' rd-h' : ''}${ROADISH.has(tileAt(world, x, y - 1)) || ROADISH.has(tileAt(world, x, y + 1)) ? ' rd-v' : ''}` : '';
+        const h9 = (x * 7 + y * 13 + ((x * y) % 5)) % 9;
+        const v = h9 < 5 ? h9 : 0;
         out.push(
           <div
             key={`${x},${y}`}
-            className={`wt wt-${open ? 'road' : t} wz-${z}`}
+            className={`wt wt-${isRoad ? 'road' : t} wz-${z} v${v}${rd}`}
             style={{ left: x * T, top: y * T }}
             onClick={() => tapTile(x, y)}
           >
@@ -524,6 +713,20 @@ export function WorldScreen() {
     // tapTile reads refs only; re-render when the window or gates change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [x0, x1, y0, y1, openGates]);
+
+  // Fog sits above everything on the map. Tiles next to seen ground are thinner, so the edge looks soft.
+  const fogTiles = useMemo(() => {
+    const out: ReactElement[] = [];
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        if (revealed(x, y)) continue;
+        const edge = revealed(x - 1, y) || revealed(x + 1, y) || revealed(x, y - 1) || revealed(x, y + 1);
+        out.push(<div key={`f${x},${y}`} className={`fog${edge ? ' fog-edge' : ''}`} style={{ left: x * T, top: y * T }} onClick={() => tapTile(x, y)} />);
+      }
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [x0, x1, y0, y1, fogV]);
 
   const gymView = gym !== null && data ? data.stages[gym - 1] : null;
   const stars = data ? data.stages.reduce((s, g) => s + g.stars, 0) : 0;
@@ -666,6 +869,8 @@ export function WorldScreen() {
               </div>
             ),
           )}
+          {dest && <div className="dest-mark" style={{ left: dest.x * T, top: dest.y * T }} aria-hidden="true" />}
+          {fogTiles}
           <div className={`scout face-${pos.dir}${walking ? ' walking' : ''}`} style={{ transform: `translate(${pos.x * T}px, ${pos.y * T}px)` }} aria-hidden="true">
             <svg viewBox="0 0 40 40">
               <ellipse cx="20" cy="35" rx="10" ry="3.5" className="shadow" />
@@ -680,6 +885,23 @@ export function WorldScreen() {
             </svg>
           </div>
         </div>
+        {showMap ? (
+          <MiniMap
+            pos={pos}
+            fog={fog.current}
+            fogV={fogV}
+            openGates={openGates}
+            gyms={data?.stages ?? []}
+            bases={bases}
+            dest={dest}
+            onTap={(x, y) => tapTile(x, y)}
+            onHide={() => toggleMap(false)}
+          />
+        ) : (
+          <button type="button" className="minimap-open" onClick={() => toggleMap(true)} aria-label="Show the minimap">
+            Map
+          </button>
+        )}
         <div className="dpad" aria-label="Walk">
           {(['up', 'left', 'right', 'down'] as Dir[]).map((d) => (
             <button
