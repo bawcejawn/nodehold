@@ -5,7 +5,7 @@ import { Coach } from './coach';
 import { FxLayer } from './fx';
 import { GoalBar } from './goal';
 import { ModPicker } from './mods';
-import { WelcomeBack } from './welcome';
+import { WelcomeBack, useRivalSync } from './welcome';
 import { useGame } from './game';
 import { BaseScreen } from './screens/Base';
 import { FirstRun } from './screens/FirstRun';
@@ -47,6 +47,8 @@ export function App() {
     window.addEventListener('nodehold:rank', open);
     return () => window.removeEventListener('nodehold:rank', open);
   }, []);
+
+  useRivalSync(me?.player.id ?? null);
 
   if (signedIn === null) {
     return (

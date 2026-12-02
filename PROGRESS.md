@@ -117,3 +117,7 @@ Check: pass (lint, typecheck, 215 tests, raid smoke). In the practice build "Com
 ## 2026-12-02 — v2 overhaul step 15: unit forms (O15.1–O15.2)
 What changed: `UNIT_FORMS`, `unitForm`, `unitFormName` in `src/game/units.ts`; `form`/`formName` in the `/api/me` units; `evolved` on unit level-up; form layers in `UnitArt`; Squad and Node Index show forms. No migration.
 Check: pass (lint, typecheck, 217 tests, raid smoke). In the practice build a Mite Swarm levelled to 3 and evolved into Hive Cluster.
+
+## 2026-12-02 — v2 overhaul step 16: rivals that fight back (O16.1–O16.4)
+What changed: `src/game/rivalraids.ts`, `POST /api/rivals/sync` and Nemesis in `routes/rivals.ts`, migration `0011_rival_sync.sql` (needs applying on Cloudflare before deploy), sync hook in `welcome.tsx`, Nemesis card on Base and Rivals, crews on the weekly board, guide-only Base while the guide runs.
+Check: pass (lint, typecheck, 223 tests, raid smoke). In the practice build, after skipping a day, Relay Outpost broke in and took 464 Core; it became the Nemesis with a Get revenge button.

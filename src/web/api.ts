@@ -273,6 +273,7 @@ export interface RivalNode {
   defense: number;
   rating: number | null;
   raidedYouThisWeek: number;
+  coreTakenThisWeek: number;
   revengeRaidId: string | null;
   beatable: boolean;
   shielded: boolean;
@@ -286,6 +287,7 @@ export interface RivalsResponse {
   you: { strengthRank: number; weekRank: number; rating: number; strength: number };
   byStrength: RivalNode[];
   ladder: (RivalNode & { weekRank: number; title: string | null })[];
+  nemesis: RivalNode | null;
 }
 
 export interface IndexResponse {

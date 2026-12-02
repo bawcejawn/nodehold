@@ -19,3 +19,4 @@ export * from './rivals';
 export * from './collection';
 export * from './events';
 export * from './unlocks';
+export * from './rivalraids';

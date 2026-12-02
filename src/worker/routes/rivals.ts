@@ -1,7 +1,15 @@
 // Rivals: the nodes around you ranked by Strength and by this week's Signal Rating.
 import { Hono } from 'hono';
 import {
+  RAID_SHIELD_MS,
   REVENGE_WINDOW_MS,
+  dueRivalRaids,
+  fitIntoVault,
+  protectWithMods,
+  resolveRaid,
+  rivalSlot,
+  vaultCapacity,
+  vaultProtectPct,
   bestIndexTitle,
   type RaidRecord,
   buildWorld,
@@ -15,8 +23,9 @@ import {
   weekTitle,
 } from '../../game';
 import { loadLive } from '../common';
+import { randomId } from '../crypto';
 import type { AppEnv } from '../env';
-import type { PlayerRow } from '../player';
+import { type PlayerRow, StaleRevisionError, guardStatement, runGuardedBatch, updatePlayerStatement } from '../player';
 import { loadLayoutPct, loadPower } from '../power';
 import { placedFor } from './bases';
 import { loadStars } from './campaign';
@@ -54,7 +63,7 @@ rivals.get('/rivals', async (c) => {
   const [raids, strengths, claims] = await Promise.all([
     db
       .prepare(
-        `SELECT id, attacker_id, defender_id, attack, defense, winner, revenge, revenge_used, created_at FROM raids
+        `SELECT id, attacker_id, defender_id, attack, defense, winner, revenge, revenge_used, loot_core, created_at FROM raids
          WHERE created_at >= ? AND (attacker_id IN (${marks}) OR defender_id IN (${marks}))`,
       )
       .bind(weekStart, ...ids, ...ids)
@@ -67,6 +76,7 @@ rivals.get('/rivals', async (c) => {
         winner: 'attacker' | 'defender';
         revenge: number;
         revenge_used: number;
+        loot_core: number;
         created_at: number;
       }>(),
     Promise.all(all.map((a) => strengthOf(db, a.base))),
@@ -96,8 +106,9 @@ rivals.get('/rivals', async (c) => {
       strength: s.power,
       attack: s.attack,
       defense: s.defense,
-      rating: b.is_bot === 1 ? null : signalRating(records, b.id),
+      rating: signalRating(records, b.id),
       raidedYouThisWeek: raidedYou.length,
+      coreTakenThisWeek: raidedYou.filter((r) => r.winner === 'attacker').reduce((sum, r) => sum + r.loot_core, 0),
       revengeRaidId: revenge?.id ?? null,
       // Roughly beatable: your best attack is above their defense.
       beatable: !isYou && myStrength.attack > s.defense,
@@ -107,9 +118,14 @@ rivals.get('/rivals', async (c) => {
       at: plot >= 0 ? w.plots[plot] ?? null : null,
     };
   });
-  const players = nodes.filter((nd) => !nd.house).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.strength - a.strength);
+  // Rival crews (computer-run) are on the weekly board too, so there is always someone to pass.
+  const players = [...nodes].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.strength - a.strength);
   const ladder = players.map((nd, i) => ({ ...nd, weekRank: i + 1, title: (nd.rating ?? 0) > 0 ? weekTitle(i + 1) : null }));
   const byStrength = [...nodes].sort((a, b) => b.strength - a.strength);
+  // Your Nemesis: whoever took the most Core from you this week.
+  const nemesis = nodes
+    .filter((nd) => !nd.isYou && nd.coreTakenThisWeek > 0)
+    .sort((a, b) => b.coreTakenThisWeek - a.coreTakenThisWeek || b.raidedYouThisWeek - a.raidedYouThisWeek)[0];
   return c.json({
     weekEndsAt: weekStart + WEEK_MS,
     you: {
@@ -120,5 +136,107 @@ rivals.get('/rivals', async (c) => {
     },
     byStrength,
     ladder,
+    nemesis: nemesis ?? null,
   });
+});
+
+/**
+ * POST /api/rivals/sync: rival crews that were due to raid you since your last visit do so now,
+ * each at its own planned time. Only Core is taken (never Pulse), and shields are respected.
+ */
+rivals.post('/rivals/sync', async (c) => {
+  const db = c.env.DB;
+  const now = c.var.now;
+  const { row, live } = await loadLive(c, true);
+  const saved = await db.prepare('SELECT slot FROM rival_sync WHERE player_id = ?').bind(live.id).first<{ slot: number }>();
+  if (!saved) {
+    await db.prepare('INSERT OR IGNORE INTO rival_sync (player_id, slot) VALUES (?, ?)').bind(live.id, rivalSlot(now)).run();
+    return c.json({ ok: true, raids: 0 });
+  }
+  const { raids: plans, synced } = dueRivalRaids(live.id, saved.slot, now);
+  if (synced === saved.slot) return c.json({ ok: true, raids: 0 });
+  const mark = db.prepare('UPDATE rival_sync SET slot = ? WHERE player_id = ? AND slot = ?').bind(synced, live.id, saved.slot);
+  const crews = plans.length ? (await placedFor(db, live)).filter((p) => p.base.is_bot === 1).map((p) => p.base) : [];
+  if (crews.length === 0) {
+    await mark.run();
+    return c.json({ ok: true, raids: 0 });
+  }
+  const [power, layout] = await Promise.all([
+    loadPower(db, live.id),
+    loadLayoutPct(db, { id: live.id, walls: live.walls_lvl, turrets: live.turrets_lvl, isBot: false }),
+  ]);
+  const p: PlayerRow = { ...live };
+  const statements: D1PreparedStatement[] = [];
+  let count = 0;
+  for (const plan of plans) {
+    if (plan.at < live.created_at) continue;
+    if (isShielded({ newbieShieldEndsAt: p.newbie_shield_ends_at, shieldEndsAt: p.shield_ends_at }, plan.at)) continue;
+    const crew = crews[plan.pick % crews.length]!;
+    const outcome = resolveRaid({
+      attackerRaidCampLevel: Math.max(1, p.node_core_lvl),
+      stance: plan.stance,
+      revenge: false,
+      defenderWallsLevel: p.walls_lvl,
+      defenderTurretsLevel: p.turrets_lvl,
+      defenderCore: p.core,
+      defenderPulse: 0,
+      defenderProtectPct: protectWithMods(vaultProtectPct(p.vault_lvl), power.protectPct),
+      attackBonusPct: plan.bonusPct,
+      defenseBonusPct: power.defensePct + layout[plan.stance],
+    });
+    const raidId = randomId(12);
+    const before = p.core;
+    let shield: number | null = null;
+    if (outcome.winner === 'attacker') {
+      p.core -= outcome.lootCore;
+      p.shield_ends_at = plan.at + RAID_SHIELD_MS;
+      shield = p.shield_ends_at;
+      statements.push(db.prepare('UPDATE players SET core = core + ? WHERE id = ?').bind(outcome.lootCore, crew.id));
+    } else {
+      p.core = fitIntoVault(p.core, outcome.defenseRewardCore, vaultCapacity(p.vault_lvl));
+      p.first_defense_win = 1;
+    }
+    const reward = Math.max(0, p.core - before);
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO raids (id, attacker_id, defender_id, stance, revenge, revenge_for_raid_id, idempotency_key, period_id,
+             attack, defense, winner, loot_core, loot_pulse, defense_reward_core, defender_shield_ends_at, created_at)
+           VALUES (?, ?, ?, ?, 0, NULL, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+        )
+        .bind(raidId, crew.id, p.id, plan.stance, `rival:${p.id}:${plan.slot}`, p.period_id, outcome.attack, outcome.defense, outcome.winner, outcome.lootCore, reward, shield ?? 0, plan.at),
+      db.prepare('INSERT INTO reports (id, player_id, raid_id, role, unread, body, created_at) VALUES (?, ?, ?, ?, 1, ?, ?)').bind(
+        randomId(12),
+        p.id,
+        raidId,
+        'defender',
+        JSON.stringify({
+          role: 'defender',
+          raidId,
+          opponentId: crew.id,
+          opponentName: crew.display_name,
+          stance: plan.stance,
+          revenge: false,
+          winner: outcome.winner,
+          attack: outcome.attack,
+          defense: outcome.defense,
+          lootCore: outcome.lootCore,
+          lootPulse: 0,
+          defenseRewardCore: reward,
+          defenderShieldEndsAt: shield,
+          revengeUntil: outcome.winner === 'attacker' ? plan.at + REVENGE_WINDOW_MS : null,
+        }),
+        plan.at,
+      ),
+    );
+    count++;
+  }
+  try {
+    await runGuardedBatch(db, [mark, guardStatement(db), ...(count ? [updatePlayerStatement(db, row, p), guardStatement(db)] : []), ...statements]);
+  } catch (err) {
+    // Another tab synced first: nothing to do.
+    if (err instanceof StaleRevisionError || String(err).includes('UNIQUE')) return c.json({ ok: true, raids: 0 });
+    throw err;
+  }
+  return c.json({ ok: true, raids: count });
 });

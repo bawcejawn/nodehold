@@ -11,6 +11,43 @@ import { play } from './sfx';
 
 const AWAY_MS = 20 * 60_000;
 
+/** Let rival crews that were due raid you land now (the server decides). Resolves to how many landed. */
+let syncing: Promise<number> | null = null;
+export function syncRivals(): Promise<number> {
+  syncing ??= api<{ raids: number }>('POST', '/rivals/sync')
+    .then((r) => r.raids)
+    .catch(() => 0)
+    .finally(() => {
+      syncing = null;
+    });
+  return syncing;
+}
+
+/** Keep rival raids landing while you play: every 5 minutes and when you come back to the tab. */
+export function useRivalSync(playerId: string | null) {
+  const { refresh, say } = useGame();
+  useEffect(() => {
+    if (!playerId) return;
+    const run = () =>
+      void syncRivals().then((n) => {
+        if (n > 0) {
+          void refresh().catch(() => undefined);
+          window.dispatchEvent(new Event('nodehold:raided'));
+          say(n === 1 ? 'A rival crew just raided your base. See Rivals for the replay.' : `${n} rival raids hit your base. See Rivals for the replays.`);
+        }
+      });
+    const first = window.setTimeout(run, 4000);
+    const t = window.setInterval(run, 5 * 60_000);
+    const vis = () => document.visibilityState === 'visible' && run();
+    document.addEventListener('visibilitychange', vis);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(t);
+      document.removeEventListener('visibilitychange', vis);
+    };
+  }, [playerId, refresh, say]);
+}
+
 function readSeen(id: string): { at: number; period: string } | null {
   try {
     const raw = localStorage.getItem(`nodehold.seen.${id}`);
@@ -46,7 +83,8 @@ export function WelcomeBack({ blocked, onOpenChange }: { blocked: boolean; onOpe
     const now = Date.now();
     if (seen && now - seen.at >= AWAY_MS) {
       setAway({ ms: now - seen.at, newDay: seen.period !== period });
-      api<{ reports: Report[] }>('GET', '/reports')
+      syncRivals()
+        .then(() => api<{ reports: Report[] }>('GET', '/reports'))
         .then((r) => setRaids(r.reports.filter((x) => x.role === 'defender' && x.createdAt > seen.at)))
         .catch(() => setRaids([]));
     }

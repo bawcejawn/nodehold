@@ -14,6 +14,7 @@ import { LayoutEditor } from '../layout';
 import { LoopCard } from '../loop';
 import { BaseScene } from '../basescene';
 import { EventBanner } from '../events';
+import { BaseNemesis } from '../rivals';
 
 
 /** Core waiting at the Generator. Tap it to bank it with a burst of orbs. */
@@ -170,12 +171,16 @@ export function BaseScreen() {
     }
   }
 
+  // While the getting-started guide runs, keep Base to the guide and your buildings, so the tile it points at is on screen.
+  const guiding = Boolean(coach && coach.id !== 'finish');
+
   return (
     <>
-      <LoopCard />
-      <EventBanner />
-      <TonightStrip />
-      {p && (
+      {!guiding && <BaseNemesis />}
+      {!guiding && <LoopCard />}
+      {!guiding && <EventBanner />}
+      {!guiding && <TonightStrip />}
+      {p && !guiding && (
         <section id="vault" className={`vault-meter${full ? ' full' : ''}`} aria-label="Vault">
           <div className="vault-row">
             <strong>Vault</strong>
@@ -232,7 +237,7 @@ export function BaseScreen() {
             />
             <p className="muted small base-tip">Tap a building to upgrade it. Glowing ones are ready.</p>
           </div>
-          <UnlockTrack levels={data.player.levels} core={liveCore} onPick={(t) => setSelected(t)} />
+          {!guiding && <UnlockTrack levels={data.player.levels} core={liveCore} onPick={(t) => setSelected(t)} />}
           <MissionsCard />
         </>
       )}
