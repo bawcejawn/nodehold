@@ -56,3 +56,15 @@ describe('buildReplay', () => {
     }
   }
 });
+
+describe('base lanes', () => {
+  it('Siege comes from the south, Strike from the west, Swarm from all sides', async () => {
+    const { BASE_LANES, buildReplay } = await import('../../src/game');
+    const at = (stance: 'strike' | 'siege' | 'swarm') =>
+      buildReplay({ attack: 3000, defense: 2000, stance, breached: true, seed: 'lanes', lane: BASE_LANES[stance] }).units.map((u) => u.angle);
+    for (const a of at('siege')) expect(Math.abs(a - Math.PI / 2)).toBeLessThan(0.6);
+    for (const a of at('strike')) expect(Math.abs(a - Math.PI)).toBeLessThan(0.6);
+    const swarm = at('swarm');
+    expect(Math.max(...swarm) - Math.min(...swarm)).toBeGreaterThan(Math.PI * 1.5);
+  });
+});
