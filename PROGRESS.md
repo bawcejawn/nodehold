@@ -169,3 +169,7 @@ Check: pass (lint, typecheck, 261 tests, raid smoke). Practice build: two builde
 ## 2026-12-02 — v2 overhaul step 28: trophies, Star Bonus, achievements (O28.1–O28.3)
 Carl asked to keep researching what brings players back. Added the league ladder, a daily stars goal and long-term achievements. `src/game/leagues.ts`, `starbonus.ts`, `achievements.ts`, `routes/goals.ts`. Migration `0020_trophies.sql`.
 Check: pass (lint, typecheck, 266 tests, raid smoke). Practice build: +12 trophies after a 3-star win, Star Bonus 3/5, Flawless ready to claim.
+
+## 2026-12-02 — v2 overhaul step 29: obvious troops and defending, lively and live battles (O29.1–O29.4)
+Carl's playtest: could not find how to use troops or defend in Explore, still bland. Explore now has Army and Attack buttons, ⚔ tags, a first-attack prompt and a hunter alert with the way to the EMP. Battles have effects and are now live (Carl approved lifting "no real-time combat" for raids). No migration.
+Check: pass (lint, typecheck, 269 tests, raid smoke). Practice build: live battle with Surge, 3 stars, +12 trophies.

@@ -17,12 +17,15 @@ export function RaidResult({
   closeLabel = "Close",
   refunded = false,
   battle: given,
+  watched = false,
 }: {
   report: R;
   onClose: () => void;
   closeLabel?: string;
   refunded?: boolean;
   battle?: RaidBattle;
+  /** The player just fought it live, so jump to the end. */
+  watched?: boolean;
 }) {
   const { me } = useGame();
   const planned = report.stars !== undefined;
@@ -53,7 +56,7 @@ export function RaidResult({
   return (
     <Sheet title={done ? title : mine ? `Attacking ${report.opponentName}` : `${report.opponentName} attacks!`} onClose={onClose}>
       {planned && battle ? (
-        <BattlePlayback setup={battle.setup} drops={battle.drops} skipNow={skip} onEnd={() => setDone(true)} />
+        <BattlePlayback setup={battle.setup} drops={battle.drops} boosts={battle.boosts} endAt={battle.endAt} skipNow={skip || watched} onEnd={() => setDone(true)} />
       ) : planned ? null : !mine && me ? (
         <BaseScene
           levels={me.player.levels}

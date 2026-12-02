@@ -36,6 +36,9 @@ import {
   wantedBounty,
   weekStartMs,
   type BattleSetup,
+  type Boost,
+  checkBoosts,
+  BATTLE_MAX_S,
   trophyChange,
   leagueBonus,
   type ArmyState,
@@ -311,9 +314,20 @@ export interface ReportBody {
 /** Read the client's troop drops. Anything odd is rejected later by checkDrops. */
 function parseDrops(raw: unknown[]): Drop[] {
   if (raw.length > 40) throw new ApiError(400, 'bad_drops', 'Too many drops.');
-  return raw.map((d) => {
-    const o = (d ?? {}) as Record<string, unknown>;
-    return { kind: o.kind as Drop['kind'], x: Number(o.x), y: Number(o.y), n: Number(o.n) };
+  return raw.map((item) => {
+    const o = (item ?? {}) as Record<string, unknown>;
+    const d: Drop = { kind: o.kind as Drop['kind'], x: Number(o.x), y: Number(o.y), n: Number(o.n) };
+    if (o.at !== undefined && o.at !== null) d.at = Number(o.at);
+    return d;
+  });
+}
+
+function parseBoosts(raw: unknown): Boost[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw) || raw.length > 4) throw new ApiError(400, 'bad_drops', 'Bad boosts.');
+  return raw.map((b) => {
+    const o = (b ?? {}) as Record<string, unknown>;
+    return { kind: o.kind as Boost['kind'], x: Number(o.x), y: Number(o.y), at: Number(o.at) };
   });
 }
 
@@ -429,7 +443,7 @@ world.post('/raids', async (c) => {
   });
 
   // A planned attack: the battle decides the winner, and loot follows how much was destroyed.
-  let battle: { setup: BattleSetup; drops: Drop[] } | null = null;
+  let battle: { setup: BattleSetup; drops: Drop[]; boosts?: Boost[]; endAt?: number } | null = null;
   let stars: number | null = null;
   let destruction: number | null = null;
   let armyBefore: ArmyState | null = null;
@@ -447,8 +461,13 @@ world.post('/raids', async (c) => {
     });
     const problem = checkDrops(setup, drops);
     if (problem) throw new ApiError(400, 'bad_drops', problem);
-    const result = simulate(setup, drops);
-    battle = { setup, drops };
+    const boosts = parseBoosts(body.boosts);
+    const boostProblem = checkBoosts(boosts);
+    if (boostProblem) throw new ApiError(400, 'bad_drops', boostProblem);
+    const endAt = body.endAt === undefined || body.endAt === null ? undefined : Number(body.endAt);
+    if (endAt !== undefined && (!Number.isFinite(endAt) || endAt < 0 || endAt > BATTLE_MAX_S)) throw new ApiError(400, 'bad_drops', 'Bad battle end.');
+    const result = simulate(setup, drops, undefined, { boosts, endAt });
+    battle = { setup, drops, ...(boosts.length ? { boosts } : {}), ...(endAt !== undefined ? { endAt } : {}) };
     stars = result.stars;
     destruction = result.destruction;
     const unprotectedCore = Math.floor((defender.core * (100 - dProtect)) / 100);
@@ -680,7 +699,7 @@ world.get('/raids/:id/battle', async (c) => {
     .bind(c.req.param('id'))
     .first<{ attacker_id: string; defender_id: string; battle: string | null }>();
   if (!row || (row.attacker_id !== c.var.playerId && row.defender_id !== c.var.playerId)) throw new ApiError(404, 'no_raid', 'That raid is gone.');
-  return c.json({ battle: row.battle ? (JSON.parse(row.battle) as { setup: BattleSetup; drops: Drop[] }) : null });
+  return c.json({ battle: row.battle ? (JSON.parse(row.battle) as { setup: BattleSetup; drops: Drop[]; boosts?: Boost[]; endAt?: number }) : null });
 });
 
 /** GET /api/reports: newest first. Never writes. */

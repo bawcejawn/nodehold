@@ -42,6 +42,31 @@ export interface Drop {
   x: number;
   y: number;
   n: number;
+  /** Live battles: the second the squad was dropped. Planned attacks leave it out. */
+  at?: number;
+}
+
+/** One-tap boosts you fire during a live battle. One of each per battle. */
+export type BoostKind = 'surge' | 'emp';
+export const BOOST_INFO: Record<BoostKind, { name: string; text: string; radius: number; seconds: number }> = {
+  surge: { name: 'Surge', text: 'Troops in the circle hit 60% harder and move faster for 6 seconds.', radius: 2.5, seconds: 6 },
+  emp: { name: 'EMP Blast', text: 'Turrets in the circle stop firing for 5 seconds.', radius: 2, seconds: 5 },
+};
+export const BOOST_KINDS: readonly BoostKind[] = ['surge', 'emp'];
+
+export interface Boost {
+  kind: BoostKind;
+  x: number;
+  y: number;
+  at: number;
+}
+
+export interface SimOptions {
+  boosts?: Boost[];
+  /** Live battles: stop here (the player ended it). */
+  endAt?: number;
+  /** Keep the clock running while the field is empty (the player may still drop more). */
+  live?: boolean;
 }
 
 export interface BattleResult {
@@ -146,12 +171,31 @@ export function checkDrops(setup: BattleSetup, drops: Drop[]): string | null {
   if (!Array.isArray(drops) || drops.length === 0) return 'Drop at least one squad.';
   if (drops.length > MAX_DROPS) return `Up to ${MAX_DROPS} drops.`;
   const used: Record<TroopKind, number> = { strike: 0, siege: 0, swarm: 0 };
+  const timed = drops.filter((d) => d && d.at !== undefined).length;
+  if (timed !== 0 && timed !== drops.length) return 'Bad drop times.';
   for (const d of drops) {
     if (!d || !TROOP_KINDS.includes(d.kind)) return 'Unknown troop.';
     if (!isRingCell(d.x, d.y)) return 'Troops land only on the edge around the base.';
     if (!Number.isInteger(d.n) || d.n < 1) return 'Bad squad size.';
+    if (d.at !== undefined && (!Number.isFinite(d.at) || d.at < 0 || d.at > BATTLE_MAX_S || Math.round(d.at / BATTLE_DT) * BATTLE_DT !== d.at)) {
+      return 'Bad drop time.';
+    }
     used[d.kind] += d.n;
     if (used[d.kind] > setup.army[d.kind].count) return `You only have ${setup.army[d.kind].count} ${TROOP_INFO[d.kind].name}.`;
+  }
+  return null;
+}
+
+/** Null when the boosts are fine. */
+export function checkBoosts(boosts: Boost[]): string | null {
+  if (!Array.isArray(boosts)) return 'Bad boosts.';
+  const seen = new Set<string>();
+  for (const b of boosts) {
+    if (!b || !BOOST_KINDS.includes(b.kind)) return 'Unknown boost.';
+    if (seen.has(b.kind)) return 'Each boost works once per battle.';
+    seen.add(b.kind);
+    if (![b.x, b.y, b.at].every(Number.isFinite) || b.x < RING_MIN || b.x > RING_MAX || b.y < RING_MIN || b.y > RING_MAX) return 'Bad boost spot.';
+    if (b.at < 0 || b.at > BATTLE_MAX_S || Math.round(b.at / BATTLE_DT) * BATTLE_DT !== b.at) return 'Bad boost time.';
   }
   return null;
 }
@@ -200,7 +244,10 @@ const idx = (x: number, y: number) => (y - RING_MIN) * SPAN + (x - RING_MIN);
 const inBoard = (x: number, y: number) => x >= RING_MIN && x <= RING_MAX && y >= RING_MIN && y <= RING_MAX;
 
 /** Run the battle. onTick, if given, sees every step (the browser uses it to draw the fight). */
-export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickState) => void): BattleResult {
+export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickState) => void, opts: SimOptions = {}): BattleResult {
+  const boosts = opts.boosts ?? [];
+  const active = (kind: BoostKind, t: number, x: number, y: number) =>
+    boosts.some((b) => b.kind === kind && t > b.at && t <= b.at + BOOST_INFO[kind].seconds && (b.x - x) ** 2 + (b.y - y) ** 2 <= BOOST_INFO[kind].radius ** 2);
   const S = setup.structures;
   const hp = S.map((s) => s.hp);
   const wallAt = new Map<number, number>();
@@ -217,7 +264,7 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
         y: d.y,
         hp: st.hp,
         maxHp: st.hp,
-        spawnAt: i * DROP_GAP_S + j * 0.1,
+        spawnAt: (d.at ?? i * DROP_GAP_S) + j * 0.1,
         alive: true,
         spawned: false,
         target: null,
@@ -285,7 +332,7 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
   const totalTargets = targets.length;
   let destroyed = 0;
   const lost: Record<TroopKind, number> = { strike: 0, siege: 0, swarm: 0 };
-  const lastSpawn = troops.length ? troops[troops.length - 1]!.spawnAt : 0;
+  const lastSpawn = troops.reduce((m, tr) => Math.max(m, tr.spawnAt), 0);
   let t = 0;
   const destroy = (id: number) => {
     if (S[id]!.kind === 'wall') epoch++;
@@ -304,7 +351,9 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
       tr.hitting = null;
       if (tr.target === null || hp[tr.target]! <= 0) tr.target = pickTarget(tr);
       if (tr.target === null) continue;
-      const stats = setup.army[tr.kind];
+      const base = setup.army[tr.kind];
+      const surged = active('surge', t, tr.x, tr.y);
+      const stats = surged ? { ...base, dps: base.dps * 1.6, speed: base.speed * 1.4 } : base;
       const tg = S[tr.target]!;
       const dt2 = Math.sqrt((tg.x - tr.x) ** 2 + (tg.y - tr.y) ** 2);
       const strike = (id: number, mult = 1) => {
@@ -353,6 +402,7 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
     // Turrets fire at the nearest troop in range and stay on it while it is in range.
     for (const s of S) {
       if (s.kind !== 'turret' || hp[s.id]! <= 0) continue;
+      if (active('emp', t, s.x, s.y)) continue;
       const r2 = setup.turret.range ** 2;
       let cur = turretTarget.get(s.id);
       const curT = cur !== undefined ? troops[cur] : undefined;
@@ -383,7 +433,8 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
     }
     onTick?.({ t, troops, hp, shots });
     if (destroyed >= totalTargets) break;
-    if (t > lastSpawn && troops.every((tr) => !tr.alive)) break;
+    if (opts.endAt !== undefined && t >= opts.endAt) break;
+    if (!opts.live && t > lastSpawn && troops.every((tr) => !tr.alive)) break;
   }
 
   const destruction = totalTargets ? Math.floor((100 * destroyed) / totalTargets) : 0;

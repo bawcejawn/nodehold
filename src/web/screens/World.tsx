@@ -41,6 +41,7 @@ import { takeGoalTarget } from '../goal';
 import { buzz, play } from '../sfx';
 import { RaidConfirm, type RaidBattle } from '../raid';
 import { RaidResult } from './RaidResult';
+import { useArmy } from '../army';
 
 interface GymView {
   stage: number;
@@ -199,6 +200,14 @@ const MM_COLORS: Record<string, string> = {
 };
 
 /** A small map of everything you have uncovered. Tap it to walk there. */
+function localFlag(k: string): boolean {
+  try {
+    return localStorage.getItem(k) === '1';
+  } catch {
+    return false;
+  }
+}
+
 function MiniMap(props: {
   pos: Point;
   fog: Uint8Array | null;
@@ -296,7 +305,7 @@ function MiniMap(props: {
 }
 
 export function WorldScreen() {
-  const { me, refresh, say } = useGame();
+  const { me, refresh, say, go } = useGame();
   const playerId = me?.player.id ?? 'guest';
   const [data, setData] = useState<CampaignResponse | null>(null);
   const [pos, setPos] = useState(() => loadPos(playerId));
@@ -864,6 +873,38 @@ export function WorldScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [x0, x1, y0, y1, fogV]);
 
+  const army = useArmy();
+  const armyCount = army ? army.troops.strike + army.troops.siege + army.troops.swarm : 0;
+  const firstAttackDone = (me?.starBonus.stars ?? 0) > 0 || (me?.league.trophies ?? 0) > 0 || localFlag('nodehold.firstAttack');
+  const attackable = (() => {
+    let best: { x: number; y: number; d: number } | null = null;
+    for (const b of bases) {
+      if (b.locked || b.shielded || b.growing) continue;
+      const p = world.plots[b.plot];
+      if (!p) continue;
+      const d = Math.abs(p.x - pos.x) + Math.abs(p.y - pos.y);
+      if (!best || d < best.d) best = { x: p.x, y: p.y, d };
+    }
+    return best;
+  })();
+  const chasedBy = hunters.find((h) => h.chasing && !h.scared) ?? null;
+  const nearestEmp = (() => {
+    const list = data?.emps ?? [];
+    let best: { x: number; y: number } | null = null;
+    let bd = Infinity;
+    for (const e of list) {
+      const d = Math.abs(e.x - pos.x) + Math.abs(e.y - pos.y);
+      if (d < bd) {
+        bd = d;
+        best = e;
+      }
+    }
+    if (!best) return null;
+    const dx = best.x - pos.x;
+    const dy = best.y - pos.y;
+    const dir = `${dy < 0 ? 'north' : dy > 0 ? 'south' : ''}${dx !== 0 && dy !== 0 ? '-' : ''}${dx > 0 ? 'east' : dx < 0 ? 'west' : ''}`;
+    return `${bd} tiles ${dir || 'here'}`;
+  })();
   const gymView = gym !== null && data ? data.stages[gym - 1] : null;
   const stars = data ? data.stages.reduce((s, g) => s + g.stars, 0) : 0;
   const zone = CAMPAIGN_ZONES[zoneOf(pos.y)];
@@ -890,6 +931,34 @@ export function WorldScreen() {
           <EnergyPips data={data} />
         </div>
       </div>
+      <div className="world-actions">
+        <button
+          type="button"
+          className="btn small army-chip"
+          onClick={() => {
+            go('base');
+            window.setTimeout(() => document.getElementById('army')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
+          }}
+          title="Your army. Tap to train more."
+        >
+          ⚔ Army {armyCount}
+        </button>
+        {attackable && (
+          <button type="button" className="btn small primary attack-near" onClick={() => tapTile(attackable.x, attackable.y)}>
+            Attack nearest base
+          </button>
+        )}
+      </div>
+      {chasedBy && (
+        <p className="chase-alert" role="status">
+          🔴 A Glitch Hunter is chasing you! Run{nearestEmp ? `, or grab the ⚡ EMP ${nearestEmp}` : ''}.
+        </p>
+      )}
+      {!chasedBy && armyCount > 0 && !firstAttackDone && attackable && (
+        <p className="first-attack" role="status">
+          Your army is ready. Tap <strong>Attack nearest base</strong>, or tap any base on the map, to send your troops in.
+        </p>
+      )}
       <EventBanner compact />
       <div className="world-view" ref={viewRef} role="application" aria-label="World map. Use the arrow keys to walk and Enter to challenge the gym or base you face.">
         <div className="world-layer" style={{ transform: `translate(${-camX}px, ${-camY}px)`, width: WORLD_W * T, height: WORLD_H * T }}>
@@ -960,7 +1029,9 @@ export function WorldScreen() {
                   {(b.intel?.turrets ?? 0) > 1 && <circle cx="34" cy="19" r="3" className="wbase-turret" />}
                   {b.shielded && <ellipse cx="20" cy="26" rx="19" ry="18" className="wbase-shield" />}
                 </svg>
-                <span className="wbase-tag">{state === 'revenge' ? '⚔' : state === 'win' ? '★' : `L${b.intel?.nodeCore ?? 1}`}</span>
+                <span className={`wbase-tag${state === 'win' || state === 'tough' || state === 'revenge' ? ' attack' : ''}`}>
+                  {state === 'revenge' ? '⚔ Revenge' : state === 'win' || state === 'tough' ? `⚔ L${b.intel?.nodeCore ?? 1}` : `L${b.intel?.nodeCore ?? 1}`}
+                </span>
                 {b.wanted && <span className="wbase-wanted">🎯 Wanted</span>}
               </button>
             );
@@ -1094,6 +1165,11 @@ export function WorldScreen() {
           raidsLeft={me.player.raidsLeft}
           onClose={() => setTarget(null)}
           onDone={async (report, refunded, battle) => {
+            try {
+              localStorage.setItem('nodehold.firstAttack', '1');
+            } catch {
+              /* fine */
+            }
             setRaidResult({ report, refunded, battle });
             window.dispatchEvent(new Event('nodehold:world'));
             await Promise.all([load(), refresh()]).catch(() => undefined);
@@ -1105,6 +1181,7 @@ export function WorldScreen() {
           report={raidResult.report}
           refunded={raidResult.refunded}
           battle={raidResult.battle}
+          watched
           closeLabel="Keep exploring"
           onClose={() => {
             setRaidResult(null);

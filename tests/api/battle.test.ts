@@ -95,6 +95,29 @@ describe('planned attacks', () => {
     expect(after.body.queue).toHaveLength(0);
   });
 
+  it('a live battle: timed drops, boosts and an end time give the same result on the server', async () => {
+    const { a, d } = await pair(2, 3);
+    const setup = (await a.client.call<Plan>('GET', `/api/raids/plan/${d.id}`)).body.setup;
+    const drops: Drop[] = [
+      { kind: 'siege', x: -1, y: 3, n: 1, at: 0 },
+      { kind: 'strike', x: -1, y: 2, n: 5, at: 2.5 },
+      { kind: 'swarm', x: 3, y: 7, n: 8, at: 6 },
+    ];
+    const boosts = [{ kind: 'surge' as const, x: 1, y: 3, at: 4 }];
+    const expected = simulate(setup, drops, undefined, { boosts, endAt: 30 });
+    const res = await a.client.call<RaidRes>('POST', '/api/raids', { defenderId: d.id, drops, boosts, endAt: 30, idempotencyKey: key() });
+    expect(res.status).toBe(200);
+    expect(res.body.report.destruction).toBe(expected.destruction);
+    expect(res.body.report.stars).toBe(expected.stars);
+    const fresh = await pair(2, 3);
+    const bad = await fresh.a.client.call<{ error: string }>('POST', '/api/raids', {
+      defenderId: fresh.d.id,
+      drops: [{ kind: 'strike', x: -1, y: 2, n: 1, at: 0.3 }],
+      idempotencyKey: key(),
+    });
+    expect(bad.body.error).toBe('bad_drops');
+  });
+
   it('a weak attack on a strong base gets no stars and pays the defender', async () => {
     const { a, d } = await pair(6, 1);
     const drops: Drop[] = [{ kind: 'strike', x: -1, y: 3, n: 1 }];
