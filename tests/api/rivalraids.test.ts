@@ -73,6 +73,9 @@ describe('rival crews', () => {
       expect(others).toContain(rep.opponentId);
       expect(rep.lootPulse).toBe(0);
     }
+    const crew = await api.db.prepare('SELECT node_core_lvl FROM players WHERE id = ?').bind(reports[0]!.opponentId).first<{ node_core_lvl: number }>();
+    const mine = await api.db.prepare('SELECT node_core_lvl FROM players WHERE id = ?').bind(me.id).first<{ node_core_lvl: number }>();
+    expect(crew!.node_core_lvl).toBeGreaterThanOrEqual(mine!.node_core_lvl);
     const again = await me.client.call<{ raids: number }>('POST', '/api/rivals/sync');
     expect(again.body.raids).toBe(0);
     const rv = (await me.client.call<{ nemesis: { id: string } | null; ladder: { house: boolean }[] }>('GET', '/api/rivals')).body;
