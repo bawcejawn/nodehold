@@ -3,6 +3,7 @@ import { duration } from '../format';
 import { useGame } from '../game';
 import type { Report, Stance } from '../api';
 import { strengthOf } from '../loop';
+import { syncRivals } from '../welcome';
 import { RaidResult } from '../screens/RaidResult';
 
 /** Practice-only controls: skip time forward to test idle income, resets and shields. */
@@ -42,8 +43,10 @@ export function PracticeTools() {
     const m = await import('./backend');
     m.skipAhead(ms);
     setOffset(m.clockOffsetMs());
+    const raids = await syncRivals();
     await refresh();
-    say(`Skipped ahead ${label}.`);
+    if (raids > 0) window.dispatchEvent(new Event('nodehold:raided'));
+    say(raids > 0 ? `Skipped ahead ${label}. Rival crews raided you ${raids} time${raids === 1 ? '' : 's'}: see Rivals.` : `Skipped ahead ${label}.`);
   }
 
   async function reset() {

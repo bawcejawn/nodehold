@@ -26,12 +26,62 @@ function resetIn(ms: number): string {
 
 function Tag({ x }: { x: RivalNode }) {
   if (x.isYou) return <span className="rv-tag you">You</span>;
+  if (x.coreTakenThisWeek > 0 && !x.revengeRaidId) return <span className="rv-tag revenge">Hit you</span>;
   if (x.revengeRaidId) return <span className="rv-tag revenge">Revenge</span>;
   if (x.locked) return <span className="rv-tag">Locked</span>;
   if (x.shielded) return <span className="rv-tag">Shielded</span>;
   if (x.growing) return <span className="rv-tag">Growing</span>;
   if (x.beatable) return <span className="rv-tag win">Beatable</span>;
   return <span className="rv-tag tough">Tough</span>;
+}
+
+/** Your Nemesis: the rival who took the most Core from you this week. */
+export function NemesisCard({ data, compact = false }: { data: RivalsResponse; compact?: boolean }) {
+  const { go } = useGame();
+  const x = data.nemesis;
+  if (!x) return null;
+  const canHit = Boolean(x.at) && !x.locked && !x.shielded && !x.growing;
+  return (
+    <section className={`nemesis${compact ? ' compact' : ''}`} aria-label="Your Nemesis">
+      <span className="nemesis-kicker">⚔ Your Nemesis</span>
+      <strong className="nemesis-name">{x.name}</strong>
+      <span className="small">
+        Took <strong>{n(x.coreTakenThisWeek)} Core</strong> from you this week in {x.raidedYouThisWeek} raid{x.raidedYouThisWeek === 1 ? '' : 's'}. Strength{' '}
+        {n(x.strength)} vs your {n(data.you.strength)}.
+      </span>
+      {canHit ? (
+        <button
+          type="button"
+          className="btn wide nemesis-go"
+          onClick={() => {
+            play('tap');
+            queueWalk(x.at!, go);
+          }}
+        >
+          {x.revengeRaidId ? 'Get revenge (bonus loot)' : 'Strike back'} →
+        </button>
+      ) : (
+        <span className="muted small">{x.shielded ? 'They are shielded for now. Build up and hit back later.' : x.locked ? 'Their base is behind a gate. Beat the warden to reach it.' : 'Grow your node to take them on.'}</span>
+      )}
+      {!x.beatable && canHit && <span className="muted small">Their defense is above your attack. Upgrade your Raid Camp or pick the counter stance.</span>}
+    </section>
+  );
+}
+
+/** Nemesis card for the Base screen (loads rivals on its own). */
+export function BaseNemesis() {
+  const { me } = useGame();
+  const [data, setData] = useState<RivalsResponse | null>(null);
+  useEffect(() => {
+    const load = () =>
+      api<RivalsResponse>('GET', '/rivals')
+        .then(setData)
+        .catch(() => undefined);
+    load();
+    window.addEventListener('nodehold:raided', load);
+    return () => window.removeEventListener('nodehold:raided', load);
+  }, [me?.player.revision]);
+  return data ? <NemesisCard data={data} compact /> : null;
 }
 
 export function Rivals() {
@@ -62,6 +112,7 @@ export function Rivals() {
 
   return (
     <section className="rivals" aria-label="Rivals">
+      <NemesisCard data={data} />
       <div className="rv-you">
         <div>
           <span className="rv-big">#{data.you.strengthRank}</span>
@@ -104,6 +155,7 @@ export function Rivals() {
               {x.name}
               {x.title && <span className="rv-title">{x.title}</span>}
               {x.badge && <span className="rv-badge">{x.badge}</span>}
+              {x.house && !x.isYou && <span className="rv-crew">crew</span>}
               {x.raidedYouThisWeek > 0 && !x.isYou && <span className="muted small"> · raided you {x.raidedYouThisWeek}×</span>}
             </span>
             <span className="rv-val">{tab === 'strength' ? n(x.strength) : n(x.rating ?? 0)}</span>
@@ -123,7 +175,7 @@ export function Rivals() {
           Show all {rows.length}
         </button>
       )}
-      {tab === 'week' && rows.length <= 1 && <p className="muted small">No other players nearby yet. House nodes are not on this board.</p>}
+      {tab === 'week' && <p className="muted small">"crew" marks computer-run rival crews. They raid, defend and climb this board like anyone else.</p>}
     </section>
   );
 }

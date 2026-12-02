@@ -182,3 +182,10 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 
 - [x] O15.1 Every unit changes form at level 3 and level 5: a new name (for example Spark Dart → Arc Lance → Storm Comet) and a new look (a crest and aura, then a crown and orbiting sparks). Looks only; power still comes from level.
 - [x] O15.2 Squad shows the form name, a Form tag and when the next form comes; levelling into a new form plays an "Evolved into …" burst. The Node Index shows your units in their current form. `POST /api/units/:kind/level` returns `evolved`.
+
+## v2 Overhaul step 16 — Rivals that fight back
+
+- [x] O16.1 Rival crews (`src/game/rivalraids.ts`): the computer-run bases in your Wastes raid you on a fixed schedule (one chance per 8-hour slot, about half of them; catches up at most a day). Their attack scales with your Node Core, so Walls, Turrets, layout and defender units decide it. They take Core above your safe share (never Pulse), shields are respected, and a loss shields you as usual. Fixed by the calendar and your id, no random rolls.
+- [x] O16.2 `POST /api/rivals/sync` lands due raids with defender reports and replays (migration `0011_rival_sync.sql`). The app syncs on load, every 5 minutes and when you come back to the tab; the welcome-back card syncs first. Practice time skips sync too.
+- [x] O16.3 Nemesis: whoever took the most Core from you this week, on Base and Rivals, with Get revenge / Strike back that walks you there. Rival crews are on the weekly board (tagged "crew").
+- [x] O16.4 While the getting-started guide runs, Base shows just the guide and your buildings, so the tile it points at is on screen.
