@@ -40,67 +40,127 @@ function angleOf(c: { x: number; y: number }) {
 const scale = (d: number) => (d / FIELD.spawn) * (C - 6);
 const at = (angle: number, d: number) => ({ x: C + Math.cos(angle) * scale(d), y: C + Math.sin(angle) * scale(d) });
 
+/** Ground shadow and a raised plinth every corner building stands on. */
+function Plinth() {
+  return (
+    <>
+      <ellipse cx="32" cy="56" rx="26" ry="5" className="bs-shadow" />
+      <path d="M6 46h52v6a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" className="bs-plinth-front" />
+      <rect x="6" y="40" width="52" height="8" rx="3" className="bs-plinth-top" />
+    </>
+  );
+}
+
 function Building({ type, level }: { type: BuildingType; level: number }): ReactElement {
   const t = tier(level);
   switch (type) {
     case 'generator':
       return (
         <g className={`bs-gen t${t}`}>
-          <rect x="8" y="20" width="48" height="34" rx="6" className="bs-metal" />
-          {Array.from({ length: t + 1 }, (_, i) => (
-            <rect key={i} x={14 + i * (36 / (t + 1))} y={10 - t * 2} width="8" height={16 + t * 4} rx="3" className="bs-coil" />
+          <Plinth />
+          <rect x="10" y="22" width="44" height="22" rx="4" fill="url(#bs-g-metal)" className="bs-edge" />
+          <rect x="10" y="38" width="44" height="6" rx="2" className="bs-face-dark" />
+          {[0, 1, 2].map((i) => (
+            <rect key={i} x={16 + i * 12} y="30" width="7" height="4" rx="1" className="bs-window" />
           ))}
-          <path d="M34 28l-8 12h7l-3 10 9-13h-7z" className="bs-bolt" />
-          {t === 3 && <circle cx="32" cy="36" r="27" className="bs-aura" />}
+          {Array.from({ length: t + 1 }, (_, i) => {
+            const x = 14 + i * (36 / (t + 1));
+            const h = 10 + t * 3;
+            return (
+              <g key={i}>
+                <rect x={x} y={22 - h} width="9" height={h} rx="2" fill="url(#bs-g-gold)" className="bs-edge" />
+                <ellipse cx={x + 4.5} cy={22 - h} rx="4.5" ry="1.8" className="bs-coil-top" />
+                <path d={`M${x + 2} ${22 - h + 4}h5M${x + 2} ${22 - h + 8}h5`} className="bs-coil-line" />
+              </g>
+            );
+          })}
+          <path d="M34 25l-7 9h6l-3 8 8-10h-6z" className="bs-bolt" />
+          {t === 3 && <circle cx="32" cy="30" r="27" className="bs-aura" />}
         </g>
       );
     case 'vault':
       return (
         <g className={`bs-vault t${t}`}>
-          <rect x="8" y="14" width="48" height="42" rx="5" className="bs-metal" />
-          {t >= 2 && <rect x="8" y="22" width="48" height="4" className="bs-band" />}
-          {t >= 3 && <rect x="8" y="44" width="48" height="4" className="bs-band" />}
-          <circle cx="32" cy="35" r={8 + t * 2} className="bs-door" />
-          <path d="M32 27v16M24 35h16" className="bs-door-spoke" />
+          <Plinth />
+          <rect x="10" y="12" width="44" height="32" rx="4" fill="url(#bs-g-metal)" className="bs-edge" />
+          <rect x="10" y="38" width="44" height="6" rx="2" className="bs-face-dark" />
+          {t >= 2 && <rect x="10" y="16" width="44" height="3" fill="url(#bs-g-gold)" />}
+          {t >= 3 && <rect x="10" y="33" width="44" height="3" fill="url(#bs-g-gold)" />}
+          <circle cx="32" cy="27" r={7 + t * 2} className="bs-door" />
+          <circle cx="32" cy="27" r={4 + t} className="bs-door-inner" />
+          {Array.from({ length: 6 }, (_, i) => {
+            const a = (i / 6) * Math.PI * 2;
+            const r = 7 + t * 2 - 2.5;
+            return <circle key={i} cx={32 + Math.cos(a) * r} cy={27 + Math.sin(a) * r} r="1.1" className="bs-rivet" />;
+          })}
+          <path d="M32 22v10M27 27h10" className="bs-door-spoke" />
         </g>
       );
     case 'raid_camp':
       return (
         <g className={`bs-camp t${t}`}>
-          <path d="M6 54L32 14l26 40z" className="bs-tent" />
-          <path d="M26 54l6-12 6 12z" className="bs-door-dark" />
-          {Array.from({ length: t }, (_, i) => (
-            <path key={i} d={`M${12 + i * 16} ${8 + (i % 2) * 4}l6 4-6 4-2-4z`} className="bs-drone" />
-          ))}
+          <Plinth />
+          <path d="M8 44V30a24 18 0 0 1 48 0v14z" fill="url(#bs-g-orange)" className="bs-edge" />
+          <path d="M14 44V32a18 13 0 0 1 36 0" className="bs-rib" />
+          <path d="M23 44V34a9 7 0 0 1 18 0v10z" className="bs-door-dark" />
+          <path d="M25 44h14" className="bs-hazard" />
+          {Array.from({ length: t }, (_, i) => {
+            const x = 14 + i * 16;
+            const y = 6 + (i % 2) * 3;
+            return (
+              <g key={i} className="bs-drone-g" style={{ animationDelay: `${i * 0.3}s` }}>
+                <ellipse cx={x + 4} cy={y + 14} rx="4" ry="1.2" className="bs-drone-shadow" />
+                <path d={`M${x} ${y}l8 3-8 3-2-3z`} className="bs-drone" />
+              </g>
+            );
+          })}
         </g>
       );
     case 'pulse_beacon':
       return (
         <g className={`bs-beacon t${t}`}>
-          <path d={`M24 56L29 ${30 - t * 6}h6l5 ${26 + t * 6}z`} className="bs-metal" />
-          <circle cx="32" cy={28 - t * 6} r={4 + t} className="bs-pulse" />
+          <Plinth />
+          <path d={`M22 44L28 ${28 - t * 5}h8l6 ${16 + t * 5}z`} fill="url(#bs-g-metal)" className="bs-edge" />
+          <path d={`M32 ${28 - t * 5}V44`} className="bs-rib" />
+          {Array.from({ length: t + 1 }, (_, i) => (
+            <path key={i} d={`M${25 + i * 1.5} ${40 - i * 7}h${14 - i * 3}`} className="bs-coil-line" />
+          ))}
+          <circle cx="32" cy={24 - t * 5} r={4 + t} fill="url(#bs-g-purple)" className="bs-pulse" />
           {Array.from({ length: t }, (_, i) => (
-            <circle key={i} cx="32" cy={28 - t * 6} r={10 + i * 7} className="bs-ring" style={{ animationDelay: `${i * 0.4}s` }} />
+            <circle key={i} cx="32" cy={24 - t * 5} r={10 + i * 6} className="bs-ring" style={{ animationDelay: `${i * 0.4}s` }} />
           ))}
         </g>
       );
     case 'walls':
       return (
         <g className={`bs-wallshop t${t}`}>
-          {Array.from({ length: 2 + t }, (_, i) => (
-            <rect key={i} x={8 + i * (48 / (2 + t))} y={22 - t * 3} width={48 / (2 + t) - 3} height={26 + t * 3} rx="3" className="bs-wall-block" />
-          ))}
-          <path d="M8 50h48" className="bs-wall-line" />
+          <Plinth />
+          {Array.from({ length: 2 + t }, (_, i) => {
+            const w = 44 / (2 + t) - 2;
+            const x = 10 + i * (44 / (2 + t));
+            const top = 22 - t * 3;
+            return (
+              <g key={i}>
+                <rect x={x} y={top} width={w} height={44 - top} rx="2" fill="url(#bs-g-blue)" className="bs-edge" />
+                <rect x={x} y={top} width={w} height="4" rx="2" className="bs-block-top" />
+                <path d={`M${x + 2} ${top + 10}h${w - 4}M${x + 2} ${top + 16}h${w - 4}`} className="bs-pins" />
+              </g>
+            );
+          })}
         </g>
       );
     case 'turrets':
       return (
         <g className={`bs-turretshop t${t}`}>
-          <circle cx="32" cy="36" r={12 + t * 2} className="bs-turret-base" />
-          {Array.from({ length: t }, (_, i) => (
-            <path key={i} d={`M32 36l${Math.cos(-Math.PI / 2 + (i - (t - 1) / 2) * 0.5) * 24} ${Math.sin(-Math.PI / 2 + (i - (t - 1) / 2) * 0.5) * 24}`} className="bs-barrel" />
-          ))}
-          <circle cx="32" cy="36" r="5" className="bs-turret-eye" />
+          <Plinth />
+          <ellipse cx="32" cy="38" rx={16 + t * 2} ry="7" className="bs-face-dark" />
+          <ellipse cx="32" cy="35" rx={16 + t * 2} ry="7" fill="url(#bs-g-orange)" className="bs-edge" />
+          {Array.from({ length: t }, (_, i) => {
+            const a = -Math.PI / 2 + (i - (t - 1) / 2) * 0.45;
+            return <path key={i} d={`M32 28l${Math.cos(a) * 22} ${Math.sin(a) * 18}`} className="bs-barrel" />;
+          })}
+          <path d="M20 31a12 10 0 0 1 24 0z" fill="url(#bs-g-metal)" className="bs-edge" />
+          <circle cx="32" cy="26" r="3.5" className="bs-turret-eye" />
         </g>
       );
     default:
@@ -222,9 +282,29 @@ export function BaseScene(p: BaseSceneProps) {
     <div className={`base-scene${script ? ' replaying' : ''}`}>
       <svg viewBox={`0 0 ${W} ${W}`} role="img" aria-label="Your base">
         <defs>
-          <pattern id="bs-grid" width={S} height={S} patternUnits="userSpaceOnUse">
-            <path d={`M${S} 0H0V${S}`} className="bs-gridline" />
+          <pattern id="bs-grid" width={S * 2} height={S * 2} patternUnits="userSpaceOnUse">
+            <path d={`M${S * 2} 0H0V${S * 2}`} className="bs-gridline" />
+            <path d="M0 14h18l6 6h16M44 0v10l6 6v20M10 64V46l8-8h10M64 52H50l-6-6" className="bs-trace" />
+            <circle cx="40" cy="20" r="2" className="bs-via" />
+            <circle cx="50" cy="36" r="2" className="bs-via" />
+            <circle cx="28" cy="38" r="2" className="bs-via" />
+            <rect x="20" y="50" width="10" height="6" rx="1" className="bs-chip" />
           </pattern>
+          {(
+            [
+              ['metal', '#4a5d75', '#1a2431'],
+              ['gold', '#ffe29a', '#b3832a'],
+              ['orange', '#7a4a32', '#2e1c14'],
+              ['purple', '#e0ccff', '#7a4fd8'],
+              ['blue', '#4f8fd6', '#1d3f6a'],
+              ['core', '#3fd6b4', '#0f4a42'],
+            ] as const
+          ).map(([id, a, b]) => (
+            <linearGradient key={id} id={`bs-g-${id}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={a} />
+              <stop offset="1" stopColor={b} />
+            </linearGradient>
+          ))}
           <radialGradient id="bs-glow">
             <stop offset="0" stopColor="#46d6b0" stopOpacity="0.32" />
             <stop offset="1" stopColor="#46d6b0" stopOpacity="0" />
@@ -237,14 +317,24 @@ export function BaseScene(p: BaseSceneProps) {
         <path d={`M${C} ${W}V${C + 30}`} className="bs-lane siege" />
         <circle cx={C} cy={C} r={W * 0.36} fill="url(#bs-glow)" />
         <rect x={OFF * S} y={OFF * S} width={7 * S} height={7 * S} rx="10" className="bs-yard" />
+        {/* Power conduits: every building feeds the core. */}
+        {(Object.values(CORNERS) as { x: number; y: number }[]).map((c, i) => (
+          <path key={`cd${i}`} d={`M${c.x * S + S} ${c.y * S + S}L${C} ${C}`} className="bs-conduit" style={{ animationDelay: `${i * 0.35}s` }} />
+        ))}
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <circle key={`mote${i}`} cx={40 + ((i * 53) % (W - 80))} cy={W - 30 - ((i * 37) % 90)} r="1.6" className="bs-mote" style={{ animationDelay: `${i * 1.1}s` }} />
+        ))}
         {/* Walls and Turrets, where your layout puts them. */}
         {p.layout.walls.map((c) => {
           const q = cellPx(c);
           const broken = wallBroken(c);
           return (
             <g key={`w${c.x},${c.y}`} className={`bs-wall t${wallT}${broken ? ' broken' : ''}${!broken && wallHit(c) ? ' hitting' : ''}`}>
-              <rect x={q.x - 13} y={q.y - 13} width="26" height="26" rx="4" className="bs-wall-block" />
-              {wallT >= 2 && <path d={`M${q.x - 13} ${q.y - 4}h26M${q.x - 13} ${q.y + 5}h26`} className="bs-wall-line" />}
+              <rect x={q.x - 13} y={q.y - 9} width="26" height="24" rx="3" className="bs-face-dark" />
+              <rect x={q.x - 13} y={q.y - 13} width="26" height="24" rx="3" fill="url(#bs-g-blue)" className="bs-wall-block" />
+              <rect x={q.x - 13} y={q.y - 13} width="26" height="5" rx="2" className="bs-block-top" />
+              <path d={`M${q.x - 10} ${q.y + 13}v3M${q.x - 4} ${q.y + 13}v3M${q.x + 2} ${q.y + 13}v3M${q.x + 8} ${q.y + 13}v3`} className="bs-pins" />
+              {wallT >= 2 && <path d={`M${q.x - 10} ${q.y - 2}h20M${q.x - 10} ${q.y + 4}h20`} className="bs-wall-line" />}
               {wallT >= 3 && <rect x={q.x - 15} y={q.y - 15} width="30" height="30" rx="5" className="bs-wall-glow" />}
             </g>
           );
@@ -263,7 +353,8 @@ export function BaseScene(p: BaseSceneProps) {
           }
           return (
             <g key={`t${c.x},${c.y}`} className={`bs-turret t${turT}`}>
-              <circle cx={q.x} cy={q.y} r={9 + turT} className="bs-turret-base" />
+              <ellipse cx={q.x} cy={q.y + 4} rx={10 + turT} ry={7 + turT} className="bs-shadow" />
+              <circle cx={q.x} cy={q.y} r={9 + turT} fill="url(#bs-g-orange)" className="bs-turret-base" />
               <path d={`M${q.x} ${q.y}l${Math.cos(ang) * (12 + turT * 2)} ${Math.sin(ang) * (12 + turT * 2)}`} className="bs-barrel" />
               <circle cx={q.x} cy={q.y} r="4" className="bs-turret-eye" />
             </g>
@@ -286,6 +377,7 @@ export function BaseScene(p: BaseSceneProps) {
           <path
             d={`M${C} ${C - coreR}l${coreR * 0.87} ${coreR / 2}v${coreR}l${-coreR * 0.87} ${coreR / 2}l${-coreR * 0.87} ${-coreR / 2}v${-coreR}z`}
             className="bs-core"
+            fill="url(#bs-g-core)"
           />
           <circle cx={C} cy={C} r={coreR * 0.38} className="bs-core-dot" />
           <text x={C} y={C + 3.5} textAnchor="middle" className="bs-core-num">

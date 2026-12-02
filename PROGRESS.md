@@ -145,3 +145,7 @@ Check: pass (lint, typecheck, 237 tests, raid smoke).
 ## 2026-12-02 — v2 overhaul step 22: free seasons (O22.1–O22.2)
 What changed: `src/game/seasons.ts`, 2 season skins in `cosmetics.ts`, `src/worker/seasons.ts`, season data in `GET /api/rivals` and settling in `POST /api/rivals/sync`, Season tab and result card in `rivals.tsx`. Migration `0015_seasons.sql` (apply on Cloudflare before deploy).
 Check: pass (lint, typecheck, 240 tests, raid smoke). In the practice build, skipping 4 weeks showed "Season 1 is over" and a fresh Season 2 board.
+
+## 2026-12-02 — v2 overhaul step 23: base art and sound (O23.1–O23.2)
+What changed: `basescene.tsx` (gradients, circuit pattern, plinths, conduits), base styles, `sfx.ts` (bus, music loop), Music toggle in `Menu.tsx`. No migration.
+Check: pass (lint, typecheck, 240 tests, raid smoke). Practice-build screenshots at level 1 and level 7 look right.
