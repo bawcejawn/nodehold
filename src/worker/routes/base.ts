@@ -10,6 +10,12 @@ import {
   milestoneAt,
   milestoneKey,
   vaultCapacity,
+  FORK_SHIELD_MS,
+  FORK_START_CORE,
+  FORK_UNLOCK_NODE_CORE,
+  MAX_FORKS,
+  canFork,
+  forkBadge,
 } from '../../game';
 import { ApiError, activeShieldEndsAt, checkRevision, loadLive, loadScout, readJson, resetInfo, scoutMovesLeft, unlockStatements } from '../common';
 import type { AppEnv } from '../env';
@@ -111,7 +117,12 @@ base.post('/buildings/:type/upgrade', async (c) => {
   const after = { ...live, core: live.core - check.cost, last_upgrade_at: c.var.now };
   after[`${type}_lvl` as const] = check.nextLevel;
   // Building milestone: a one-time bonus at levels 4 and 8.
-  const milestone = milestoneAt(check.nextLevel);
+  // Paid once per building and level, even after a Hard Fork takes you back to level 1.
+  const reached = milestoneAt(check.nextLevel);
+  const paidBefore = reached
+    ? await c.env.DB.prepare('SELECT 1 AS x FROM milestones WHERE player_id = ? AND key = ?').bind(live.id, milestoneKey(type, check.nextLevel)).first()
+    : null;
+  const milestone = reached && !paidBefore ? reached : null;
   const vaultAfter = type === 'vault' ? check.nextLevel : live.vault_lvl;
   if (milestone) {
     after.core = fitIntoVault(after.core, milestone.core, vaultCapacity(vaultAfter));
@@ -171,4 +182,39 @@ base.post('/layout', async (c) => {
     .bind(live.id, JSON.stringify(layout), c.var.now)
     .run();
   return c.json({ ok: true, bonus: layoutBonus(layout) });
+});
+
+/**
+ * POST /api/fork { revision }: Hard Fork. Restart every building at level 1 with a little Core and a
+ * 24-hour shield, for a permanent bonus (+5% Core income, +2% attack per fork, up to 5).
+ * Keeps units, Node Index, titles, base looks and Pulse. Rewards already collected do not pay twice.
+ */
+base.post('/fork', async (c) => {
+  const body = await readJson(c);
+  const { row, live } = await loadLive(c, true);
+  checkRevision(body, row, true);
+  if (!canFork(live.node_core_lvl, live.forks ?? 0)) {
+    throw new ApiError(400, 'cannot_fork', live.forks >= MAX_FORKS ? 'You have forked the most times already.' : `Reach Node Core level ${FORK_UNLOCK_NODE_CORE} to Hard Fork.`);
+  }
+  const now = c.var.now;
+  const after: PlayerRow = {
+    ...live,
+    forks: (live.forks ?? 0) + 1,
+    core: FORK_START_CORE,
+    core_updated_at: now,
+    node_core_lvl: 1,
+    generator_lvl: 1,
+    vault_lvl: 1,
+    walls_lvl: 1,
+    turrets_lvl: 1,
+    raid_camp_lvl: 1,
+    pulse_beacon_lvl: 1,
+    shield_ends_at: Math.max(live.shield_ends_at, now + FORK_SHIELD_MS),
+  };
+  await runGuardedBatch(c.env.DB, [
+    updatePlayerStatement(c.env.DB, row, after),
+    guardStatement(c.env.DB),
+    c.env.DB.prepare('DELETE FROM layouts WHERE player_id = ?').bind(live.id),
+  ]);
+  return c.json({ ok: true, forks: after.forks, badge: forkBadge(after.forks), revision: row.revision + 1 });
 });

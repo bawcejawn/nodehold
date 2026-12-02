@@ -149,3 +149,7 @@ Check: pass (lint, typecheck, 240 tests, raid smoke). In the practice build, ski
 ## 2026-12-02 — v2 overhaul step 23: base art and sound (O23.1–O23.2)
 What changed: `basescene.tsx` (gradients, circuit pattern, plinths, conduits), base styles, `sfx.ts` (bus, music loop), Music toggle in `Menu.tsx`. No migration.
 Check: pass (lint, typecheck, 240 tests, raid smoke). Practice-build screenshots at level 1 and level 7 look right.
+
+## 2026-12-02 — v2 overhaul step 24: Hard Fork (O24.1–O24.3)
+What changed: `src/game/fork.ts`, `POST /api/fork` in `routes/base.ts`, fork bonus in `boostsFor` and `combinePower`, `fork` in `/api/me`, `forkBadge` on Rivals nodes, `src/web/fork.tsx` card and confirm sheet. Upgrade route now skips milestones already paid. Migration `0016_hard_fork.sql`.
+Check: pass (lint, typecheck, 246 tests, raid smoke). Practice build: forked at Node Core 8, buildings reset, badge shows.

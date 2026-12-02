@@ -12,6 +12,7 @@ import {
   type Stance,
   layoutBonus,
   parseLayout,
+  forkAttackPct,
 } from '../game';
 import { loadMods } from './daily';
 
@@ -26,8 +27,12 @@ export async function loadUnits(db: D1Database, playerId: string): Promise<Owned
 }
 
 export async function loadPower(db: D1Database, playerId: string): Promise<Power> {
-  const [mods, units] = await Promise.all([loadMods(db, playerId), loadUnits(db, playerId)]);
-  return combinePower(modBonuses(mods), units);
+  const [mods, units, fork] = await Promise.all([
+    loadMods(db, playerId),
+    loadUnits(db, playerId),
+    db.prepare('SELECT forks FROM players WHERE id = ?').bind(playerId).first<{ forks: number }>(),
+  ]);
+  return combinePower(modBonuses(mods), units, forkAttackPct(fork?.forks ?? 0));
 }
 
 export async function loadLayout(db: D1Database, playerId: string, wallsLevel: number, turretsLevel: number): Promise<Layout> {

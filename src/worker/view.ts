@@ -31,6 +31,12 @@ import {
   modBonuses,
   pendingMods,
   protectWithMods,
+  FORK_UNLOCK_NODE_CORE,
+  MAX_FORKS,
+  canFork,
+  forkAttackPct,
+  forkBadge,
+  forkCoreBp,
 } from '../game';
 import { activeShieldEndsAt, type ScoutRow, resetInfo, scoutMovesLeft } from './common';
 import type { Env } from './env';
@@ -94,9 +100,10 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
       pending: pendingMods(Object.fromEntries(BUILDING_TYPES.map((t) => [t, levelOf(p, t)])) as Record<BuildingType, number>, extras.mods),
       bonuses: modBonuses(extras.mods),
     },
-    power: combinePower(modBonuses(extras.mods), extras.units),
+    power: combinePower(modBonuses(extras.mods), extras.units, forkAttackPct(p.forks ?? 0)),
     layout: { ...extras.layout, max: maxPieces(p.walls_lvl, p.turrets_lvl), bonus: layoutBonus(extras.layout) },
     units: extras.units.map((u) => ({ ...u, ...UNITS[u.kind], next: unitLevelCost(u.level), form: unitForm(u.level), formName: unitFormName(u.kind, u.level) })),
+    fork: { forks: p.forks ?? 0, badge: forkBadge(p.forks ?? 0), can: canFork(p.node_core_lvl, p.forks ?? 0), unlockAt: FORK_UNLOCK_NODE_CORE, max: MAX_FORKS, coreBp: forkCoreBp(p.forks ?? 0), attackPct: forkAttackPct(p.forks ?? 0) },
     player: {
       id: p.id,
       name: p.display_name,
@@ -111,7 +118,7 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
       corePerHour: generatorCorePerHour(p.generator_lvl),
       pulsePerHour: beaconPulsePerHour(p.pulse_beacon_lvl),
       boostBp: boosts,
-      vault: { capacity: vaultCapacity(p.vault_lvl), protectPct: protectWithMods(vaultProtectPct(p.vault_lvl), combinePower(modBonuses(extras.mods), extras.units).protectPct) },
+      vault: { capacity: vaultCapacity(p.vault_lvl), protectPct: protectWithMods(vaultProtectPct(p.vault_lvl), combinePower(modBonuses(extras.mods), extras.units, forkAttackPct(p.forks ?? 0)).protectPct) },
       levels: Object.fromEntries(BUILDING_TYPES.map((t) => [t, levelOf(p, t)])) as Record<BuildingType, number>,
       raidRange: scoutRange(p.raid_camp_lvl),
       raidsLeft: raidsLeft(p),

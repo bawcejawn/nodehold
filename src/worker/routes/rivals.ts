@@ -27,6 +27,7 @@ import {
   seasonNumber,
   seasonStartMs,
   wantedBounty,
+  forkBadge,
 } from '../../game';
 import { loadLive } from '../common';
 import { randomId } from '../crypto';
@@ -129,6 +130,7 @@ rivals.get('/rivals', async (c) => {
       name: b.display_name,
       isYou,
       house: b.is_bot === 1,
+      forkBadge: forkBadge(b.forks ?? 0),
       badge: bestIndexTitle(claims.results.filter((r) => r.player_id === b.id).map((r) => r.page)),
       strength: s.power,
       attack: s.attack,

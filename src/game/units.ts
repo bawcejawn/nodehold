@@ -62,9 +62,10 @@ export interface Power {
   salvagePct: number;
 }
 
-export function combinePower(mods: ModBonuses, units: readonly OwnedUnit[]): Power {
+export function combinePower(mods: ModBonuses, units: readonly OwnedUnit[], extraAttackPct = 0): Power {
+  const a = mods.attackPct + extraAttackPct;
   const p: Power = {
-    attackPct: { strike: mods.attackPct, siege: mods.attackPct, swarm: mods.attackPct },
+    attackPct: { strike: a, siege: a, swarm: a },
     defensePct: mods.defensePct,
     protectPct: mods.protectPct,
     salvagePct: mods.salvagePct,

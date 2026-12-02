@@ -12,6 +12,7 @@ import {
   producerBoostBp,
   pulseEarned,
   vaultCapacity,
+  forkCoreBp,
 } from '../game';
 
 export interface PlayerRow {
@@ -54,6 +55,7 @@ export interface PlayerRow {
   last_raid_req_at: number;
   last_upgrade_at: number;
   is_bot: number;
+  forks: number;
   revision: number;
   eligible_for_prizes: number;
   created_at: number;
@@ -94,6 +96,7 @@ const MUTABLE_COLUMNS = [
   'first_raid_win',
   'last_raid_req_at',
   'last_upgrade_at',
+  'forks',
 ] as const satisfies readonly (keyof PlayerRow)[];
 
 export interface BoostInfo {
@@ -121,7 +124,7 @@ export async function loadBoost(db: D1Database, producerId: string | null): Prom
 export function boostsFor(p: PlayerRow, boost: BoostInfo): { producerBp: number; beaconBp: number; totalBp: number } {
   const producerBp = producerBoostBp(boost.producerVhp, boost.maxVhp);
   const beaconBp = beaconBoostBp(p.pulse_beacon_lvl);
-  return { producerBp, beaconBp, totalBp: combinedBoostBp(producerBp, beaconBp) };
+  return { producerBp, beaconBp, totalBp: combinedBoostBp(producerBp, beaconBp) + forkCoreBp(p.forks ?? 0) };
 }
 
 export interface MaterializeOptions {

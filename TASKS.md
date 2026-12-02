@@ -231,3 +231,9 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 
 - [x] O23.1 Base scene art: circuit-board ground, power conduits flowing from every building to the core, buildings with depth (plinths, shading, windows, rivets, ribs), chip-style walls with pins, shaded turrets, a glowing core, drifting motes.
 - [x] O23.2 Sound: every effect runs through one soft compressor and echo; richer tap, zap, win and lose. A quiet original ambient music loop made in the browser (no files), starts on the first tap, pauses in the background, Music on/off in Menu (sound off also stops it).
+
+## v2 Overhaul step 24 — Hard Fork (prestige)
+
+- [x] O24.1 Hard Fork at Node Core 8: every building back to level 1, Core to 500, layout cleared, 24-hour shield. Keeps units, Node Index, titles, skins and Pulse. Up to 5 forks.
+- [x] O24.2 Lasting bonus per fork: +5% Core income and +2% attack. Fork badge (Fork I–V) on Base and Rivals.
+- [x] O24.3 Building milestones and rank rewards already paid never pay twice after a fork. Migration 0016 adds `players.forks`.

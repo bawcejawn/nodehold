@@ -91,6 +91,7 @@ export interface MeResponse {
     formName: string;
   }[];
   rank: { rank: number; pending: number[]; pendingCore: number; pendingPulse: number; nextReward: number };
+  fork: { forks: number; badge: string | null; can: boolean; unlockAt: number; max: number; coreBp: number; attackPct: number };
   player: {
     id: string;
     name: string;
@@ -269,6 +270,7 @@ export interface RivalNode {
   name: string;
   isYou: boolean;
   house: boolean;
+  forkBadge: string | null;
   badge: string | null;
   strength: number;
   attack: number;
