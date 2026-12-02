@@ -40,6 +40,13 @@ const UNIT_NAMES: Record<UnitKind, string> = {
 
 /** A walk target waiting for the Explore screen to open. */
 let pendingTarget: Point | null = null;
+/** Send the player to Explore and walk them to a point (used by Rivals). */
+export function queueWalk(p: Point, go: (s: 'world') => void) {
+  pendingTarget = p;
+  go('world');
+  window.setTimeout(() => window.dispatchEvent(new Event('nodehold:goto')), 60);
+}
+
 export function takeGoalTarget(): Point | null {
   const t = pendingTarget;
   pendingTarget = null;

@@ -97,3 +97,7 @@ Check: pass (lint, typecheck, 193 tests, raid smoke). In the practice build, wal
 ## 2026-12-02 — v2 overhaul step 10: a base you can see grow (O10.1–O10.4)
 What changed: `src/web/basescene.tsx`, `src/web/welcome.tsx`, lane option in `buildReplay`, Base screen uses the scene instead of the tile grid, defense reports replay on your base, practice demo raids. No server change, no migration.
 Check: pass (lint, typecheck, tests, raid smoke). In the practice build: the base grew as buildings levelled, a Siege demo raid came from the south and broke the south walls, and the welcome-back card showed after a pretend 30-hour absence.
+
+## 2026-12-02 — v2 overhaul step 11: rivals (O11.1–O11.3)
+What changed: `src/game/rivals.ts`, `src/worker/routes/rivals.ts`, `src/web/rivals.tsx`, Reports screen and nav label, `queueWalk` in `goal.tsx`. No migration (rating is computed from this week's raids).
+Check: pass (lint, typecheck, tests, raid smoke). In the practice build the Rivals tab ranked you #4 of 4 nearby, and "Next rival" walked to Quiet Validator in Explore and opened the raid sheet.

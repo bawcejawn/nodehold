@@ -152,3 +152,9 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O10.2 Defense replays play on your own base: raiders come in from their stance's side (Strike west, Siege south, Swarm all around), your turrets fire and the walls they hit break (`BASE_LANES` in `replay.ts`).
 - [x] O10.3 Welcome-back card after 20+ minutes away: Core waiting, raids on your base with Watch buttons, revenge, and what is new today. It shows before the mod picker and rank-up.
 - [x] O10.4 Practice tools: watch a pretend raid on your base (nothing saved).
+
+## v2 Overhaul step 11 — Rivals
+
+- [x] O11.1 Signal Rating (`src/game/rivals.ts`): a weekly score from raids (win = 10 per star, +5 for revenge; lose = -3; hold off a raid = +8; get broken into = -4; never below 0). Weeks run Monday to Sunday UTC. Top 3 nearby players get a title for the week (Sector Prime, Signal Keeper, Relay Captain). Titles only, no prizes.
+- [x] O11.2 `GET /api/rivals`: you and the nodes in your Wastes with Strength, attack, defense, rating, who raided you this week, revenge, and their plot. Read only.
+- [x] O11.3 The Reports tab is now Rivals: your Strength rank and rating, a "Next rival" card (revenge first, then a base you can beat, then whoever is just above you) that walks you there in Explore, and Strength / This week boards with Go buttons. Raid reports sit below.

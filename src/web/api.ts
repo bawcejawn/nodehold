@@ -258,3 +258,28 @@ export function newIdempotencyKey(): string {
   crypto.getRandomValues(b);
   return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
+
+export interface RivalNode {
+  id: string;
+  name: string;
+  isYou: boolean;
+  house: boolean;
+  strength: number;
+  attack: number;
+  defense: number;
+  rating: number | null;
+  raidedYouThisWeek: number;
+  revengeRaidId: string | null;
+  beatable: boolean;
+  shielded: boolean;
+  growing: boolean;
+  locked: boolean;
+  at: { x: number; y: number } | null;
+}
+
+export interface RivalsResponse {
+  weekEndsAt: number;
+  you: { strengthRank: number; weekRank: number; rating: number; strength: number };
+  byStrength: RivalNode[];
+  ladder: (RivalNode & { weekRank: number; title: string | null })[];
+}

@@ -1,0 +1,40 @@
+// Rivals: Signal Rating, a weekly score from raids. Titles only, never prizes.
+import { DAY_MS, dayNumber, weekId } from './rules';
+import { raidStars } from './replay';
+
+export interface RaidRecord {
+  attackerId: string;
+  defenderId: string;
+  attack: number;
+  defense: number;
+  winner: 'attacker' | 'defender';
+  revenge: boolean;
+}
+
+/** Signal Rating points one raid gives a node. */
+export function signalPoints(r: RaidRecord, nodeId: string): number {
+  if (r.attackerId === nodeId) {
+    if (r.winner !== 'attacker') return -3;
+    return raidStars(r.attack, r.defense, true) * 10 + (r.revenge ? 5 : 0);
+  }
+  if (r.defenderId === nodeId) return r.winner === 'defender' ? 8 : -4;
+  return 0;
+}
+
+/** This week's rating: never below zero. */
+export function signalRating(raids: readonly RaidRecord[], nodeId: string): number {
+  return Math.max(0, raids.reduce((s, r) => s + signalPoints(r, nodeId), 0));
+}
+
+/** Start (ms) of the Monday-to-Sunday UTC week that contains `now`. */
+export function weekStartMs(now: number): number {
+  const day = dayNumber(now);
+  return (weekId(day) * 7 - 3) * DAY_MS;
+}
+
+/** Weekly titles by rank among nearby nodes. Just a name on the board. */
+export const WEEK_TITLES = ['Sector Prime', 'Signal Keeper', 'Relay Captain'] as const;
+
+export function weekTitle(rank: number): string | null {
+  return WEEK_TITLES[rank - 1] ?? null;
+}
