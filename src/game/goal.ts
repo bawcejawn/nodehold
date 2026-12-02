@@ -3,7 +3,7 @@ import type { DefenseMix, Stance } from './combat';
 import { attackPower, stancePct } from './combat';
 import { MAX_LEVEL, upgradeCost } from './buildings';
 
-export type GoalScreen = 'base' | 'world' | 'map';
+export type GoalScreen = 'base' | 'world';
 
 export interface Goal {
   id: string;
@@ -24,6 +24,8 @@ export interface GoalInput {
   nodeCoreLevel: number;
   attackPct: Record<Stance, number>;
   raidsLeft: number;
+  /** A base in the Wastes you can beat today, if any. */
+  raidTarget?: { name: string; x: number; y: number } | null;
   unitReady: string | null;
   upgrade: { name: string } | null;
   world: {
@@ -66,6 +68,8 @@ export function nextGoal(g: GoalInput): Goal {
     return { id: 'shard', text: `${w.shardsLeft} data shard${w.shardsLeft === 1 ? '' : 's'} left in the Wastes today`, screen: 'world', target: w.shard };
   }
   if (g.upgrade) return { id: 'upgrade', text: `Upgrade your ${g.upgrade.name}`, screen: 'base' };
-  if (g.raidsLeft > 0) return { id: 'raid', text: `Raid a nearby base (${g.raidsLeft} left today)`, screen: 'map' };
+  if (g.raidsLeft > 0 && g.raidTarget) {
+    return { id: 'raid', text: `Raid ${g.raidTarget.name} in the Wastes (${g.raidsLeft} left today)`, screen: 'world', target: { x: g.raidTarget.x, y: g.raidTarget.y } };
+  }
   return { id: 'wait', text: 'Your node is working. Come back after the reset for new shards, strays and raids', screen: 'base' };
 }

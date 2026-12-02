@@ -12,8 +12,8 @@ export const HOW_IT_WORKS: readonly { title: string; body: string }[] = [
     body: 'Spend Core to upgrade a building: Node Core, Generator, Vault, Walls, Turrets, Raid Camp, or Pulse Beacon.',
   },
   {
-    title: 'Scout and raid',
-    body: 'Open the map. Tap an adjacent tile to move your scout. When you are in range of a neighbor, tap that base, pick a stance (Strike, Siege, or Swarm), and send a raid. Their base defends itself; you do not wait for them.',
+    title: 'Explore and raid',
+    body: 'Open Explore and walk the Wastes. Other nodes\' bases and outposts stand beside the road. Walk into one, pick a stance (Strike, Siege, or Swarm), and send a raid. Their base defends itself; you do not wait for them.',
   },
   {
     title: 'Come back later',

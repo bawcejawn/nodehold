@@ -7,6 +7,17 @@ import { api } from './api';
 import { useGame } from './game';
 import { play } from './sfx';
 
+interface BaseLite {
+  name: string;
+  x: number;
+  y: number;
+  locked: boolean;
+  growing: boolean;
+  shielded: boolean;
+  revengeRaidId: string | null;
+  intel: { hint: { strength: string }[] } | null;
+}
+
 interface CampaignLite {
   stages: { stage: number; name: string; mix: DefenseMix; defense: number; stars: number; unlocked: boolean }[];
   energy: number;
@@ -38,6 +49,7 @@ export function takeGoalTarget(): Point | null {
 export function GoalBar() {
   const { me, liveCore, screen, go } = useGame();
   const [camp, setCamp] = useState<CampaignLite | null>(null);
+  const [rivals, setRivals] = useState<BaseLite[]>([]);
   const revision = me?.player.revision ?? 0;
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -50,6 +62,9 @@ export function GoalBar() {
     api<CampaignLite>('GET', '/campaign')
       .then((c) => live && setCamp(c))
       .catch(() => undefined);
+    api<{ bases: BaseLite[] }>('GET', '/world/bases')
+      .then((b) => live && setRivals(b.bases))
+      .catch(() => undefined);
     return () => {
       live = false;
     };
@@ -58,6 +73,7 @@ export function GoalBar() {
   if (!me) return null;
   // While the getting-started guide shows, it is the one goal. Two pointers at once is confusing.
   if (coach && screen !== 'world') return null;
+  const firstRaid = coach !== null && (coach.id === 'scout' || coach.id === 'raid');
 
   const p = me.player;
   const open = camp?.openGates ?? 0;
@@ -68,9 +84,12 @@ export function GoalBar() {
   const unit = me.units.find((u) => u.equipped && u.next && u.copies >= u.next.copies && liveCore >= u.next.core) ?? null;
   const sug = suggestUpgrade({ levels: p.levels, corePerHour: p.corePerHour, core: liveCore, vaultCapacity: p.vault.capacity });
   const sugAffordable = sug && p.levels[sug.type] < MAX_LEVEL && liveCore >= upgradeCost(p.levels[sug.type] + 1);
+  // Revenge first, then any base you can beat.
+  const beatable = rivals.filter((b) => !b.locked && !b.growing && !b.shielded && b.intel?.hint.some((h) => h.strength === 'stronger'));
+  const raidTarget = beatable.find((b) => b.revengeRaidId) ?? beatable[0] ?? null;
   const missionsReady = me.daily.missions.filter((m) => m.done && !m.claimed).length + (me.daily.bonus.ready ? 1 : 0);
 
-  const goal = nextGoal({
+  const picked = nextGoal({
     modsPending: me.mods.pending.length,
     rankPending: me.rank.pending.length,
     missionsReady,
@@ -79,6 +98,7 @@ export function GoalBar() {
     nodeCoreLevel: p.levels.node_core,
     attackPct: me.power.attackPct,
     raidsLeft: p.raidsLeft,
+    raidTarget,
     unitReady: unit ? UNIT_NAMES[unit.kind] : null,
     upgrade: sugAffordable && sug ? { name: BUILDING_NAMES[sug.type] } : null,
     world: camp
@@ -91,6 +111,12 @@ export function GoalBar() {
         }
       : null,
   });
+
+  // During the guide's raid steps, point at a base to raid.
+  const goal =
+    firstRaid && raidTarget && p.raidsLeft > 0
+      ? { id: 'raid', text: `Walk to ${raidTarget.name} and raid it`, screen: 'world' as const, target: { x: raidTarget.x, y: raidTarget.y } }
+      : picked;
 
   function follow() {
     play('tap');

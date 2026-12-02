@@ -231,9 +231,9 @@ describe('map and raid rules', () => {
     expect((await a.client.call<Me>('GET', '/api/me')).body.player.raidsLeft).toBe(3);
   });
 
-  it('out of range is refused', async () => {
+  it('a base that is not in your Wastes is refused', async () => {
     const { a, d } = await pair();
-    await api.db.prepare('UPDATE players SET y = 15 WHERE id = ?').bind(d.id).run();
+    await api.db.prepare('UPDATE players SET sector_id = sector_id + 1 WHERE id = ?').bind(d.id).run();
     const res = await a.client.call<{ error: string }>('POST', '/api/raids', { defenderId: d.id, stance: 'strike', idempotencyKey: key() });
     expect(res.body.error).toBe('out_of_range');
   });

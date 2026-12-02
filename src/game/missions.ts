@@ -23,8 +23,8 @@ const SLOTS: readonly (readonly [MissionDef, MissionDef])[] = [
     { id: 'upgrade2', title: 'Upgrade 2 buildings', counter: 'upgrades', goal: 2 },
   ],
   [
-    { id: 'scout2', title: 'Scout 2 bases', counter: 'scouted', goal: 2 },
-    { id: 'moves6', title: 'Walk your scout 6 tiles', counter: 'moves', goal: 6 },
+    { id: 'scout2', title: 'Walk up to 2 bases in the Wastes', counter: 'scouted', goal: 2 },
+    { id: 'shards2', title: 'Pick up 2 data shards', counter: 'moves', goal: 2 },
   ],
   [
     { id: 'raid2', title: 'Send 2 raids', counter: 'raids', goal: 2 },

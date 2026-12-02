@@ -31,12 +31,13 @@ import {
 } from '../../game';
 import { ApiError, checkRevision, loadLive, readJson } from '../common';
 import { grantUnitStatement, loadPower, loadUnits } from '../power';
+import { bumpStatement } from '../daily';
 import type { AppEnv } from '../env';
 import { StaleRevisionError, guardStatement, runGuardedBatch, updatePlayerStatement } from '../player';
 
 export const campaign = new Hono<AppEnv>();
 
-async function loadStars(db: D1Database, playerId: string): Promise<Map<number, number>> {
+export async function loadStars(db: D1Database, playerId: string): Promise<Map<number, number>> {
   const res = await db.prepare('SELECT stage, stars FROM campaign_progress WHERE player_id = ?').bind(playerId).all<{ stage: number; stars: number }>();
   return new Map(res.results.map((r) => [r.stage, r.stars]));
 }
@@ -201,6 +202,8 @@ campaign.post('/world/shards/:index/collect', async (c) => {
       db.prepare('INSERT INTO world_shards (player_id, period_id, idx) VALUES (?, ?, ?)').bind(live.id, live.period_id, index),
       updatePlayerStatement(db, row, after),
       guardStatement(db),
+      // The "moves" counter now counts shards picked up (the old scout walk is gone).
+      ...[bumpStatement(db, live.id, live.period_id, { moves: 1 })].filter((x): x is D1PreparedStatement => x !== null),
     ]);
   } catch (err) {
     if (String(err).includes('UNIQUE')) throw new ApiError(400, 'taken', 'You already picked up this shard today.');

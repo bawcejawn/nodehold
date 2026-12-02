@@ -49,7 +49,7 @@ export function ReportsScreen() {
       {!reports ? (
         <p className="muted">Loading…</p>
       ) : reports.length === 0 ? (
-        <p className="muted">No raids yet. Open the map, move your scout, and send your first raid.</p>
+        <p className="muted">No raids yet. Open Explore, walk up to a base, and send your first raid.</p>
       ) : (
         <ul className="report-list">
           {reports.map((r) => (
@@ -66,11 +66,11 @@ export function ReportsScreen() {
       {open && (
         <RaidResult
           report={open}
-          closeLabel={open.revengeAvailable ? 'Go to the map for Revenge' : 'Close'}
+          closeLabel={open.revengeAvailable ? 'Find them in the Wastes for Revenge' : 'Close'}
           onClose={() => {
             const toMap = open.revengeAvailable;
             setOpen(null);
-            if (toMap) go('map');
+            if (toMap) go('world');
           }}
         />
       )}

@@ -20,7 +20,7 @@ import {
   walkable,
   zoneOf,
 } from '../../game';
-import { ApiFailure, api } from '../api';
+import { ApiFailure, api, type MapBase, type RaidResponse } from '../api';
 import { BattleScene, PowerPreview, Stars, UnitArt } from '../art';
 import { Sheet } from '../chrome';
 import { MIX_NAMES, STANCE_NAMES, duration, n } from '../format';
@@ -28,6 +28,8 @@ import { centerOf, fx } from '../fx';
 import { useGame } from '../game';
 import { takeGoalTarget } from '../goal';
 import { buzz, play } from '../sfx';
+import { RaidConfirm } from '../raid';
+import { RaidResult } from './RaidResult';
 
 interface GymView {
   stage: number;
@@ -70,6 +72,13 @@ interface AttackResponse {
   unit: { kind: UnitKind; name: string } | null;
   energy: number;
   nextEnergyAt: number | null;
+}
+
+export interface WorldBase extends MapBase {
+  plot: number;
+  locked: boolean;
+  growing: boolean;
+  visited: boolean;
 }
 
 type Dir = 'up' | 'down' | 'left' | 'right';
@@ -118,10 +127,15 @@ export function WorldScreen() {
   const [walking, setWalking] = useState(false);
   const [gym, setGym] = useState<number | null>(null);
   const [joined, setJoined] = useState<{ kind: UnitKind; name: string; isNew: boolean } | null>(null);
+  const [bases, setBases] = useState<WorldBase[]>([]);
+  const [target, setTarget] = useState<WorldBase | null>(null);
+  const [raidResult, setRaidResult] = useState<{ report: RaidResponse['report']; refunded: boolean } | null>(null);
+  const basesRef = useRef(bases);
+  basesRef.current = bases;
   const [view, setView] = useState({ w: 360, h: 440 });
   const viewRef = useRef<HTMLDivElement>(null);
   const queue = useRef<Point[]>([]);
-  const afterWalk = useRef<number | null>(null);
+  const afterWalk = useRef<Point | null>(null);
   const held = useRef<Dir | null>(null);
   const posRef = useRef(pos);
   posRef.current = pos;
@@ -129,10 +143,14 @@ export function WorldScreen() {
   dataRef.current = data;
   const collecting = useRef(new Set<number>());
   const tapTileRef = useRef<(x: number, y: number) => void>(() => undefined);
+  const basesOpen = useRef(false);
+  basesOpen.current = target !== null || raidResult !== null;
 
   const load = useCallback(async () => {
     try {
-      setData(await api<CampaignResponse>('GET', '/campaign'));
+      const [camp, b] = await Promise.all([api<CampaignResponse>('GET', '/campaign'), api<{ bases: WorldBase[] }>('GET', '/world/bases')]);
+      setData(camp);
+      setBases(b.bases);
     } catch (e) {
       say(e instanceof Error ? e.message : 'Could not load the Wastes.');
     }
@@ -217,11 +235,15 @@ export function WorldScreen() {
             play('tap');
             setGym(stage);
           }
+        } else if (t === 'plot') {
+          const b = basesRef.current.find((x) => x.x === nx && x.y === ny);
+          if (b) openBase(b);
+          else say('An empty plot. A new node may set up here soon.');
         } else if (t === 'gate') {
           const z = world.gates.findIndex((g) => g.x === nx && g.y === ny);
           say(`A firewall gate. Beat the warden of ${CAMPAIGN_ZONES[z] ?? 'this zone'} to open it.`);
         } else if (t === 'home') {
-          say('Your node. Head out along the road to find gyms and shards.');
+          say('Your node. Head out along the road to find gyms, shards and other bases to raid.');
         }
         return false;
       }
@@ -240,7 +262,7 @@ export function WorldScreen() {
   // One loop drives held keys, the on-screen pad and tap-to-walk paths.
   useEffect(() => {
     const id = window.setInterval(() => {
-      if (gym !== null) return;
+      if (gym !== null || target !== null || raidResult !== null) return;
       if (queue.current.length > 0) {
         const nextP = queue.current.shift() as Point;
         const cur = posRef.current;
@@ -249,7 +271,7 @@ export function WorldScreen() {
         if (queue.current.length === 0) {
           setWalking(false);
           if (afterWalk.current !== null) {
-            const target = world.gyms[afterWalk.current - 1] as Point;
+            const target = afterWalk.current;
             afterWalk.current = null;
             const c = posRef.current;
             const face: Dir = target.x > c.x ? 'right' : target.x < c.x ? 'left' : target.y > c.y ? 'down' : 'up';
@@ -264,13 +286,13 @@ export function WorldScreen() {
       } else setWalking(false);
     }, STEP_MS);
     return () => window.clearInterval(id);
-  }, [step, gym]);
+  }, [step, gym, target, raidResult]);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (gym !== null) return;
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      if (gym !== null || basesOpen.current) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
       const dir = KEYS[e.key] ?? KEYS[e.key.toLowerCase()];
       if (dir) {
         e.preventDefault();
@@ -282,10 +304,16 @@ export function WorldScreen() {
         }
       } else if (e.key === 'Enter' || e.key === ' ') {
         const c = posRef.current;
-        const stage = gymStageAt(world, c.x + DELTA[c.dir].x, c.y + DELTA[c.dir].y);
+        const fx2 = c.x + DELTA[c.dir].x;
+        const fy2 = c.y + DELTA[c.dir].y;
+        const stage = gymStageAt(world, fx2, fy2);
+        const b = basesRef.current.find((x) => x.x === fx2 && x.y === fy2);
         if (stage) {
           e.preventDefault();
           setGym(stage);
+        } else if (b) {
+          e.preventDefault();
+          openBase(b);
         }
       }
     };
@@ -312,11 +340,23 @@ export function WorldScreen() {
     return () => window.removeEventListener('nodehold:goto', walkTo);
   }, []);
 
+  function openBase(b: WorldBase) {
+    held.current = null;
+    queue.current = [];
+    play('tap');
+    setTarget(b);
+    if (!b.visited && !b.locked) {
+      setBases((list) => list.map((x) => (x.id === b.id ? { ...x, visited: true } : x)));
+      void api('POST', `/world/bases/${b.id}/visit`).catch(() => undefined);
+    }
+  }
+
   function tapTile(x: number, y: number) {
     held.current = null;
     const stage = gymStageAt(world, x, y);
+    const solidTarget = stage !== null || tileAt(world, x, y) === 'plot';
     const cur = posRef.current;
-    if (stage && Math.abs(cur.x - x) + Math.abs(cur.y - y) === 1) {
+    if (solidTarget && Math.abs(cur.x - x) + Math.abs(cur.y - y) === 1) {
       const dir: Dir = x > cur.x ? 'right' : x < cur.x ? 'left' : y > cur.y ? 'down' : 'up';
       step(dir);
       return;
@@ -328,9 +368,8 @@ export function WorldScreen() {
       return;
     }
     queue.current = path;
-    afterWalk.current = stage;
+    afterWalk.current = solidTarget ? { x, y } : null;
     setWalking(path.length > 0);
-    if (path.length === 0 && stage) setGym(stage);
   }
 
   tapTileRef.current = tapTile;
@@ -415,7 +454,7 @@ export function WorldScreen() {
           <EnergyPips data={data} />
         </div>
       </div>
-      <div className="world-view" ref={viewRef} role="application" aria-label="World map. Use the arrow keys to walk and Enter to challenge a gym you face.">
+      <div className="world-view" ref={viewRef} role="application" aria-label="World map. Use the arrow keys to walk and Enter to challenge the gym or base you face.">
         <div className="world-layer" style={{ transform: `translate(${-camX}px, ${-camY}px)`, width: WORLD_W * T, height: WORLD_H * T }}>
           {tiles}
           {data?.stages.map((g) => {
@@ -440,6 +479,51 @@ export function WorldScreen() {
                 </svg>
                 <span className="gym-num">{g.unlocked ? g.stage : '🔒'}</span>
                 {g.stars > 0 && <span className="gym-stars">{'★'.repeat(g.stars)}</span>}
+              </button>
+            );
+          })}
+          {world.plots.map((p, i) => {
+            if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) return null;
+            const b = bases.find((x) => x.plot === i);
+            if (!b)
+              return (
+                <div key={`p-${i}`} className="plot plot-empty" style={{ left: p.x * T, top: p.y * T }} onClick={() => tapTile(p.x, p.y)} aria-hidden="true">
+                  <svg viewBox="0 0 40 40">
+                    <path d="M8 30l12-6 12 6-12 6z" className="plot-pad" />
+                  </svg>
+                </div>
+              );
+            const win = b.intel?.hint.some((h) => h.strength === 'stronger');
+            const state = b.locked
+              ? 'locked'
+              : b.revengeRaidId
+                ? 'revenge'
+                : b.shielded
+                  ? 'shielded'
+                  : b.growing
+                    ? 'growing'
+                    : win
+                      ? 'win'
+                      : 'tough';
+            return (
+              <button
+                key={`b-${b.id}`}
+                type="button"
+                className={`wbase wbase-${state}${b.house ? ' outpost' : ''}`}
+                style={{ left: p.x * T, top: p.y * T }}
+                onClick={() => tapTile(p.x, p.y)}
+                aria-label={`${b.house ? 'Outpost' : 'Base'} ${b.name}. ${state === 'win' ? 'You can win here.' : state === 'revenge' ? 'Raided you. Revenge ready.' : state}`}
+              >
+                <svg viewBox="0 0 40 48" aria-hidden="true">
+                  <ellipse cx="20" cy="42" rx="16" ry="5" className="shadow" />
+                  <path d="M4 34V20l16-9 16 9v14l-16 8z" className="wbase-wall" />
+                  <path d="M10 31V22l10-6 10 6v9l-10 6z" className="wbase-body" />
+                  <circle cx="20" cy="24" r="4" className="wbase-core" />
+                  {(b.intel?.turrets ?? 0) > 0 && <circle cx="6" cy="19" r="3" className="wbase-turret" />}
+                  {(b.intel?.turrets ?? 0) > 1 && <circle cx="34" cy="19" r="3" className="wbase-turret" />}
+                  {b.shielded && <ellipse cx="20" cy="26" rx="19" ry="18" className="wbase-shield" />}
+                </svg>
+                <span className="wbase-tag">{state === 'revenge' ? '⚔' : state === 'win' ? '★' : `L${b.intel?.nodeCore ?? 1}`}</span>
               </button>
             );
           })}
@@ -491,7 +575,42 @@ export function WorldScreen() {
           ))}
         </div>
       </div>
-      <p className="muted small world-tip">Tap anywhere to walk there. Walk into a gym to challenge it. Shards ◆ come back every day.</p>
+      <p className="muted small world-tip">Tap anywhere to walk there. Walk into a gym to challenge it, or into a base to raid it. ★ bases are ones you can beat, ⚔ raided you. Shards ◆ and raids come back every day.</p>
+      {target && !raidResult && (target.locked || target.growing) && (
+        <Sheet title={target.name} onClose={() => setTarget(null)}>
+          <p>
+            {target.locked
+              ? 'This base is behind a firewall gate you have not opened. Beat the zone warden to reach it.'
+              : 'This node is still growing. Raids only go to nodes close to your size. Find a closer match.'}
+          </p>
+          <button type="button" className="btn primary wide" onClick={() => setTarget(null)}>
+            Keep exploring
+          </button>
+        </Sheet>
+      )}
+      {target && !raidResult && !target.locked && !target.growing && me && (
+        <RaidConfirm
+          target={target}
+          raidsLeft={me.player.raidsLeft}
+          onClose={() => setTarget(null)}
+          onDone={async (report, refunded) => {
+            setRaidResult({ report, refunded });
+            window.dispatchEvent(new Event('nodehold:world'));
+            await Promise.all([load(), refresh()]).catch(() => undefined);
+          }}
+        />
+      )}
+      {raidResult && (
+        <RaidResult
+          report={raidResult.report}
+          refunded={raidResult.refunded}
+          closeLabel="Keep exploring"
+          onClose={() => {
+            setRaidResult(null);
+            setTarget(null);
+          }}
+        />
+      )}
       {joined && (
         <Sheet title={joined.isNew ? 'A new unit joined you!' : 'Another one joined!'} onClose={() => setJoined(null)}>
           <div className="joined">

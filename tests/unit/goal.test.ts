@@ -41,7 +41,11 @@ describe('next goal', () => {
   it('falls back to shards, upgrades, raids and finally waiting', () => {
     expect(nextGoal({ ...base, world: { ...world, energy: 0, nextGym: gym(600), shard: { x: 3, y: 70 }, shardsLeft: 2 } }).id).toBe('shard');
     expect(nextGoal({ ...base, upgrade: { name: 'Walls' } }).id).toBe('upgrade');
-    expect(nextGoal({ ...base, raidsLeft: 2 }).id).toBe('raid');
+    const raid = nextGoal({ ...base, raidsLeft: 2, raidTarget: { name: 'Relay Outpost', x: 5, y: 70 } });
+    expect(raid.id).toBe('raid');
+    expect(raid.screen).toBe('world');
+    expect(raid.target).toEqual({ x: 5, y: 70 });
+    expect(nextGoal({ ...base, raidsLeft: 2, raidTarget: null }).id).toBe('wait');
     expect(nextGoal(base).id).toBe('wait');
   });
 
