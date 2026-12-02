@@ -780,3 +780,15 @@ body.shake .app { animation: shake 0.4s; }
 .event-storm .event-icon { color: #7fd7ff; }
 .event-prime .event-icon, .event-gyms .event-icon { color: #ffd479; }
 .event-surge .event-icon { color: #f2b84b; }
+
+/* Unlock track and milestones */
+.unlock-track { display: grid; gap: 6px; margin: 8px 0 4px; }
+.unlock-track .section-title { margin: 6px 0 2px; }
+.ut-row { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; color: inherit; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; min-height: 44px; }
+.ut-row.ms { border-color: #ffd479; background: linear-gradient(90deg, rgba(255, 212, 121, 0.1), transparent); }
+.ut-main { display: grid; gap: 2px; min-width: 0; }
+.ut-cost { font-weight: 700; color: var(--muted, #8a97a8); font-variant-numeric: tabular-nums; }
+.ut-cost::after { content: ' Core'; font-weight: 400; font-size: 0.75rem; }
+.ut-cost.ok { color: var(--core, #f2b84b); }
+.unlock-list { margin: 0 0 10px; padding-left: 18px; }
+.unlock-list li.ms { color: #ffd479; font-weight: 700; }
