@@ -15,6 +15,24 @@ export interface ArmyView {
   kinds: Record<TroopKind, { space: number; seconds: number; core: number }>;
 }
 
+/** Your army, kept fresh when troops finish or get spent. */
+export function useArmy(): ArmyView | null {
+  const [army, setArmy] = useState<ArmyView | null>(null);
+  useEffect(() => {
+    let live = true;
+    const load = () => api<ArmyView>('GET', '/army').then((a) => live && setArmy(a)).catch(() => undefined);
+    void load();
+    window.addEventListener('nodehold:army', load);
+    const id = window.setInterval(load, 30_000);
+    return () => {
+      live = false;
+      window.removeEventListener('nodehold:army', load);
+      window.clearInterval(id);
+    };
+  }, []);
+  return army;
+}
+
 export function ArmyCard() {
   const { me, refresh, say, serverNow, liveCore } = useGame();
   const [army, setArmy] = useState<ArmyView | null>(null);

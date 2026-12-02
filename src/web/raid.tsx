@@ -78,6 +78,13 @@ export function RaidConfirm({
   }
 
   const rookie = Boolean(me?.rookieUntil) && target.house;
+  const firstTime = (() => {
+    try {
+      return localStorage.getItem('nodehold.firstAttack') !== '1';
+    } catch {
+      return true;
+    }
+  })();
   const placed = drops.reduce((s, d) => s + d.n, 0);
   return (
     <Sheet title={`Attack ${target.name}`} onClose={onClose}>
@@ -92,6 +99,15 @@ export function RaidConfirm({
           </p>
           {TROOP_KINDS.every((k) => setup.army[k].count === 0) && (
             <p className="note warn">Your army is empty. Train troops in the Army Camp on your Base.</p>
+          )}
+          {firstTime && (
+            <ol className="attack-guide" aria-label="How to attack">
+              <li className={drops.length === 0 ? 'now' : 'done'}>1. Tap a glowing square around their base to drop {TROOP_INFO[pick].name}.</li>
+              <li className={drops.length > 0 && TROOP_KINDS.some((k) => left(k) > 0) ? 'now' : drops.length > 0 ? 'done' : ''}>
+                2. Pick the other troops above and drop them too. Different sides work well.
+              </li>
+              <li className={drops.length > 0 && TROOP_KINDS.every((k) => left(k) <= 0) ? 'now' : ''}>3. Tap Attack! and watch them fight.</li>
+            </ol>
           )}
           <TroopPicker setup={setup} drops={drops} pick={pick} onPick={setPick} />
           <p className="muted small">{TROOP_INFO[pick].text} Turrets reach 3 tiles.</p>

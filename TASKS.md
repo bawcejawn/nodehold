@@ -260,3 +260,9 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O28.1 Trophies and 7 leagues (Copper to Prime). Stars win trophies, a failed attack or a lost defense costs a few; outposts give half and never lose any. League bonus: +5% to +30% loot on wins, paid by the game. Trophies tab on Rivals. Migration 0020.
 - [x] O28.2 Daily Star Bonus: win 5 stars in a day for a fixed Core and Pulse reward.
 - [x] O28.3 Achievements in 3 tiers (stars, three-star wins, defenses, Node Core, trophies, units) with fixed one-time rewards, in Menu.
+
+## v2 Overhaul step 29 — Make troops, defending and battles obvious
+
+- [x] O29.1 Explore: Army button (to the Army Camp), Attack nearest base button, ⚔ tags on bases you can attack, a first-attack prompt, and a red alert when a Glitch Hunter chases you with the way to the nearest ⚡ EMP.
+- [x] O29.2 Attack sheet: a 3-step guide on your first attack, glowing drop squares.
+- [x] O29.3 Battle effects: explosions and "Destroyed!" when buildings fall, screen shake when the Core goes down, hit flashes, troop puffs, turret and blast sounds.

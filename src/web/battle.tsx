@@ -17,6 +17,7 @@ import {
   starsFor,
 } from '../game';
 import { play } from './sfx';
+import { fx } from './fx';
 
 const C = 36;
 const SPAN = RING_MAX - RING_MIN + 1;
@@ -95,7 +96,7 @@ function Structures({ setup, hp }: { setup: BattleSetup; hp: readonly number[] }
   );
 }
 
-function Grid({ ring, onRing }: { ring: boolean; onRing?: (x: number, y: number) => void }) {
+function Grid({ ring, onRing, pulse = false }: { ring: boolean; onRing?: (x: number, y: number) => void; pulse?: boolean }) {
   const cells = [];
   for (let y = RING_MIN; y <= RING_MAX; y++)
     for (let x = RING_MIN; x <= RING_MAX; x++) {
@@ -108,7 +109,7 @@ function Grid({ ring, onRing }: { ring: boolean; onRing?: (x: number, y: number)
           width={C - 2}
           height={C - 2}
           rx={4}
-          className={edge ? (ring ? 'bt-ring' : 'bt-edge') : 'bt-cell'}
+          className={edge ? (ring ? (pulse ? 'bt-ring pulse' : 'bt-ring') : 'bt-edge') : 'bt-cell'}
           onClick={edge && onRing ? () => onRing(x, y) : undefined}
         />,
       );
@@ -118,11 +119,12 @@ function Grid({ ring, onRing }: { ring: boolean; onRing?: (x: number, y: number)
 
 /** Their base with a ring of landing spots. Tap a spot to drop a squad there. */
 export function PlanBoard({ setup, drops, onDrop }: { setup: BattleSetup; drops: Drop[]; onDrop: (x: number, y: number) => void }) {
+  const pulse = drops.length === 0;
   const counts = new Map<string, Drop[]>();
   for (const d of drops) counts.set(`${d.x},${d.y}`, [...(counts.get(`${d.x},${d.y}`) ?? []), d]);
   return (
     <svg className="battle-board" viewBox={`0 0 ${SPAN * C} ${SPAN * C}`} role="img" aria-label="Their base. Tap the edge to drop troops.">
-      <Grid ring onRing={onDrop} />
+      <Grid ring onRing={onDrop} pulse={pulse} />
       <Structures setup={setup} hp={setup.structures.map((s) => s.hp)} />
       {[...counts.entries()].map(([k, list]) => {
         const [x, y] = k.split(',').map(Number) as [number, number];
@@ -191,7 +193,49 @@ export function BattlePlayback({ setup, drops, onEnd, skipNow = false }: { setup
       onEnd?.(rec.result);
     }
   }, [i, last, rec.result, onEnd]);
+  // Effects: buildings blow up, troops fall, turrets fire. Only while it plays, not when skipped.
+  const svgRef = useRef<SVGSVGElement>(null);
+  const lastFx = useRef(0);
+  const lastZap = useRef(0);
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el || skip.current || i <= lastFx.current) return;
+    const from = lastFx.current;
+    lastFx.current = i;
+    if (i - from > 4) return;
+    const box = el.getBoundingClientRect();
+    const scale = box.width / (SPAN * C);
+    const at = (x: number, y: number) => ({ x: box.left + px(x) * scale, y: box.top + px(y) * scale });
+    const a = rec.frames[from];
+    const b = rec.frames[i];
+    if (!a || !b) return;
+    let big = false;
+    for (const st of setup.structures) {
+      if ((a.hp[st.id] ?? 1) > 0 && (b.hp[st.id] ?? 1) <= 0) {
+        const p = at(st.x, st.y);
+        const color = st.kind === 'core' ? '#7ff5d6' : st.kind === 'wall' ? '#6aa7e6' : st.kind === 'turret' ? '#ff7a59' : '#f2b84b';
+        fx.burst(p.x, p.y, color, st.kind === 'core' ? 40 : st.kind === 'wall' ? 8 : 18);
+        if (st.kind !== 'wall') {
+          fx.float(p.x, p.y - 10, st.kind === 'core' ? 'CORE DOWN!' : 'Destroyed!', color);
+          big = true;
+        }
+        if (st.kind === 'core') fx.shake();
+      }
+    }
+    b.troops.forEach((t, k) => {
+      if (a.troops[k]?.alive && !t.alive) {
+        const p = at(t.x, t.y);
+        fx.burst(p.x, p.y, TROOP_COLORS[rec.kinds[k]!], 5);
+      }
+    });
+    if (big) play('boom');
+    else if (b.shots.length && performance.now() - lastZap.current > 450) {
+      lastZap.current = performance.now();
+      play('zap');
+    }
+  }, [i, rec, setup]);
   if (!frame || !nextF) return null;
+  const hitIds = new Set(frame.troops.filter((t) => t.alive && t.hitting !== null).map((t) => t.hitting!));
   return (
     <div className="battle-wrap">
       <div className="bt-top">
@@ -199,9 +243,14 @@ export function BattlePlayback({ setup, drops, onEnd, skipNow = false }: { setup
         <strong>{pct}%</strong>
         <span className="muted small">{Math.max(0, Math.ceil(frame.t))}s</span>
       </div>
-      <svg className="battle-board" viewBox={`0 0 ${SPAN * C} ${SPAN * C}`} role="img" aria-label={`Battle: ${pct}% destroyed, ${stars} stars`}>
+      <svg ref={svgRef} className="battle-board" viewBox={`0 0 ${SPAN * C} ${SPAN * C}`} role="img" aria-label={`Battle: ${pct}% destroyed, ${stars} stars`}>
         <Grid ring={false} />
         <Structures setup={setup} hp={frame.hp} />
+        {[...hitIds].map((id) => {
+          const st = setup.structures[id]!;
+          if ((frame.hp[id] ?? 0) <= 0) return null;
+          return <circle key={`h${id}`} cx={px(st.x) + ((i * 7) % 11) - 5} cy={px(st.y) + ((i * 5) % 11) - 5} r={4 + (i % 3)} className="bt-hit" />;
+        })}
         {frame.shots.map((sh, k) => {
           const tur = setup.structures[sh.turret]!;
           const tr = frame.troops[sh.troop]!;

@@ -974,3 +974,22 @@ body.shake .app { animation: shake 0.4s; }
 .ach.done { opacity: 0.6; }
 .bt-trophy.up { color: #7ff5d6; }
 .bt-trophy.down { color: #ff7a59; }
+.world-actions { display: flex; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+.world-actions .btn.small { padding: 6px 12px; }
+.army-chip { border-color: #f2b84b; color: #f2b84b; }
+.attack-near { animation: pulse-go 1.6s ease-in-out infinite; }
+@keyframes pulse-go { 0%, 100% { box-shadow: 0 0 0 0 #46d6b066; } 50% { box-shadow: 0 0 0 6px #46d6b000; } }
+.chase-alert { margin: 4px 0; padding: 6px 10px; border-radius: 8px; background: #3a1018; border: 1px solid #ff5a6e; color: #ffd0d6; font-weight: 600; animation: chase-blink 0.8s ease-in-out infinite alternate; }
+@keyframes chase-blink { from { border-color: #ff5a6e; } to { border-color: #ff5a6e44; } }
+.first-attack { margin: 4px 0; padding: 6px 10px; border-radius: 8px; background: #10261f; border: 1px solid #46d6b0; }
+.wbase-tag.attack { background: #ff7a59; color: #1a0d08; font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { .attack-near, .chase-alert { animation: none; } }
+.bt-hit { fill: #fff6; stroke: #ffd479; stroke-width: 1.5; pointer-events: none; }
+.bt-s.down.bt-core polygon, .bt-s.down rect, .bt-s.down circle { filter: grayscale(1); }
+.battle-board .bt-ring.pulse { animation: ring-pulse 1.2s ease-in-out infinite; }
+@keyframes ring-pulse { 0%, 100% { fill: rgba(127, 245, 214, 0.08); } 50% { fill: rgba(127, 245, 214, 0.35); } }
+.attack-guide { list-style: none; padding: 8px 10px; margin: 6px 0; border-radius: 8px; background: #10261f; border: 1px solid #46d6b0; display: grid; gap: 4px; font-size: 0.9rem; }
+.attack-guide li { opacity: 0.55; }
+.attack-guide li.now { opacity: 1; font-weight: 700; }
+.attack-guide li.done { opacity: 0.6; text-decoration: line-through; }
+@media (prefers-reduced-motion: reduce) { .battle-board .bt-ring.pulse { animation: none; } }
