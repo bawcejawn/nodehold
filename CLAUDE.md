@@ -10,7 +10,7 @@ You are building Nodehold, a free-to-play idle base-defense game. The design is 
 - Nothing may cost money beyond Carl's existing Claude Pro and Cursor subscriptions. Do not upgrade Cloudflare or buy APIs.
 - Free to play, not gambling. No entry fees, wagers, player-funded prizes, loot boxes, or paid randomness. Do not use the words bet, wager, odds, parlay, jackpot, or gamble in player-facing text. Real VHP is never taken from another player. Core cannot be cashed out.
 - Keep `VHP_PURCHASES_ENABLED`, `COSMETICS_PURCHASES_ENABLED`, `SEASON_PASS_ENABLED`, and `WEEKLY_PRIZE_ENABLED` false.
-- Do not build clans, 3D or live walking, real-time combat, or prize payouts.
+- Do not build clans, 3D or live walking, real-time combat, or prize payouts. Exception: Carl approved live troop drops in raids on 2026-12-02 (the server re-sims the taps).
 
 ## Harness loop
 

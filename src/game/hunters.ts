@@ -1,17 +1,19 @@
-// Glitch hunters: they patrol the Wastes and chase you if you get close. Getting caught costs Core
-// (never your safe share) and sends you home. Each zone also has one gold shard on a hunter's route.
+// Glitch hunters: they patrol the Wastes and chase you if you get close. Getting caught drops a little Core
+// (never your safe share). You stay where you are, and the hunters leave you alone for a while. Each zone also has one gold shard on a hunter's route.
 // Fixed by the day, the same for everyone. No random rolls.
 import { type Point, SHARDS_PER_DAY, ZONE_COUNT, buildWorld, findPath, hashDay, shardCandidates, shardSpots, straySpots, zoneOf } from './world';
 
 export const HUNTERS_PER_ZONE: readonly number[] = [1, 2, 2, 3];
 /** A hunter starts chasing within this many tiles (same zone only). */
-export const HUNTER_SIGHT = 4;
+export const HUNTER_SIGHT = 3;
 /** It gives up when you get this far away. */
-export const HUNTER_GIVE_UP = 8;
+export const HUNTER_GIVE_UP = 6;
 /** Patrol and chase speed (ms per tile). You walk one tile every 150 ms, so you can outrun them on open road. */
 export const HUNTER_PATROL_MS = 520;
-export const HUNTER_CHASE_MS = 230;
-/** Seconds between catches. */
+export const HUNTER_CHASE_MS = 300;
+/** A chase never lasts longer than this. */
+export const HUNTER_CHASE_MAX_MS = 8_000;
+/** After a catch, hunters ignore you this long (and no new catch can cost Core). */
 export const HUNTER_COOLDOWN_MS = 20_000;
 /** A gold shard pays this many times a normal shard. */
 export const GOLD_SHARD_MULT = 4;
@@ -29,7 +31,7 @@ export function isGoldShard(day: number, index: number): boolean {
 
 /** Core lost when a hunter catches you in this zone. Capped by what is not safe. */
 export function hunterPenalty(zone: number, nodeCoreLevel: number): number {
-  return 30 * (zone + 1) * Math.max(1, nodeCoreLevel);
+  return 15 * (zone + 1) * Math.max(1, nodeCoreLevel);
 }
 
 export interface HunterRoute {

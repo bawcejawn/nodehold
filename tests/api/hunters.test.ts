@@ -23,7 +23,7 @@ describe('glitch hunters', () => {
     await api.db.prepare('UPDATE players SET core = 1000, node_core_lvl = 2 WHERE id = ?').bind(id).run();
     const r = await client.call<{ lost: number; cooldown: boolean }>('POST', '/api/world/caught', { zone: 0 });
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ lost: 60, cooldown: false });
+    expect(r.body).toMatchObject({ lost: 30, cooldown: false });
     const again = await client.call<{ lost: number; cooldown: boolean }>('POST', '/api/world/caught', { zone: 0 });
     expect(again.body).toMatchObject({ lost: 0, cooldown: true });
     expect((await client.call<{ error: string }>('POST', '/api/world/caught', { zone: 3 })).status).toBe(400);

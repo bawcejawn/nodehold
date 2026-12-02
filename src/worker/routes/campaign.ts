@@ -42,13 +42,12 @@ import {
   empSpots,
   hunterBounty,
   hunterRoutes,
-  buildWorld,
 } from '../../game';
 import { ApiError, checkRevision, loadLive, readJson } from '../common';
 import { grantUnitStatement, loadPower, loadUnits } from '../power';
 import { bumpStatement } from '../daily';
 import type { AppEnv } from '../env';
-import { checkReach, seenAt } from '../reach';
+import { checkReach } from '../reach';
 import { StaleRevisionError, guardStatement, runGuardedBatch, updatePlayerStatement } from '../player';
 
 export const campaign = new Hono<AppEnv>();
@@ -274,7 +273,8 @@ campaign.post('/world/strays/:index/recruit', async (c) => {
 });
 
 /**
- * POST /api/world/caught { zone }: a Glitch hunter caught you. You drop some Core (never your safe share).
+ * POST /api/world/caught { zone }: a Glitch hunter caught you. You drop a little Core (never your safe share)
+ * and stay where you are.
  * Once every 20 seconds at most.
  */
 campaign.post('/world/caught', async (c) => {
@@ -301,8 +301,6 @@ campaign.post('/world/caught', async (c) => {
         .bind(live.id, now, now - HUNTER_COOLDOWN_MS),
       guardStatement(db),
       updatePlayerStatement(db, row, after),
-      guardStatement(db),
-      seenAt(db, live.id, buildWorld().start, now),
     ]);
   } catch (err) {
     if (stale(err)) return c.json({ ok: true, lost: 0, cooldown: true });
