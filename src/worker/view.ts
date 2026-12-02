@@ -17,6 +17,9 @@ import {
   vaultProtectPct,
   type ModPick,
   type OwnedUnit,
+  type Layout,
+  layoutBonus,
+  maxPieces,
   UNITS,
   combinePower,
   unitLevelCost,
@@ -38,6 +41,7 @@ export interface MeExtras {
   milestones: Set<string>;
   mods: ModPick[];
   units: OwnedUnit[];
+  layout: Layout;
 }
 
 export function levelOf(p: PlayerRow, type: BuildingType): number {
@@ -82,6 +86,7 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
       bonuses: modBonuses(extras.mods),
     },
     power: combinePower(modBonuses(extras.mods), extras.units),
+    layout: { ...extras.layout, max: maxPieces(p.walls_lvl, p.turrets_lvl), bonus: layoutBonus(extras.layout) },
     units: extras.units.map((u) => ({ ...u, ...UNITS[u.kind], next: unitLevelCost(u.level) })),
     player: {
       id: p.id,

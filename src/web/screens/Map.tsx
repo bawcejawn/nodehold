@@ -275,7 +275,7 @@ function RaidConfirm({
     target.intel !== null &&
     me !== null &&
     boosted(attackPower(me.player.levels.raid_camp, stancePct(stance, target.intel.mix, withRevenge)), me.power.attackPct[stance]) <=
-      boosted(defensePower(target.intel.walls, target.intel.turrets), target.intel.defenseBonusPct);
+      boosted(defensePower(target.intel.walls, target.intel.turrets), target.intel.defenseBonusPct + target.intel.layoutPct[stance]);
   const rookie = Boolean(me?.rookieUntil) && target.house;
   return (
     <Sheet title={`Raid ${target.name}`} onClose={onClose}>
@@ -317,6 +317,7 @@ function RaidConfirm({
                 return {
                   stance: s,
                   attack: boosted(attackPower(me.player.levels.raid_camp, stancePct(s, mix, withRevenge)), me.power.attackPct[s]),
+                  defense: boosted(defensePower(target.intel!.walls, target.intel!.turrets), target.intel!.defenseBonusPct + target.intel!.layoutPct[s]),
                   best: stancePct(s, mix) >= 115,
                 };
               })}

@@ -125,3 +125,9 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 
 - [x] O6.1 `nextGoal` (`src/game/goal.ts`) picks one clear next action: pick a mod, collect rank or mission rewards, recruit a stray, beat the next gym you can win, upgrade Raid Camp for a gym you cannot, level up a unit, grab shards, upgrade a building, raid, or come back after the reset.
 - [x] O6.2 A goal bar under the top bar on every screen. Tapping it switches screens, opens the right sheet, and in the Wastes walks the scout to the target (and into the gym).
+
+## v2 Overhaul step 7 — Base layout
+
+- [x] O7.1 A 7×7 layout grid around the core (`src/game/layout.ts`). Walls give 2 pieces per level, Turrets 1 per level. Strike attacks from the west, Siege from the south, Swarm from every side. Walls in a lane and Turrets beside it add up to +15% defense against that stance.
+- [x] O7.2 Every base starts with a balanced layout. `POST /api/layout` saves your own (migration 0009). Raids, map intel and raid previews use the defender's layout for the chosen stance. Computer outposts get no layout bonus.
+- [x] O7.3 Layout editor on Base: tap to place Walls and Turrets, live bonus per stance, Balanced reset, Save.

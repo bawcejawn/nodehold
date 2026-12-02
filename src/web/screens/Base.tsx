@@ -10,6 +10,7 @@ import { buzz, play } from '../sfx';
 import { useGame } from '../game';
 import { ModList, NodePower } from '../mods';
 import { Squad } from '../squad';
+import { LayoutEditor } from '../layout';
 
 // Node Core in the middle, the others around it.
 const LAYOUT: (BuildingType | null)[] = [
@@ -167,6 +168,7 @@ export function BaseScreen() {
       <h1 className="screen-title">Your base</h1>
       <NodePower onPick={() => window.dispatchEvent(new Event('nodehold:mods'))} />
       <Squad />
+      <LayoutEditor />
       {hint && !coach && (
         <button type="button" className="hint" onClick={() => setSelected(hint.type)}>
           <span className="hint-label">Suggested next</span>

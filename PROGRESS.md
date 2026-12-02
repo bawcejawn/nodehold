@@ -80,3 +80,8 @@ Deploy note: `npx wrangler d1 migrations apply nodehold --remote` covers 0008 to
 ## 2026-12-01 — v2 overhaul step 6: next goal (O6.1–O6.2)
 What changed: `src/game/goal.ts`, `src/web/goal.tsx`, goal-target walking in `World.tsx`. No server change, no migration.
 Check: pass (lint, typecheck, 174 tests, raid smoke). In the practice build, tapping the goal bar four times recruited a stray and beat gyms 1 to 3 with no other navigation.
+
+## 2026-12-02 — v2 overhaul step 7: base layout (O7.1–O7.3)
+What changed: `src/game/layout.ts`, `src/web/layout.tsx`, layout loading in `src/worker/power.ts`, `POST /api/layout` in `routes/base.ts`, layout in raid defense and intel in `routes/world.ts`, migration `0009_layouts.sql`. The raid smoke test gives its defenders an empty layout so the worked examples keep their exact numbers.
+Check: pass (lint, typecheck, 183 tests, raid smoke). In the practice build, moved all pieces to the west lane and saved: +6% vs Strike, +0% vs Siege.
+Deploy note: `npx wrangler d1 migrations apply nodehold --remote` covers 0009 too.

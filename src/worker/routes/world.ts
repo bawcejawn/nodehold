@@ -49,7 +49,7 @@ import { LANDMARK_TILES } from '../world';
 
 const LANDMARK_KEYS: ReadonlySet<string> = new Set(LANDMARK_TILES.map((l) => `${l.x},${l.y}`));
 import { bumpStatement, remainingCaches } from '../daily';
-import { loadDefenseFor, loadPower } from '../power';
+import { loadDefenseFor, loadLayoutPct, loadPower } from '../power';
 
 export const world = new Hono<AppEnv>();
 
@@ -96,7 +96,17 @@ world.get('/map', async (c) => {
   const sponsors = sponsorNames(c.env);
   const caches = await remainingCaches(db, live, scout.period_id, LANDMARK_KEYS);
   const intelIds = [...intelBy.keys()];
-  const [defBy, myPower] = await Promise.all([loadDefenseFor(db, intelIds), loadPower(db, live.id)]);
+  const botIds = new Set(bases.results.filter((b) => b.is_bot === 1).map((b) => b.id));
+  const [defBy, myPower] = await Promise.all([
+    loadDefenseFor(
+      db,
+      intelIds.map((id) => {
+        const i = intelBy.get(id)!;
+        return { id, walls: i.walls_lvl, turrets: i.turrets_lvl, isBot: botIds.has(id) };
+      }),
+    ),
+    loadPower(db, live.id),
+  ]);
 
   return c.json({
     sectorId,
@@ -129,7 +139,8 @@ world.get('/map', async (c) => {
               turrets: i.turrets_lvl,
               nodeCore: i.node_core_lvl,
               mix: defenseMix(i.walls_lvl, i.turrets_lvl),
-              defenseBonusPct: defBy.get(b.id) ?? 0,
+              defenseBonusPct: defBy.get(b.id)?.pct ?? 0,
+              layoutPct: defBy.get(b.id)?.layout ?? { strike: 0, siege: 0, swarm: 0 },
               stockpile: i.core_band,
               shielded: i.shielded === 1,
               expiresAt: i.expires_at,
@@ -137,7 +148,7 @@ world.get('/map', async (c) => {
                 stance: s,
                 strength: strengthHint(
                   boosted(attackPower(live.raid_camp_lvl, stancePct(s, defenseMix(i.walls_lvl, i.turrets_lvl), false)), myPower.attackPct[s]),
-                  boosted(defensePower(i.walls_lvl, i.turrets_lvl), defBy.get(b.id) ?? 0),
+                  boosted(defensePower(i.walls_lvl, i.turrets_lvl), (defBy.get(b.id)?.pct ?? 0) + (defBy.get(b.id)?.layout[s] ?? 0)),
                 ),
               })),
             }
@@ -342,7 +353,11 @@ world.post('/raids', async (c) => {
     revenge = true;
   }
 
-  const [aPower, dPower] = await Promise.all([loadPower(db, attacker.id), loadPower(db, defender.id)]);
+  const [aPower, dPower, dLayout] = await Promise.all([
+    loadPower(db, attacker.id),
+    loadPower(db, defender.id),
+    loadLayoutPct(db, { id: defender.id, walls: defender.walls_lvl, turrets: defender.turrets_lvl, isBot: dRow.is_bot === 1 }),
+  ]);
   const outcome = resolveRaid({
     attackerRaidCampLevel: attacker.raid_camp_lvl,
     stance,
@@ -353,7 +368,7 @@ world.post('/raids', async (c) => {
     defenderPulse: defender.pulse,
     defenderProtectPct: protectWithMods(vaultProtectPct(defender.vault_lvl), dPower.protectPct),
     attackBonusPct: aPower.attackPct[stance],
-    defenseBonusPct: dPower.defensePct,
+    defenseBonusPct: dPower.defensePct + dLayout[stance],
   });
 
   // Rookie retry: a new player's lost raid on a computer outpost does not use the attempt.
