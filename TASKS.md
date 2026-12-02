@@ -165,3 +165,9 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O12.2 Prime strays: about every other day one of the day's strays is a gold Prime unit, at a fixed spot, the same for everyone. Recruiting it adds its Prime form to the Index (and counts as a copy as usual). Free, never bought.
 - [x] O12.3 `GET /api/index`, `POST /api/index/:page/claim`; migration `0010_node_index.sql` (`unit_primes`, `index_claims`). Your best title shows next to your name on the Rivals board.
 - [x] O12.4 Node Index sheet from the Squad card: found count, today's or the next Prime, silhouettes for what is missing, and a claim button on full pages.
+
+## v2 Overhaul step 13 — Weekly world events
+
+- [x] O13.1 Four world events rotate each Monday-to-Sunday UTC week, the same for everyone (`src/game/events.ts`): Gym Rush (gyms +50% Core), Prime Week (a Prime stray every day), Block Storm (data shards double Core), Power Surge (Overclock +50% Core). Fixed by the calendar, no random rolls, nothing to buy.
+- [x] O13.2 The server applies the bonus for shards, gyms and Overclock; `primeStray` gives a Prime every day in Prime Week. `/api/me` returns `event` with when it ends and what is next.
+- [x] O13.3 Event strip on Base (with days left and next week's event) and in Explore; the welcome-back card names the event on a new day.

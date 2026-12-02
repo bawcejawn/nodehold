@@ -63,6 +63,7 @@ export interface MeResponse {
   daily: DailyView;
   drillDone: boolean;
   overclock: { readyAt: number; core: number };
+  event: { id: 'gyms' | 'prime' | 'storm' | 'surge'; name: string; text: string; endsAt: number; next: { id: string; name: string; text: string } };
   rookieUntil: number | null;
   introDone: boolean;
   mods: {

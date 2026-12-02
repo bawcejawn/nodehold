@@ -13,6 +13,8 @@ import {
   generatorCorePerHour,
   isStance,
   periodDay,
+  withEventBonus,
+  worldEventFor,
   resolveDrill,
   vaultCapacity,
   MODS,
@@ -129,7 +131,7 @@ missions.post('/overclock', async (c) => {
   if (now - last < OVERCLOCK_COOLDOWN_MS) {
     throw new ApiError(400, 'not_ready', 'Overclock is still cooling down.', { readyAt: last + OVERCLOCK_COOLDOWN_MS });
   }
-  const core = generatorCorePerHour(live.generator_lvl);
+  const core = withEventBonus(generatorCorePerHour(live.generator_lvl), worldEventFor(periodDay(live.period_id)).overclockPct);
   const after = { ...live, core: fitIntoVault(live.core, core, vaultCapacity(live.vault_lvl)) };
   try {
     await runGuardedBatch(db, [

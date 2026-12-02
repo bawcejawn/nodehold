@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { WORLD_EVENTS, withEventBonus } from '../../src/game';
 import { type LocalApi, startLocalApi } from '../support/local-api';
 
 let api: LocalApi;
@@ -83,11 +84,12 @@ describe('early-game safety net', () => {
 
   it('overclock pays one hour of Generator output, then cools down for 3 hours', async () => {
     const { client, me } = await guest();
-    const before = (await client.call<{ overclock: { readyAt: number; core: number } }>('GET', '/api/me')).body;
-    expect(before.overclock.core).toBe(60);
+    const before = (await client.call<{ overclock: { readyAt: number; core: number }; event: { id: string } }>('GET', '/api/me')).body;
+    const pct = WORLD_EVENTS.find((e) => e.id === before.event.id)!.overclockPct;
+    expect(before.overclock.core).toBe(withEventBonus(60, pct));
     const r = await client.call<{ core: number; coreKept: number }>('POST', '/api/overclock', { revision: me.player.revision });
     expect(r.status).toBe(200);
-    expect(r.body.coreKept).toBe(60);
+    expect(r.body.coreKept).toBe(withEventBonus(60, pct));
     const again = await client.call<{ error: string }>('POST', '/api/overclock', {});
     expect(again.status).toBe(400);
     expect(again.body.error).toBe('not_ready');

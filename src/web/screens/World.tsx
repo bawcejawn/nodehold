@@ -26,6 +26,7 @@ import { Sheet } from '../chrome';
 import { MIX_NAMES, STANCE_NAMES, duration, n } from '../format';
 import { centerOf, fx } from '../fx';
 import { useGame } from '../game';
+import { EventBanner } from '../events';
 import { takeGoalTarget } from '../goal';
 import { buzz, play } from '../sfx';
 import { RaidConfirm } from '../raid';
@@ -454,6 +455,7 @@ export function WorldScreen() {
           <EnergyPips data={data} />
         </div>
       </div>
+      <EventBanner compact />
       <div className="world-view" ref={viewRef} role="application" aria-label="World map. Use the arrow keys to walk and Enter to challenge the gym or base you face.">
         <div className="world-layer" style={{ transform: `translate(${-camX}px, ${-camY}px)`, width: WORLD_W * T, height: WORLD_H * T }}>
           {tiles}

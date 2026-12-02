@@ -2,6 +2,9 @@ import {
   BUILDING_NAMES,
   BUILDING_TYPES,
   OVERCLOCK_COOLDOWN_MS,
+  periodDay,
+  withEventBonus,
+  worldEventInfo,
   ROOKIE_MS,
   nodeRank,
   pendingRanks,
@@ -64,8 +67,12 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
     drillDone: extras.drillDone,
     overclock: {
       readyAt: extras.overclockAt + OVERCLOCK_COOLDOWN_MS,
-      core: generatorCorePerHour(p.generator_lvl),
+      core: withEventBonus(generatorCorePerHour(p.generator_lvl), worldEventInfo(periodDay(periodId)).event.overclockPct),
     },
+    event: (() => {
+      const e = worldEventInfo(periodDay(periodId));
+      return { id: e.event.id, name: e.event.name, text: e.event.text, endsAt: e.endsAt, next: { id: e.next.id, name: e.next.name, text: e.next.text } };
+    })(),
     introDone: extras.milestones.has('intro'),
     rank: (() => {
       const levels = Object.fromEntries(BUILDING_TYPES.map((t) => [t, levelOf(p, t)])) as Record<BuildingType, number>;

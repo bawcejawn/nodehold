@@ -148,7 +148,10 @@ export function WelcomeBack({ blocked, onOpenChange }: { blocked: boolean; onOpe
         {away.newDay && (
           <li className="wl-new">
             <span className="wl-icon">✦</span>
-            <span>A new day: 3 raids, new shards and strays in the Wastes, and new missions.</span>
+            <span>
+              A new day: 3 raids, new shards and strays in the Wastes, and new missions.
+              {me.event ? ` This week: ${me.event.name}. ${me.event.text}` : ''}
+            </span>
           </li>
         )}
       </ul>
