@@ -1,4 +1,4 @@
-import { isMuted, play, setMuted } from '../sfx';
+import { isMuted, isMusicOn, play, setMuted, setMusicOn } from '../sfx';
 import { useState } from 'react';
 import { api } from '../api';
 import { SMALL_PRINT } from '../copy';
@@ -62,6 +62,7 @@ export function MenuScreen() {
         </li>
         <li>
           <SoundToggle />
+        <MusicToggle />
         </li>
       </ul>
 
@@ -127,6 +128,23 @@ export function MenuScreen() {
         <p className="muted small">Nodehold by Knode Games. Built on Koinos. Pulse is in-game Power, not VHP.</p>
       </section>
     </>
+  );
+}
+
+function MusicToggle() {
+  const [on, setOn] = useState(isMusicOn());
+  return (
+    <button
+      type="button"
+      className="btn wide"
+      aria-pressed={on}
+      onClick={() => {
+        setMusicOn(!on);
+        setOn(!on);
+      }}
+    >
+      Music: {on ? 'on' : 'off'}
+    </button>
   );
 }
 
