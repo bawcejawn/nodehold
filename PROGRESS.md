@@ -121,3 +121,7 @@ Check: pass (lint, typecheck, 217 tests, raid smoke). In the practice build a Mi
 ## 2026-12-02 — v2 overhaul step 16: rivals that fight back (O16.1–O16.4)
 What changed: `src/game/rivalraids.ts`, `POST /api/rivals/sync` and Nemesis in `routes/rivals.ts`, migration `0011_rival_sync.sql` (needs applying on Cloudflare before deploy), sync hook in `welcome.tsx`, Nemesis card on Base and Rivals, crews on the weekly board, guide-only Base while the guide runs.
 Check: pass (lint, typecheck, 223 tests, raid smoke). In the practice build, after skipping a day, Relay Outpost broke in and took 464 Core; it became the Nemesis with a Get revenge button.
+
+## 2026-12-02 — v2 overhaul step 17: risk in Explore (O17.1–O17.3)
+What changed: `src/game/hunters.ts`, gold shard pay and `POST /api/world/caught` in `routes/campaign.ts`, migration `0012_hunters.sql` (apply on Cloudflare before deploy), hunters and gold shards in `World.tsx`. Also O16.5: rival crews grow to your Node Core level when they raid you.
+Check: pass (lint, typecheck, 230 tests, raid smoke). In the practice build a hunter spotted the scout, chased, caught it and took 30 Core, and the scout went back to the start.

@@ -812,3 +812,15 @@ body.shake .app { animation: shake 0.4s; }
 .nemesis-name { font-size: 1.15rem; color: #ffd0d0; }
 .nemesis-go { margin-top: 4px; border-color: #ff6b6b; color: #ffd0d0; background: rgba(255, 107, 107, 0.14); }
 .rv-crew { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 6px; font-size: 0.66rem; color: var(--muted, #8a97a8); border: 1px solid var(--line); }
+
+/* Glitch hunters and gold shards */
+.hunter { position: absolute; left: 0; top: 0; width: 40px; height: 40px; pointer-events: none; transition: transform 0.22s linear; z-index: 3; }
+.hunter svg { width: 100%; height: 100%; overflow: visible; }
+.hunter-body { fill: #3a1020; stroke: #ff5a6e; stroke-width: 1.6; }
+.hunter-scan { stroke: #ff5a6e; stroke-width: 1.2; opacity: 0.6; }
+.hunter-eye { fill: #ff5a6e; }
+.hunter.chasing .hunter-body { fill: #6a1426; filter: drop-shadow(0 0 6px #ff5a6e); }
+.hunter.chasing::after { content: '!'; position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font-weight: 900; color: #ff5a6e; text-shadow: 0 0 4px #000; }
+.hunter:not(.chasing) svg { animation: bob 1.4s ease-in-out infinite; }
+.shard.gold .shard-gem { fill: #ffd479; stroke: #fff3c4; filter: drop-shadow(0 0 6px #ffd479); }
+@media (prefers-reduced-motion: reduce) { .hunter, .hunter svg { transition: none; animation: none; } }

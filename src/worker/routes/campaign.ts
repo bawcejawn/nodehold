@@ -29,6 +29,12 @@ import {
   strayKind,
   straySpots,
   primeStray,
+  GOLD_SHARD_MULT,
+  HUNTER_COOLDOWN_MS,
+  hunterPenalty,
+  isGoldShard,
+  protectWithMods,
+  vaultProtectPct,
   withEventBonus,
   worldEventFor,
 } from '../../game';
@@ -75,7 +81,7 @@ campaign.get('/campaign', async (c) => {
   const energy = campaignEnergy(saved, c.var.now);
   const openGates = openGateCount(stars);
   const shards = shardSpots(periodDay(live.period_id))
-    .map((p, index) => ({ index, x: p.x, y: p.y }))
+    .map((p, index) => ({ index, x: p.x, y: p.y, gold: isGoldShard(periodDay(live.period_id), index) }))
     .filter((s) => !taken.has(s.index));
   const day = periodDay(live.period_id);
   const strays = straySpots(day)
@@ -198,7 +204,8 @@ campaign.post('/world/shards/:index/collect', async (c) => {
   if (!spot) throw new ApiError(404, 'no_shard', 'There is no shard there.');
   const [stars, power] = await Promise.all([loadStars(db, live.id), loadPower(db, live.id)]);
   if (zoneOf(spot.y) > openGateCount(stars)) throw new ApiError(400, 'locked', 'That zone is still behind a gate.');
-  const core = withEventBonus(boosted(shardRewardCore(live.node_core_lvl), power.salvagePct), worldEventFor(periodDay(live.period_id)).shardPct);
+  const gold = isGoldShard(periodDay(live.period_id), index);
+  const core = withEventBonus(boosted(shardRewardCore(live.node_core_lvl), power.salvagePct), worldEventFor(periodDay(live.period_id)).shardPct) * (gold ? GOLD_SHARD_MULT : 1);
   const after = { ...live, core: fitIntoVault(live.core, core, vaultCapacity(live.vault_lvl)) };
   try {
     await runGuardedBatch(db, [
@@ -241,4 +248,41 @@ campaign.post('/world/strays/:index/recruit', async (c) => {
   }
   const had = units.find((u) => u.kind === kind);
   return c.json({ ok: true, kind, name: UNITS[kind].name, isNew: !had, prime });
+});
+
+/**
+ * POST /api/world/caught { zone }: a Glitch hunter caught you. You drop some Core (never your safe share).
+ * Once every 20 seconds at most.
+ */
+campaign.post('/world/caught', async (c) => {
+  const body = await readJson(c);
+  const zone = Number(body.zone);
+  if (!Number.isInteger(zone) || zone < 0 || zone >= ZONE_COUNT) throw new ApiError(400, 'bad_zone', 'Unknown zone.');
+  const db = c.env.DB;
+  const now = c.var.now;
+  const { row, live } = await loadLive(c, true);
+  const [stars, power, last] = await Promise.all([
+    loadStars(db, live.id),
+    loadPower(db, live.id),
+    db.prepare('SELECT at FROM hunter_hits WHERE player_id = ?').bind(live.id).first<{ at: number }>(),
+  ]);
+  if (zone > openGateCount(stars)) throw new ApiError(400, 'locked', 'That zone is still behind a gate.');
+  if (last && now - last.at < HUNTER_COOLDOWN_MS) return c.json({ ok: true, lost: 0, cooldown: true });
+  const safe = Math.floor((live.core * protectWithMods(vaultProtectPct(live.vault_lvl), power.protectPct)) / 100);
+  const lost = Math.max(0, Math.min(live.core - safe, hunterPenalty(zone, live.node_core_lvl)));
+  const after = { ...live, core: live.core - lost };
+  try {
+    await runGuardedBatch(db, [
+      db
+        .prepare('INSERT INTO hunter_hits (player_id, at) VALUES (?, ?) ON CONFLICT(player_id) DO UPDATE SET at = excluded.at WHERE hunter_hits.at <= ?')
+        .bind(live.id, now, now - HUNTER_COOLDOWN_MS),
+      guardStatement(db),
+      updatePlayerStatement(db, row, after),
+      guardStatement(db),
+    ]);
+  } catch (err) {
+    if (stale(err)) return c.json({ ok: true, lost: 0, cooldown: true });
+    throw err;
+  }
+  return c.json({ ok: true, lost, cooldown: false, revision: row.revision + 1 });
 });

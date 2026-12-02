@@ -49,7 +49,7 @@ function noise(x: number, y: number, salt: number): number {
   return (h >>> 0) / 4294967296;
 }
 
-function hashDay(day: number, i: number): number {
+export function hashDay(day: number, i: number): number {
   return noise(day % 100000, i, 991);
 }
 

@@ -190,3 +190,9 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O16.3 Nemesis: whoever took the most Core from you this week, on Base and Rivals, with Get revenge / Strike back that walks you there. Rival crews are on the weekly board (tagged "crew").
 - [x] O16.5 A crew that raids you grows to your Node Core level (Walls and Turrets one behind), so its Strength matches the threat.
 - [x] O16.4 While the getting-started guide runs, Base shows just the guide and your buildings, so the tile it points at is on screen.
+
+## v2 Overhaul step 17 — Risk in Explore
+
+- [x] O17.1 Glitch hunters (`src/game/hunters.ts`): 1, 2, 2 and 3 per zone, patrolling fixed daily routes between shard spots. Within 4 tiles in your zone they chase you (slower than you: 230 ms a tile vs your 150 ms) and give up past 8 tiles or after 15 seconds.
+- [x] O17.2 Caught: you drop Core above your safe share (30 × zone × Node Core level) and go back to the start; 20-second cooldown. `POST /api/world/caught`, migration `0012_hunters.sql`.
+- [x] O17.3 Gold shards: one per zone per day pays 4× Core, and the zone's first hunter patrols right past it.
