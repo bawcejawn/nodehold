@@ -267,7 +267,7 @@ export function findPath(w: WorldMap, a: Point, b: Point, openGates: number, max
 
 let reachCache: Point[] | null = null;
 /** Open off-road tiles reachable from the start with every gate open (shard candidates). */
-function shardCandidates(w: WorldMap): Point[] {
+export function shardCandidates(w: WorldMap): Point[] {
   if (reachCache) return reachCache;
   const seen = new Set<number>();
   const out: Point[] = [];

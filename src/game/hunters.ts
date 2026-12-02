@@ -1,7 +1,7 @@
 // Glitch hunters: they patrol the Wastes and chase you if you get close. Getting caught costs Core
 // (never your safe share) and sends you home. Each zone also has one gold shard on a hunter's route.
 // Fixed by the day, the same for everyone. No random rolls.
-import { type Point, SHARDS_PER_DAY, ZONE_COUNT, buildWorld, findPath, hashDay, shardSpots } from './world';
+import { type Point, SHARDS_PER_DAY, ZONE_COUNT, buildWorld, findPath, hashDay, shardCandidates, shardSpots, straySpots, zoneOf } from './world';
 
 export const HUNTERS_PER_ZONE: readonly number[] = [1, 2, 2, 3];
 /** A hunter starts chasing within this many tiles (same zone only). */
@@ -72,4 +72,42 @@ export function patrolAt(route: HunterRoute, now: number): Point {
   const cycle = 2 * (n - 1);
   const t = Math.floor(now / HUNTER_PATROL_MS) % cycle;
   return route.path[t < n ? t : cycle - t] as Point;
+}
+
+// EMP spikes: one per zone per day. Grab it and for a few seconds the hunters in that zone run from you,
+// and touching one zaps it for a bounty. Each hunter can be zapped once a day.
+/** How long an EMP lasts. */
+export const EMP_MS = 10_000;
+/** Grace for a slow network when the zap reaches the server. */
+export const EMP_GRACE_MS = 3_000;
+
+/** Core for zapping a hunter in this zone. */
+export function hunterBounty(zone: number, nodeCoreLevel: number): number {
+  return 40 * (zone + 1) * Math.max(1, nodeCoreLevel);
+}
+
+let empCache: { day: number; spots: Point[] } | null = null;
+
+/** Today's EMP spike in each zone (index = zone). Never on a shard or stray tile. */
+export function empSpots(day: number): Point[] {
+  if (empCache?.day === day) return empCache.spots;
+  const w = buildWorld();
+  const taken = new Set([...shardSpots(day), ...straySpots(day)].map((p) => `${p.x},${p.y}`));
+  const cands = shardCandidates(w).filter((p) => !taken.has(`${p.x},${p.y}`));
+  const spots: Point[] = [];
+  const routes = hunterRoutes(day);
+  for (let z = 0; z < ZONE_COUNT; z++) {
+    const inZone = cands.filter((p) => zoneOf(p.y) === z);
+    // Close to a hunter's patrol (2 to 5 tiles off it), so there is someone to zap once you grab it.
+    const path = routes.find((r) => r.zone === z)?.path ?? [];
+    const near = inZone.filter((p) => {
+      const d = Math.min(...path.map((q) => Math.abs(q.x - p.x) + Math.abs(q.y - p.y)));
+      return d >= 2 && d <= 5;
+    });
+    const pool = near.length > 0 ? near : inZone;
+    const p = pool[Math.floor(hashDay(day, 950 + z) * pool.length)];
+    if (p) spots.push(p);
+  }
+  empCache = { day, spots };
+  return spots;
 }

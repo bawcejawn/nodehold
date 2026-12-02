@@ -143,7 +143,7 @@ export function Rivals() {
       </div>
       {tab === 'week' && (
         <p className="muted small">
-          Win raids (more stars, more rating), hold off raiders, and take revenge. Top 3 nearby earn a title for the week. Resets in{' '}
+          Win raids (more stars, more rating), hold off raiders, take revenge, and zap Glitch Hunters with an EMP in Explore. Top 3 nearby earn a title for the week. Resets in{' '}
           {resetIn(Math.max(0, data.weekEndsAt - serverNow()))}.
         </p>
       )}

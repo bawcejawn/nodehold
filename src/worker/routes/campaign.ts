@@ -37,6 +37,11 @@ import {
   vaultProtectPct,
   withEventBonus,
   worldEventFor,
+  EMP_GRACE_MS,
+  EMP_MS,
+  empSpots,
+  hunterBounty,
+  hunterRoutes,
 } from '../../game';
 import { ApiError, checkRevision, loadLive, readJson } from '../common';
 import { grantUnitStatement, loadPower, loadUnits } from '../power';
@@ -65,6 +70,11 @@ async function loadStraysTaken(db: D1Database, playerId: string, periodId: strin
   return new Set(res.results.map((r) => r.idx));
 }
 
+async function loadClaims(db: D1Database, playerId: string, day: number) {
+  const res = await db.prepare('SELECT kind, key, at FROM world_claims WHERE player_id = ? AND day = ?').bind(playerId, day).all<{ kind: string; key: string; at: number }>();
+  return res.results;
+}
+
 const stale = (err: unknown) => err instanceof StaleRevisionError || String(err).includes('UNIQUE');
 
 /** GET /api/campaign: every gym with your stars, your energy and today's shards. */
@@ -87,6 +97,11 @@ campaign.get('/campaign', async (c) => {
   const strays = straySpots(day)
     .map((p, index) => ({ index, x: p.x, y: p.y, kind: strayKind(day, index), prime: primeStray(day) === index }))
     .filter((s) => !straysTaken.has(s.index));
+  const claims = await loadClaims(db, live.id, day);
+  const emps = empSpots(day)
+    .map((p, zone) => ({ zone, x: p.x, y: p.y }))
+    .filter((e) => !claims.some((cl) => cl.kind === 'emp' && cl.key === String(e.zone)));
+  const zapped = claims.filter((cl) => cl.kind === 'zap').map((cl) => cl.key);
   const stages = [];
   for (let s = 1; s <= CAMPAIGN_STAGES; s++) {
     const st = campaignStage(s);
@@ -101,6 +116,8 @@ campaign.get('/campaign', async (c) => {
     zones: ZONE_COUNT,
     shards,
     strays,
+    emps,
+    zapped,
     shardCore: withEventBonus(boosted(shardRewardCore(live.node_core_lvl), power.salvagePct), worldEventFor(day).shardPct),
     raidCampLevel: live.raid_camp_lvl,
     attackPct: power.attackPct,
@@ -285,4 +302,55 @@ campaign.post('/world/caught', async (c) => {
     throw err;
   }
   return c.json({ ok: true, lost, cooldown: false, revision: row.revision + 1 });
+});
+
+/** POST /api/world/emp { zone }: grab today's EMP spike in a zone. Hunters there run from you for a few seconds. */
+campaign.post('/world/emp', async (c) => {
+  const body = await readJson(c);
+  const zone = Number(body.zone);
+  if (!Number.isInteger(zone) || zone < 0 || zone >= ZONE_COUNT) throw new ApiError(400, 'bad_zone', 'Unknown zone.');
+  const db = c.env.DB;
+  const now = c.var.now;
+  const { live } = await loadLive(c);
+  const stars = await loadStars(db, live.id);
+  if (zone > openGateCount(stars)) throw new ApiError(400, 'locked', 'That zone is still behind a gate.');
+  const day = periodDay(live.period_id);
+  const res = await db
+    .prepare("INSERT OR IGNORE INTO world_claims (player_id, day, kind, key, at) VALUES (?, ?, 'emp', ?, ?)")
+    .bind(live.id, day, String(zone), now)
+    .run();
+  if ((res.meta.changes ?? 0) === 0) throw new ApiError(400, 'taken', 'You already used this zone\'s EMP today.');
+  return c.json({ ok: true, until: now + EMP_MS });
+});
+
+/** POST /api/world/zap { hunterId }: touch a hunter while your EMP is live. Pays a bounty once per hunter per day. */
+campaign.post('/world/zap', async (c) => {
+  const body = await readJson(c);
+  const hunterId = String(body.hunterId ?? '');
+  const db = c.env.DB;
+  const now = c.var.now;
+  const { row, live } = await loadLive(c, true);
+  const day = periodDay(live.period_id);
+  const route = hunterRoutes(day).find((r) => r.id === hunterId);
+  if (!route) throw new ApiError(404, 'no_hunter', 'There is no hunter like that today.');
+  const [stars, emp] = await Promise.all([
+    loadStars(db, live.id),
+    db.prepare("SELECT at FROM world_claims WHERE player_id = ? AND day = ? AND kind = 'emp' AND key = ?").bind(live.id, day, String(route.zone)).first<{ at: number }>(),
+  ]);
+  if (route.zone > openGateCount(stars)) throw new ApiError(400, 'locked', 'That zone is still behind a gate.');
+  if (!emp || now - emp.at > EMP_MS + EMP_GRACE_MS) throw new ApiError(400, 'no_emp', 'Your EMP has worn off.');
+  const core = hunterBounty(route.zone, live.node_core_lvl);
+  const after = { ...live, core: fitIntoVault(live.core, core, vaultCapacity(live.vault_lvl)) };
+  try {
+    await runGuardedBatch(db, [
+      db.prepare("INSERT INTO world_claims (player_id, day, kind, key, at) VALUES (?, ?, 'zap', ?, ?)").bind(live.id, day, hunterId, now),
+      updatePlayerStatement(db, row, after),
+      guardStatement(db),
+    ]);
+  } catch (err) {
+    if (String(err).includes('UNIQUE')) throw new ApiError(400, 'taken', 'You already zapped that hunter today.');
+    if (stale(err)) throw new ApiError(409, 'stale', 'That changed in another tab. Please try again.');
+    throw err;
+  }
+  return c.json({ ok: true, core, coreKept: after.core - live.core, revision: row.revision + 1 });
 });

@@ -21,9 +21,12 @@ export function signalPoints(r: RaidRecord, nodeId: string): number {
   return 0;
 }
 
-/** This week's rating: never below zero. */
-export function signalRating(raids: readonly RaidRecord[], nodeId: string): number {
-  return Math.max(0, raids.reduce((s, r) => s + signalPoints(r, nodeId), 0));
+/** Signal Rating points for each Glitch Hunter zapped this week. */
+export const ZAP_SIGNAL_POINTS = 6;
+
+/** This week's rating: never below zero. Zapped hunters add a little on top of raids. */
+export function signalRating(raids: readonly RaidRecord[], nodeId: string, zaps = 0): number {
+  return Math.max(0, raids.reduce((s, r) => s + signalPoints(r, nodeId), 0) + ZAP_SIGNAL_POINTS * zaps);
 }
 
 /** Start (ms) of the Monday-to-Sunday UTC week that contains `now`. */

@@ -865,3 +865,17 @@ body.shake .app { animation: shake 0.4s; }
 .hunter:not(.chasing) svg { animation: bob 1.4s ease-in-out infinite; }
 .shard.gold .shard-gem { fill: #ffd479; stroke: #fff3c4; filter: drop-shadow(0 0 6px #ffd479); }
 @media (prefers-reduced-motion: reduce) { .hunter, .hunter svg { transition: none; animation: none; } }
+
+/* ---------- EMP spikes and scared hunters ---------- */
+.emp { position: absolute; width: 40px; height: 40px; pointer-events: none; }
+.emp svg { width: 100%; height: 100%; overflow: visible; }
+.emp-ring { fill: rgba(143, 208, 255, 0.15); stroke: #8fd0ff; stroke-width: 1.4; animation: emp-pulse 1.1s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.emp-bolt { fill: #fff3a8; stroke: #8fd0ff; stroke-width: 1; filter: drop-shadow(0 0 5px #8fd0ff); }
+@keyframes emp-pulse { 50% { transform: scale(1.15); opacity: 0.6; } }
+.emp-chip { color: #8fd0ff; border-color: #8fd0ff; animation: blink 0.8s ease-in-out infinite; }
+.hunter.scared .hunter-body { fill: #10284a; stroke: #8fd0ff; filter: drop-shadow(0 0 6px #8fd0ff); }
+.hunter.scared .hunter-eye { fill: #8fd0ff; }
+.hunter.scared .hunter-scan { stroke: #8fd0ff; }
+.hunter.scared svg { animation: shiver 0.2s linear infinite; }
+@keyframes shiver { 50% { transform: translateX(1px); } }
+@media (prefers-reduced-motion: reduce) { .emp-ring, .emp-chip, .hunter.scared svg { animation: none; } }
