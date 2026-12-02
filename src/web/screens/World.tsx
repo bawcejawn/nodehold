@@ -15,6 +15,7 @@ import {
   buildWorld,
   findPath,
   GOLD_SHARD_MULT,
+  HUNTER_CHASE_MAX_MS,
   HUNTER_CHASE_MS,
   HUNTER_COOLDOWN_MS,
   HUNTER_GIVE_UP,
@@ -595,19 +596,16 @@ export function WorldScreen() {
       fx.burst(from.x, from.y, '#ff5a6e', 26);
       play('lose');
       buzz(80);
-      const home = { ...world.start, dir: 'up' as Dir };
-      posRef.current = home;
-      setPos(home);
       try {
         const r = await api<{ lost: number }>('POST', '/world/caught', { zone });
         say(
           r.lost > 0
-            ? `A Glitch Hunter caught you and grabbed ${n(r.lost)} Core. You are back at the start. Keep moving: you are faster than they are.`
-            : 'A Glitch Hunter caught you and sent you back to the start. Your Core was all in the safe share.',
+            ? `A Glitch Hunter caught you and grabbed ${n(r.lost)} Core. Hunters leave you alone for ${HUNTER_COOLDOWN_MS / 1000} seconds.`
+            : `A Glitch Hunter caught you, but your Core was all in the safe share. Hunters leave you alone for ${HUNTER_COOLDOWN_MS / 1000} seconds.`,
         );
         void refresh();
       } catch {
-        say('A Glitch Hunter caught you and sent you back to the start.');
+        say('A Glitch Hunter caught you. Hunters leave you alone for a bit.');
       }
     },
     [refresh, say],
@@ -657,7 +655,7 @@ export function WorldScreen() {
             try {
               if (!localStorage.getItem('nodehold.hunterSeen')) {
                 localStorage.setItem('nodehold.hunterSeen', '1');
-                say('A Glitch Hunter spotted you! Run: if it catches you, it grabs some Core and sends you back to the start.');
+                say('A Glitch Hunter spotted you! Run: it is slower than you and gives up quickly. If it catches you, it grabs a little Core.');
               }
             } catch {
               /* private mode */
@@ -673,7 +671,7 @@ export function WorldScreen() {
           if (path && path.length > 0) c.pos = path[0] as Point;
           c.last = now;
         }
-        if (dist(c.pos) > HUNTER_GIVE_UP || zoneOf(p.y) !== r.zone || now - c.since > 15_000) {
+        if (dist(c.pos) > HUNTER_GIVE_UP || zoneOf(p.y) !== r.zone || now - c.since > HUNTER_CHASE_MAX_MS) {
           chase.current.delete(r.id);
         }
         out.push({ id: r.id, zone: r.zone, x: c.pos.x, y: c.pos.y, chasing: chase.current.has(r.id), scared: false });

@@ -28,7 +28,7 @@ describe('glitch hunters', () => {
   });
 
   it('deeper zones cost more', () => {
-    expect(hunterPenalty(0, 2)).toBe(60);
+    expect(hunterPenalty(0, 2)).toBe(30);
     expect(hunterPenalty(3, 2)).toBeGreaterThan(hunterPenalty(1, 2));
   });
 
