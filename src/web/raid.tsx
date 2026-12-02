@@ -68,6 +68,7 @@ export function RaidConfirm({
         idempotencyKey: key.current,
       });
       if (res.bounty && res.bounty > 0) say(`Wanted bounty claimed! +${res.bounty} Core and +${WANTED_SIGNAL_POINTS} Signal Rating this week.`);
+      window.dispatchEvent(new Event('nodehold:army'));
       await onDone(res.report, Boolean(res.refunded), res.battle ?? null);
     } catch (e) {
       say(e instanceof Error ? e.message : 'The raid could not be sent.');
@@ -89,6 +90,9 @@ export function RaidConfirm({
           <p className="small">
             Pick a troop, then tap the edge around their base to drop a squad. Take half the base for ★, the Core for ★, everything for ★.
           </p>
+          {TROOP_KINDS.every((k) => setup.army[k].count === 0) && (
+            <p className="note warn">Your army is empty. Train troops in the Army Camp on your Base.</p>
+          )}
           <TroopPicker setup={setup} drops={drops} pick={pick} onPick={setPick} />
           <p className="muted small">{TROOP_INFO[pick].text} Turrets reach 3 tiles.</p>
           <PlanBoard setup={setup} drops={drops} onDrop={drop} />

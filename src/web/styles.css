@@ -953,3 +953,11 @@ body.shake .app { animation: shake 0.4s; }
 .troop-picker .troop.selected { border-color: #7ff5d6; box-shadow: 0 0 0 1px #7ff5d6 inset; }
 .troop-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
 .plan-tools { display: flex; gap: 6px; justify-content: center; margin-bottom: 8px; }
+.army-list { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.army-row { display: flex; align-items: center; gap: 8px; }
+.army-row .army-text { flex: 1; min-width: 0; }
+.army-row .btn.small { padding: 4px 10px; min-width: 44px; }
+.builders { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 4px 0 8px; font-size: 0.9rem; }
+.builders-count { font-weight: 700; }
+.builder-job { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid #7ff5d655; }
+.build-timer { display: inline-block; padding: 1px 6px; border-radius: 6px; background: #0b1620e6; color: #7ff5d6; font-size: 0.75rem; font-weight: 700; border: 1px solid #7ff5d6; white-space: nowrap; }

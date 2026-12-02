@@ -87,6 +87,8 @@ export interface SetupInput {
   attackerCampLevel: number;
   attackPct: Record<TroopKind, number>;
   revenge?: boolean;
+  /** Trained troops ready to fight. Without it, a full camp for the level. */
+  owned?: Record<TroopKind, number>;
 }
 
 export function armyFor(campLevel: number, attackPct: Record<TroopKind, number>, revenge = false): Record<TroopKind, TroopStats> {
@@ -97,6 +99,15 @@ export function armyFor(campLevel: number, attackPct: Record<TroopKind, number>,
     strike: { count: 4 + c, hp: Math.round(60 * mult('strike')), dps: Math.round(16 * mult('strike')), speed: 2 },
     siege: { count: 1 + Math.ceil(c / 2), hp: Math.round(240 * mult('siege')), dps: Math.round(24 * mult('siege')), speed: 1 },
     swarm: { count: 6 + 2 * c, hp: Math.round(22 * mult('swarm')), dps: Math.round(7 * mult('swarm')), speed: 2.6 },
+  };
+}
+
+function withCounts(army: Record<TroopKind, TroopStats>, owned?: Record<TroopKind, number>): Record<TroopKind, TroopStats> {
+  if (!owned) return army;
+  return {
+    strike: { ...army.strike, count: Math.max(0, owned.strike) },
+    siege: { ...army.siege, count: Math.max(0, owned.siege) },
+    swarm: { ...army.swarm, count: Math.max(0, owned.swarm) },
   };
 }
 
@@ -126,7 +137,7 @@ export function battleSetup(input: SetupInput): BattleSetup {
     v: 1,
     structures,
     turret: { dps: Math.round((32 + 8 * L.turrets) * m), range: 3 },
-    army: armyFor(input.attackerCampLevel, input.attackPct, input.revenge),
+    army: withCounts(armyFor(input.attackerCampLevel, input.attackPct, input.revenge), input.owned),
   };
 }
 
@@ -384,5 +395,5 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
 export function autoDrops(setup: BattleSetup, from: Stance): Drop[] {
   const side: Record<Stance, Cell> = { strike: { x: RING_MIN, y: LAYOUT_CENTER }, siege: { x: LAYOUT_CENTER, y: RING_MAX }, swarm: { x: RING_MAX, y: LAYOUT_CENTER } };
   const at = side[from];
-  return TROOP_KINDS.filter((k) => setup.army[k].count > 0).map((k) => ({ kind: k, x: at.x, y: at.y, n: setup.army[k].count }));
+  return TROOP_KINDS.filter((k) => setup.army[k].count > 0).map((k) => ({ kind: k, x: at.x, y: at.y, n: Math.min(setup.army[k].count, 40) }));
 }

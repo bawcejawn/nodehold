@@ -376,6 +376,7 @@ describe('Pulse, producers, shop', () => {
     await api.db.prepare('UPDATE players SET node_core_lvl = 2, core = 5000 WHERE id = ?').bind(id).run();
     const me = (await client.call<Me>('GET', '/api/me')).body;
     expect((await client.call('POST', '/api/buildings/node_core/upgrade', { revision: me.player.revision })).status).toBe(200);
+    await api.db.prepare('UPDATE builds SET done_at = 0 WHERE player_id = ?').bind(id).run(); // the builder finishes
     const shop = await client.call<{ skins: { id: string; unlocked: boolean }[] }>('GET', '/api/shop');
     expect(shop.body.skins.find((s) => s.id === 'circuit')?.unlocked).toBe(true);
     expect((await client.call('POST', '/api/shop/equip', { skinId: 'circuit' })).status).toBe(200);

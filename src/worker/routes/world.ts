@@ -36,6 +36,8 @@ import {
   wantedBounty,
   weekStartMs,
   type BattleSetup,
+  type ArmyState,
+  spendTroops,
   defenseReward,
   type Drop,
   battleSetup,
@@ -64,6 +66,8 @@ const LANDMARK_KEYS: ReadonlySet<string> = new Set(LANDMARK_TILES.map((l) => `${
 import { bumpStatement, remainingCaches } from '../daily';
 import { loadDefenseFor, loadLayout, loadLayoutPct, loadPower } from '../power';
 import { placedFor } from './bases';
+import { loadArmy, saveArmyStatement } from '../army';
+import { finishBuilds } from '../builds';
 import { loadStars } from './campaign';
 
 export const world = new Hono<AppEnv>();
@@ -354,9 +358,12 @@ world.post('/raids', async (c) => {
 
   const { row: aRow, live: attacker } = await loadLive(c, true);
   if (defenderId === attacker.id) throw new ApiError(400, 'self', 'You cannot raid your own node.');
-  const dRow = await db.prepare('SELECT * FROM players WHERE id = ?').bind(defenderId).first<PlayerRow>();
-  if (!dRow) throw new ApiError(404, 'no_target', 'That base is gone.');
-  const defender = materialize(dRow, { now, boost: await loadBoost(db, dRow.adopted_producer_id), seasonId: seasonId(c.env) });
+  const dStored = await db.prepare('SELECT * FROM players WHERE id = ?').bind(defenderId).first<PlayerRow>();
+  if (!dStored) throw new ApiError(404, 'no_target', 'That base is gone.');
+  const dBoost = await loadBoost(db, dStored.adopted_producer_id);
+  // Their finished upgrades count before you attack.
+  const dRow = await finishBuilds(db, dStored, dBoost, now, seasonId(c.env));
+  const defender = materialize(dRow, { now, boost: dBoost, seasonId: seasonId(c.env) });
 
   if (now - aRow.last_raid_req_at < RAID_RATE_LIMIT_MS) throw new ApiError(429, 'slow_down', 'One raid every 2 seconds, please.');
   if (raidsLeft(attacker) <= 0) {
@@ -420,8 +427,10 @@ world.post('/raids', async (c) => {
   let battle: { setup: BattleSetup; drops: Drop[] } | null = null;
   let stars: number | null = null;
   let destruction: number | null = null;
+  let armyBefore: ArmyState | null = null;
   if (drops) {
-    const layout = await loadLayout(db, defender.id, defender.walls_lvl, defender.turrets_lvl);
+    const [layout, owned] = await Promise.all([loadLayout(db, defender.id, defender.walls_lvl, defender.turrets_lvl), loadArmy(db, attacker.id, now)]);
+    armyBefore = owned;
     const setup = battleSetup({
       layout,
       levels: levelsOf(defender),
@@ -429,6 +438,7 @@ world.post('/raids', async (c) => {
       attackerCampLevel: attacker.raid_camp_lvl,
       attackPct: aPower.attackPct,
       revenge,
+      owned: owned.troops,
     });
     const problem = checkDrops(setup, drops);
     if (problem) throw new ApiError(400, 'bad_drops', problem);
@@ -580,6 +590,12 @@ world.post('/raids', async (c) => {
       db.prepare("INSERT INTO world_claims (player_id, day, kind, key, at) VALUES (?, ?, 'bounty', ?, ?)").bind(a.id, bountyDay, d.id, now),
     );
   }
+  // Troops dropped are spent, win or lose (a rookie retry gives them back).
+  if (armyBefore && drops && !refunded) {
+    const used = { strike: 0, siege: 0, swarm: 0 };
+    for (const dr of drops) used[dr.kind] += dr.n;
+    statements.push(saveArmyStatement(db, a.id, spendTroops(armyBefore, used), now));
+  }
   if (revengeRaidId) {
     statements.push(db.prepare('UPDATE raids SET revenge_used = 1 WHERE id = ? AND revenge_used = 0').bind(revengeRaidId), guardStatement(db));
   }
@@ -608,8 +624,14 @@ world.get('/raids/plan/:defenderId', async (c) => {
   const placed = neighbours.find((p) => p.base.id === id);
   if (!placed) throw new ApiError(404, 'out_of_range', 'That base is not in your Wastes.');
   const d = placed.base;
-  const [aPower, dPower, layout] = await Promise.all([loadPower(db, attacker.id), loadPower(db, d.id), loadLayout(db, d.id, d.walls_lvl, d.turrets_lvl)]);
+  const [aPower, dPower, layout, owned] = await Promise.all([
+    loadPower(db, attacker.id),
+    loadPower(db, d.id),
+    loadLayout(db, d.id, d.walls_lvl, d.turrets_lvl),
+    loadArmy(db, attacker.id, c.var.now),
+  ]);
   const setup = battleSetup({
+    owned: owned.troops,
     layout,
     levels: levelsOf(d),
     defensePct: dPower.defensePct,

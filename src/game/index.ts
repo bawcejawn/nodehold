@@ -24,3 +24,5 @@ export * from './unlocks';
 export * from './rivalraids';
 export * from './hunters';
 export * from './battle';
+export * from './army';
+export * from './builders';

@@ -243,3 +243,14 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O25.1 Shared, deterministic battle engine (`src/game/battle.ts`): Sparks, Rams and Mites against the real 7x7 base (core, turrets, walls, Generator, Vault, Raid Camp, Pulse Beacon). Turrets fire, walls block (Rams smash them, Mites crawl over). 1–3 stars: half the base, the Core, everything.
 - [x] O25.2 `POST /api/raids` takes `drops`; the server runs the battle, loot follows how much was destroyed. `GET /api/raids/plan/:id` and `GET /api/raids/:id/battle`. Migration 0017 adds `raids.stars`, `destruction`, `battle`.
 - [x] O25.3 Attack sheet: see their base, pick a troop, tap the edge to drop squads (Undo, Clear, Quick plan). The battle plays back with live stars and %, for the attacker and the defender.
+
+## v2 Overhaul step 26 — Train and spend troops
+
+- [x] O26.1 Army Camp: train Sparks, Rams and Mites with Core, one after another (6–45 seconds each, no paid speed-ups). Camp space grows with the Raid Camp. New nodes start with a small army.
+- [x] O26.2 Attacks use your trained troops; every troop you drop is spent (a rookie retry gives them back). Migration 0018 adds the `army` table.
+
+## v2 Overhaul step 27 — Builders and upgrade timers
+
+- [x] O27.1 Builders: 2 to start, a 3rd at Node Core 4 and a 4th at Node Core 7. Never bought.
+- [x] O27.2 Upgrade timers by level reached: level 2 instant, then 30s, 2m, 10m, 30m, 1h, 2h. No paid speed-ups. Finished upgrades apply on the next visit (Core is counted at the old rate until the finish time), and before anyone attacks you. Migration 0019 adds `builds`.
+- [x] O27.3 Base: countdown chips on buildings, a Builders strip, upgrade time in the building sheet. Hard Fork clears upgrades in progress.

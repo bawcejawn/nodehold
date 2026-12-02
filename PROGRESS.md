@@ -157,3 +157,11 @@ Check: pass (lint, typecheck, 246 tests, raid smoke). Practice build: forked at 
 ## 2026-12-02 — v2 overhaul step 25: planned attacks with stars (O25.1–O25.3)
 Carl asked for Clash-style features. Raids are now planned battles on the real base. Old stance-only raids still work for computer crews and old clients. Migration `0017_battles.sql`.
 Check: pass (lint, typecheck, 255 tests, raid smoke). Practice build: planned an attack, watched it, got 2 and 3 stars.
+
+## 2026-12-02 — v2 overhaul step 26: train and spend troops (O26.1–O26.2)
+`src/game/army.ts`, `src/worker/army.ts`, `routes/army.ts` (`GET /api/army`, `POST /api/army/train`), Army Camp card on Base. Migration `0018_army.sql`.
+Check: pass (lint, typecheck, 259 tests, raid smoke).
+
+## 2026-12-02 — v2 overhaul step 27: builders and upgrade timers (O27.1–O27.3)
+Carl asked for builders and upgrade timers (short, fair, no paid speed-ups). `src/game/builders.ts`, `src/worker/builds.ts` (`finishBuilds` in `loadLive` and for raid defenders), upgrade route starts a build. Migration `0019_builds.sql`.
+Check: pass (lint, typecheck, 261 tests, raid smoke). Practice build: two builders busy, countdowns on tiles, Army Camp training.

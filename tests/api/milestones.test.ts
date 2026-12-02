@@ -30,6 +30,7 @@ describe('building milestones', () => {
     expect(to3.status).toBe(200);
     expect(to3.body.milestone).toBeNull();
     await api.db.prepare('UPDATE players SET last_upgrade_at = 0 WHERE id = ?').bind(id).run();
+    await api.db.prepare('UPDATE builds SET done_at = 0 WHERE player_id = ?').bind(id).run(); // the builder finishes
     me = (await client.call<Me>('GET', '/api/me')).body;
     const to4 = await client.call<{ milestone: { core: number; coreKept: number; pulse: number }; core: number }>('POST', '/api/buildings/generator/upgrade', {
       revision: me.player.revision,
