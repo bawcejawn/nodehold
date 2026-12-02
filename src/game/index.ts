@@ -17,3 +17,4 @@ export * from './layout';
 export * from './strength';
 export * from './rivals';
 export * from './collection';
+export * from './events';

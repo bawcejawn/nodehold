@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CAMPAIGN_ENERGY_MAX, campaignStage } from '../../src/game';
+import { CAMPAIGN_ENERGY_MAX, WORLD_EVENTS, campaignStage, withEventBonus } from '../../src/game';
 import { type LocalApi, startLocalApi } from '../support/local-api';
 
 let api: LocalApi;
@@ -49,7 +49,9 @@ describe('node gyms', () => {
     expect(r.status).toBe(200);
     expect(r.body.winner).toBe('attacker');
     expect(r.body.stars).toBe(3);
-    expect(r.body.rewardCore).toBe(campaignStage(1).rewardCore + 2 * Math.floor(campaignStage(1).rewardCore / 4));
+    const ev = (await client.call<{ event: { id: string } }>('GET', '/api/me')).body.event;
+    const gymPct = WORLD_EVENTS.find((e) => e.id === ev.id)!.gymPct;
+    expect(r.body.rewardCore).toBe(withEventBonus(campaignStage(1).rewardCore + 2 * Math.floor(campaignStage(1).rewardCore / 4), gymPct));
     expect(r.body.energy).toBe(CAMPAIGN_ENERGY_MAX - 1);
     const again = await client.call('POST', '/api/campaign/1/attack', { stance: 'strike' });
     expect(again.status).toBe(400);

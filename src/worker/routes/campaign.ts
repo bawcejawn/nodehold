@@ -29,6 +29,8 @@ import {
   strayKind,
   straySpots,
   primeStray,
+  withEventBonus,
+  worldEventFor,
 } from '../../game';
 import { ApiError, checkRevision, loadLive, readJson } from '../common';
 import { grantUnitStatement, loadPower, loadUnits } from '../power';
@@ -93,7 +95,7 @@ campaign.get('/campaign', async (c) => {
     zones: ZONE_COUNT,
     shards,
     strays,
-    shardCore: boosted(shardRewardCore(live.node_core_lvl), power.salvagePct),
+    shardCore: withEventBonus(boosted(shardRewardCore(live.node_core_lvl), power.salvagePct), worldEventFor(day).shardPct),
     raidCampLevel: live.raid_camp_lvl,
     attackPct: power.attackPct,
     salvagePct: power.salvagePct,
@@ -139,7 +141,7 @@ campaign.post('/campaign/:stage/attack', async (c) => {
   if (!spent) throw new ApiError(400, 'no_energy', 'Out of gym energy.');
   const best = Math.max(old, outcome.stars);
   const base0 = campaignReward(stage, old, best);
-  const reward = { core: boosted(base0.core, power.salvagePct), pulse: base0.pulse };
+  const reward = { core: withEventBonus(boosted(base0.core, power.salvagePct), worldEventFor(periodDay(live.period_id)).gymPct), pulse: base0.pulse };
   // A warden drops a unit the first time it falls.
   const drop: UnitKind | null = stage % 10 === 0 && old === 0 ? (WARDEN_DROPS[stage / 10 - 1] ?? null) : null;
   const after = {
@@ -196,7 +198,7 @@ campaign.post('/world/shards/:index/collect', async (c) => {
   if (!spot) throw new ApiError(404, 'no_shard', 'There is no shard there.');
   const [stars, power] = await Promise.all([loadStars(db, live.id), loadPower(db, live.id)]);
   if (zoneOf(spot.y) > openGateCount(stars)) throw new ApiError(400, 'locked', 'That zone is still behind a gate.');
-  const core = boosted(shardRewardCore(live.node_core_lvl), power.salvagePct);
+  const core = withEventBonus(boosted(shardRewardCore(live.node_core_lvl), power.salvagePct), worldEventFor(periodDay(live.period_id)).shardPct);
   const after = { ...live, core: fitIntoVault(live.core, core, vaultCapacity(live.vault_lvl)) };
   try {
     await runGuardedBatch(db, [

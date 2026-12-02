@@ -105,3 +105,7 @@ Check: pass (lint, typecheck, tests, raid smoke). In the practice build the Riva
 ## 2026-12-02 — v2 overhaul step 12: Node Index (O12.1–O12.4)
 What changed: `src/game/collection.ts`, `src/worker/routes/collection.ts`, prime flag on strays in `routes/campaign.ts`, badge on `/api/rivals`, `src/web/nodeindex.tsx`, Prime look in `UnitArt` and Explore. Migration `0010_node_index.sql` (needs applying on Cloudflare before deploy).
 Check: pass (lint, typecheck, 207 tests, raid smoke). In the practice build the Index showed 2 of 16 found and "Today: a Prime Arc Sentry waits in zone 2".
+
+## 2026-12-02 — v2 overhaul step 13: weekly world events (O13.1–O13.3)
+What changed: `src/game/events.ts`, event bonus in `routes/campaign.ts` and `routes/missions.ts` (Overclock), `event` in the `/api/me` view, `src/web/events.tsx` strip on Base and Explore, welcome-back line. Tests that checked exact gym and Overclock Core now include the week's bonus. No migration.
+Check: pass (lint, typecheck, 211 tests, raid smoke). In the practice build this week shows Block Storm with 4 days left and Power Surge next.

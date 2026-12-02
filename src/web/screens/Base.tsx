@@ -13,6 +13,7 @@ import { Squad } from '../squad';
 import { LayoutEditor } from '../layout';
 import { LoopCard } from '../loop';
 import { BaseScene } from '../basescene';
+import { EventBanner } from '../events';
 
 
 /** Core waiting at the Generator. Tap it to bank it with a burst of orbs. */
@@ -81,7 +82,7 @@ function OverclockButton() {
     <p className="overclock muted small">Overclock ready in {duration(wait)}: collect an hour of Core at once.</p>
   ) : (
     <button type="button" className="btn primary wide overclock" disabled={busy} onClick={go}>
-      Overclock: collect +{n(me.overclock.core)} Core now
+      Overclock: collect +{n(me.overclock.core)} Core now{me.event?.id === 'surge' ? ' (Power Surge)' : ''}
     </button>
   );
 }
@@ -137,6 +138,7 @@ export function BaseScreen() {
   return (
     <>
       <LoopCard />
+      <EventBanner />
       <TonightStrip />
       {p && (
         <section id="vault" className={`vault-meter${full ? ' full' : ''}`} aria-label="Vault">

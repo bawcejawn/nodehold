@@ -1,5 +1,6 @@
 // Node Index: a collection of every unit you have found, plus rare Prime forms.
 // Prime strays appear on fixed days at fixed spots, the same for everyone. Always free, never bought.
+import { worldEventFor } from './events';
 import { STRAYS_PER_DAY, UNIT_KINDS, UNITS, type UnitKind, strayKind } from './units';
 
 export type IndexPageId = 'raiders' | 'defenders' | 'prime';
@@ -33,10 +34,10 @@ function mix(day: number): number {
   return h >>> 0;
 }
 
-/** Which stray spot (if any) holds a Prime unit on this day. About every other day. */
+/** Which stray spot (if any) holds a Prime unit on this day. About every other day, and every day in Prime Week. */
 export function primeStray(day: number): number | null {
   const h = mix(day);
-  if (h % 2 !== 0) return null;
+  if (h % 2 !== 0 && !worldEventFor(day).primeDaily) return null;
   return (h >>> 1) % STRAYS_PER_DAY;
 }
 
