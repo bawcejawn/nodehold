@@ -35,6 +35,13 @@ import {
   periodDay,
   wantedBounty,
   weekStartMs,
+  type BattleSetup,
+  defenseReward,
+  type Drop,
+  battleSetup,
+  checkDrops,
+  mainKind,
+  simulate,
 } from '../../game';
 import { ApiError, type ScoutRow, loadLive, loadScout, readJson, scoutMovesLeft, unlockStatements } from '../common';
 import { randomId } from '../crypto';
@@ -55,7 +62,7 @@ import { LANDMARK_TILES } from '../world';
 
 const LANDMARK_KEYS: ReadonlySet<string> = new Set(LANDMARK_TILES.map((l) => `${l.x},${l.y}`));
 import { bumpStatement, remainingCaches } from '../daily';
-import { loadDefenseFor, loadLayoutPct, loadPower } from '../power';
+import { loadDefenseFor, loadLayout, loadLayoutPct, loadPower } from '../power';
 import { placedFor } from './bases';
 import { loadStars } from './campaign';
 
@@ -287,6 +294,30 @@ export interface ReportBody {
   defenseRewardCore: number;
   defenderShieldEndsAt: number | null;
   revengeUntil: number | null;
+  /** Planned attacks only. */
+  stars?: number;
+  destruction?: number;
+}
+
+/** Read the client's troop drops. Anything odd is rejected later by checkDrops. */
+function parseDrops(raw: unknown[]): Drop[] {
+  if (raw.length > 40) throw new ApiError(400, 'bad_drops', 'Too many drops.');
+  return raw.map((d) => {
+    const o = (d ?? {}) as Record<string, unknown>;
+    return { kind: o.kind as Drop['kind'], x: Number(o.x), y: Number(o.y), n: Number(o.n) };
+  });
+}
+
+export function levelsOf(p: PlayerRow) {
+  return {
+    node_core: p.node_core_lvl,
+    generator: p.generator_lvl,
+    vault: p.vault_lvl,
+    walls: p.walls_lvl,
+    turrets: p.turrets_lvl,
+    raid_camp: p.raid_camp_lvl,
+    pulse_beacon: p.pulse_beacon_lvl,
+  };
 }
 
 async function replayRaid(db: D1Database, key: string, attackerId: string) {
@@ -308,7 +339,9 @@ world.post('/raids', async (c) => {
   const body = await readJson(c);
   const db = c.env.DB;
   const now = c.var.now;
-  const { defenderId, stance, idempotencyKey } = body;
+  const { defenderId, idempotencyKey } = body;
+  const drops = Array.isArray(body.drops) ? parseDrops(body.drops) : null;
+  const stance = drops ? mainKind(drops) : body.stance;
   const revengeRaidId = typeof body.revengeRaidId === 'string' ? body.revengeRaidId : null;
   if (typeof defenderId !== 'string' || defenderId === '') throw new ApiError(400, 'bad_target', 'Pick a base to raid.');
   if (!isStance(stance)) throw new ApiError(400, 'bad_stance', 'Pick Strike, Siege or Swarm.');
@@ -369,6 +402,7 @@ world.post('/raids', async (c) => {
     loadPower(db, defender.id),
     loadLayoutPct(db, { id: defender.id, walls: defender.walls_lvl, turrets: defender.turrets_lvl, isBot: dRow.is_bot === 1 }),
   ]);
+  const dProtect = protectWithMods(vaultProtectPct(defender.vault_lvl), dPower.protectPct);
   const outcome = resolveRaid({
     attackerRaidCampLevel: attacker.raid_camp_lvl,
     stance,
@@ -377,10 +411,45 @@ world.post('/raids', async (c) => {
     defenderTurretsLevel: defender.turrets_lvl,
     defenderCore: defender.core,
     defenderPulse: defender.pulse,
-    defenderProtectPct: protectWithMods(vaultProtectPct(defender.vault_lvl), dPower.protectPct),
+    defenderProtectPct: dProtect,
     attackBonusPct: aPower.attackPct[stance],
     defenseBonusPct: dPower.defensePct + dLayout[stance],
   });
+
+  // A planned attack: the battle decides the winner, and loot follows how much was destroyed.
+  let battle: { setup: BattleSetup; drops: Drop[] } | null = null;
+  let stars: number | null = null;
+  let destruction: number | null = null;
+  if (drops) {
+    const layout = await loadLayout(db, defender.id, defender.walls_lvl, defender.turrets_lvl);
+    const setup = battleSetup({
+      layout,
+      levels: levelsOf(defender),
+      defensePct: dPower.defensePct,
+      attackerCampLevel: attacker.raid_camp_lvl,
+      attackPct: aPower.attackPct,
+      revenge,
+    });
+    const problem = checkDrops(setup, drops);
+    if (problem) throw new ApiError(400, 'bad_drops', problem);
+    const result = simulate(setup, drops);
+    battle = { setup, drops };
+    stars = result.stars;
+    destruction = result.destruction;
+    const unprotectedCore = Math.floor((defender.core * (100 - dProtect)) / 100);
+    const unprotectedPulse = Math.floor((defender.pulse * (100 - dProtect)) / 100);
+    if (result.stars > 0) {
+      outcome.winner = 'attacker';
+      outcome.lootCore = Math.floor((Math.min(200 * attacker.raid_camp_lvl, Math.floor((unprotectedCore * 20) / 100)) * result.destruction) / 100);
+      outcome.lootPulse = Math.floor((Math.min(10 * attacker.raid_camp_lvl, Math.floor((unprotectedPulse * 8) / 100)) * result.destruction) / 100);
+      outcome.defenseRewardCore = 0;
+    } else {
+      outcome.winner = 'defender';
+      outcome.lootCore = 0;
+      outcome.lootPulse = 0;
+      outcome.defenseRewardCore = defenseReward(defender.walls_lvl, defender.turrets_lvl);
+    }
+  }
 
   // Rookie retry: a new player's lost raid on a computer outpost does not use the attempt.
   const refunded = outcome.winner === 'defender' && dRow.is_bot === 1 && isRookie(attacker.created_at, now);
@@ -443,6 +512,7 @@ world.post('/raids', async (c) => {
     lootPulse: outcome.lootPulse,
     defenseRewardCore: d.core - defender.core > 0 ? d.core - defender.core : 0,
     defenderShieldEndsAt: defenderShield,
+    ...(stars !== null ? { stars, destruction: destruction ?? 0 } : {}),
   };
   const attackerReport: ReportBody = { ...common, role: 'attacker', opponentId: d.id, opponentName: d.display_name, revengeUntil: null };
   const defenderReport: ReportBody = {
@@ -457,8 +527,8 @@ world.post('/raids', async (c) => {
     db
       .prepare(
         `INSERT INTO raids (id, attacker_id, defender_id, stance, revenge, revenge_for_raid_id, idempotency_key, period_id,
-           attack, defense, winner, loot_core, loot_pulse, defense_reward_core, defender_shield_ends_at, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           attack, defense, winner, loot_core, loot_pulse, defense_reward_core, defender_shield_ends_at, created_at, stars, destruction, battle)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         raidId,
@@ -477,6 +547,9 @@ world.post('/raids', async (c) => {
         common.defenseRewardCore,
         defenderShield ?? 0,
         now,
+        stars,
+        destruction,
+        battle ? JSON.stringify(battle) : null,
       ),
     updatePlayerStatement(db, aRow, a),
     guardStatement(db),
@@ -523,7 +596,37 @@ world.post('/raids', async (c) => {
     }
     throw err;
   }
-  return c.json({ ok: true, replayed: false, report: attackerReport, refunded, bounty: Math.max(0, bounty), revision: aRow.revision + 1 });
+  return c.json({ ok: true, replayed: false, report: attackerReport, refunded, bounty: Math.max(0, bounty), battle, revision: aRow.revision + 1 });
+});
+
+/** GET /api/raids/plan/:defenderId: their base and your army, so you can plan where to drop troops. Never writes. */
+world.get('/raids/plan/:defenderId', async (c) => {
+  const db = c.env.DB;
+  const { live: attacker } = await loadLive(c);
+  const id = c.req.param('defenderId');
+  const neighbours = await placedFor(db, attacker);
+  const placed = neighbours.find((p) => p.base.id === id);
+  if (!placed) throw new ApiError(404, 'out_of_range', 'That base is not in your Wastes.');
+  const d = placed.base;
+  const [aPower, dPower, layout] = await Promise.all([loadPower(db, attacker.id), loadPower(db, d.id), loadLayout(db, d.id, d.walls_lvl, d.turrets_lvl)]);
+  const setup = battleSetup({
+    layout,
+    levels: levelsOf(d),
+    defensePct: dPower.defensePct,
+    attackerCampLevel: attacker.raid_camp_lvl,
+    attackPct: aPower.attackPct,
+    revenge: c.req.query('revenge') === '1',
+  });
+  return c.json({ name: d.display_name, setup });
+});
+
+/** GET /api/raids/:id/battle: the battle to watch again, for the attacker or the defender. Never writes. */
+world.get('/raids/:id/battle', async (c) => {
+  const row = await c.env.DB.prepare('SELECT attacker_id, defender_id, battle FROM raids WHERE id = ?')
+    .bind(c.req.param('id'))
+    .first<{ attacker_id: string; defender_id: string; battle: string | null }>();
+  if (!row || (row.attacker_id !== c.var.playerId && row.defender_id !== c.var.playerId)) throw new ApiError(404, 'no_raid', 'That raid is gone.');
+  return c.json({ battle: row.battle ? (JSON.parse(row.battle) as { setup: BattleSetup; drops: Drop[] }) : null });
 });
 
 /** GET /api/reports: newest first. Never writes. */

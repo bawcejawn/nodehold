@@ -237,3 +237,9 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O24.1 Hard Fork at Node Core 8: every building back to level 1, Core to 500, layout cleared, 24-hour shield. Keeps units, Node Index, titles, skins and Pulse. Up to 5 forks.
 - [x] O24.2 Lasting bonus per fork: +5% Core income and +2% attack. Fork badge (Fork I–V) on Base and Rivals.
 - [x] O24.3 Building milestones and rank rewards already paid never pay twice after a fork. Migration 0016 adds `players.forks`.
+
+## v2 Overhaul step 25 — Planned attacks with stars (Clash-style)
+
+- [x] O25.1 Shared, deterministic battle engine (`src/game/battle.ts`): Sparks, Rams and Mites against the real 7x7 base (core, turrets, walls, Generator, Vault, Raid Camp, Pulse Beacon). Turrets fire, walls block (Rams smash them, Mites crawl over). 1–3 stars: half the base, the Core, everything.
+- [x] O25.2 `POST /api/raids` takes `drops`; the server runs the battle, loot follows how much was destroyed. `GET /api/raids/plan/:id` and `GET /api/raids/:id/battle`. Migration 0017 adds `raids.stars`, `destruction`, `battle`.
+- [x] O25.3 Attack sheet: see their base, pick a troop, tap the edge to drop squads (Undo, Clear, Quick plan). The battle plays back with live stars and %, for the attacker and the defender.

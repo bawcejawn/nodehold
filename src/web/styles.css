@@ -925,3 +925,31 @@ body.shake .app { animation: shake 0.4s; }
 @media (prefers-reduced-motion: reduce) { .bs-conduit, .bs-mote, .bs-window, .bs-drone-g { animation: none; } }
 .rv-badge.rv-fork { color: #7ff5d6; border-color: #7ff5d6; }
 .fork-card .section-title .rv-badge { vertical-align: middle; }
+
+/* Planned attacks */
+.battle-board { width: 100%; max-width: 360px; display: block; margin: 8px auto; touch-action: manipulation; }
+.battle-board .bt-cell { fill: #0d1a24; stroke: #1b2d3b; }
+.battle-board .bt-edge { fill: #0a131b; stroke: #142330; }
+.battle-board .bt-ring { fill: rgba(127, 245, 214, 0.08); stroke: rgba(127, 245, 214, 0.45); stroke-dasharray: 3 3; cursor: pointer; }
+.battle-board .bt-ring:hover { fill: rgba(127, 245, 214, 0.22); }
+.bt-s polygon { fill: #7ff5d6; stroke: #2a8f78; stroke-width: 2; }
+.bt-s.bt-wall rect { fill: #2f6fb0; stroke: #6aa7e6; }
+.bt-s.bt-turret circle { fill: #4a2a1f; stroke: #ff7a59; stroke-width: 2; }
+.bt-s.bt-turret .bt-turret-eye { fill: #ffb36b; stroke: none; }
+.bt-s.bt-generator rect, .bt-s.bt-vault rect, .bt-s.bt-raid_camp rect, .bt-s.bt-pulse_beacon rect { fill: #1f3346; stroke: #f2b84b; stroke-width: 1.5; }
+.bt-label { fill: #f2b84b; font-size: 13px; font-weight: 700; pointer-events: none; }
+.bt-s.down { opacity: 0.18; }
+.bt-hp-bg { fill: #00000099; }
+.bt-hp { fill: #7ff5d6; }
+.bt-shot { stroke: #ffb36b; stroke-width: 1.5; opacity: 0.85; }
+.bt-troop { stroke: #0008; stroke-width: 1; }
+.bt-troop.hitting { stroke: #fff; stroke-width: 1.5; }
+.battle-wrap .bt-top { display: flex; gap: 12px; align-items: center; justify-content: center; }
+.bt-stars span { color: #3a4b5a; font-size: 1.4rem; }
+.bt-stars span.on { color: #f2b84b; text-shadow: 0 0 8px #f2b84b88; }
+.bt-final { text-align: center; font-size: 1.1rem; }
+.troop-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.troop-picker .troop { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; }
+.troop-picker .troop.selected { border-color: #7ff5d6; box-shadow: 0 0 0 1px #7ff5d6 inset; }
+.troop-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.plan-tools { display: flex; gap: 6px; justify-content: center; margin-bottom: 8px; }
