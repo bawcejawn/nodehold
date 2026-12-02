@@ -184,6 +184,16 @@ rivals.post('/rivals/sync', async (c) => {
       attackBonusPct: plan.bonusPct,
       defenseBonusPct: power.defensePct + layout[plan.stance],
     });
+    // The crew keeps pace with you: it grows to your Node Core level (walls and turrets one behind).
+    const grow = Math.min(8, Math.max(1, p.node_core_lvl));
+    statements.push(
+      db
+        .prepare(
+          `UPDATE players SET node_core_lvl = MAX(node_core_lvl, ?), raid_camp_lvl = MAX(raid_camp_lvl, ?),
+             walls_lvl = MAX(walls_lvl, ?), turrets_lvl = MAX(turrets_lvl, ?) WHERE id = ? AND is_bot = 1`,
+        )
+        .bind(grow, grow, Math.max(1, grow - 1), Math.max(1, grow - 1), crew.id),
+    );
     const raidId = randomId(12);
     const before = p.core;
     let shield: number | null = null;
