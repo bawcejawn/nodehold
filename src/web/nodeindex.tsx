@@ -82,7 +82,7 @@ export function NodeIndexSheet({ onClose }: { onClose: () => void }) {
               <div className="ix-grid">
                 {p.entries.map((e) => (
                   <div key={e.kind} className={`ix-cell${e.found ? '' : ' missing'}`} title={e.found ? e.name : 'Not found yet'}>
-                    <UnitArt kind={e.kind} prime={p.prime && e.found} unfound={!e.found} />
+                    <UnitArt kind={e.kind} prime={p.prime && e.found} unfound={!e.found} form={p.prime ? 0 : (me?.units.find((u) => u.kind === e.kind)?.form ?? 0)} />
                     <span className="small">{e.found ? e.name : '???'}</span>
                   </div>
                 ))}

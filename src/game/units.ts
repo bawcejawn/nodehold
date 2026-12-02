@@ -91,3 +91,26 @@ export function strayKind(day: number, i: number): UnitKind {
   h ^= h >>> 13;
   return UNIT_KINDS[(h >>> 0) % UNIT_KINDS.length] as UnitKind;
 }
+
+/** Each unit changes form at level 3 and level 5: a new name and a new look. No extra power beyond its level. */
+export const UNIT_FORM_LEVELS = [3, 5] as const;
+
+export const UNIT_FORMS: Record<UnitKind, readonly [string, string, string]> = {
+  dart: ['Spark Dart', 'Arc Lance', 'Storm Comet'],
+  ram: ['Breach Ram', 'Siege Hammer', 'Bastion Breaker'],
+  mite: ['Mite Swarm', 'Hive Cluster', 'Nanocloud'],
+  relay: ['Relay Drone', 'Uplink Hawk', 'Mesh Overseer'],
+  bulwark: ['Bulwark Bot', 'Aegis Frame', 'Citadel Core'],
+  sentry: ['Arc Sentry', 'Tesla Spire', 'Storm Bastion'],
+  crab: ['Patch Crab', 'Hotfix Hermit', 'Kernel Colossus'],
+  mirror: ['Mirror Node', 'Prism Node', 'Echo Lattice'],
+};
+
+/** 0, 1 or 2: which form a unit at this level has. */
+export function unitForm(level: number): 0 | 1 | 2 {
+  return level >= 5 ? 2 : level >= 3 ? 1 : 0;
+}
+
+export function unitFormName(kind: UnitKind, level: number): string {
+  return UNIT_FORMS[kind][unitForm(level)];
+}

@@ -38,3 +38,13 @@ describe('units', () => {
     expect(kinds.size).toBe(UNIT_KINDS.length);
   });
 });
+
+describe('unit forms', () => {
+  it('changes form at levels 3 and 5', async () => {
+    const { unitForm, unitFormName, UNIT_FORMS, UNIT_KINDS } = await import('../../src/game');
+    expect([1, 2, 3, 4, 5].map(unitForm)).toEqual([0, 0, 1, 1, 2]);
+    expect(unitFormName('dart', 1)).toBe('Spark Dart');
+    expect(unitFormName('dart', 5)).toBe('Storm Comet');
+    for (const k of UNIT_KINDS) expect(new Set(UNIT_FORMS[k]).size).toBe(3);
+  });
+});

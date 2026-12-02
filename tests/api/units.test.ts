@@ -60,6 +60,7 @@ describe('units', () => {
     const r = await client.call<{ level: number }>('POST', '/api/units/dart/level');
     expect(r.status).toBe(200);
     expect(r.body.level).toBe(2);
+    expect((r.body as { evolved?: string | null }).evolved).toBeNull();
     const m = await me(client);
     expect(m.player.core).toBe(before - 150);
     expect(m.power.attackPct.strike).toBe(6);
@@ -84,5 +85,16 @@ describe('units', () => {
     expect(r.status).toBe(200);
     expect(r.body.unit?.kind).toBe('bulwark');
     expect((await me(client)).units.some((u) => u.kind === 'bulwark')).toBe(true);
+  });
+
+  it('a unit evolves into a new form at level 3', async () => {
+    const { client, id } = await guest();
+    await client.call('POST', '/api/intro/claim');
+    await api.db.prepare("UPDATE units SET level = 2, copies = 2 WHERE player_id = ? AND kind = 'dart'").bind(id).run();
+    await api.db.prepare('UPDATE players SET core = 2000 WHERE id = ?').bind(id).run();
+    const r = await client.call<{ level: number; evolved: string | null }>('POST', '/api/units/dart/level');
+    expect(r.body).toMatchObject({ level: 3, evolved: 'Arc Lance' });
+    const dart = (await client.call<{ units: { kind: string; form: number; formName: string }[] }>('GET', '/api/me')).body.units.find((u) => u.kind === 'dart')!;
+    expect(dart).toMatchObject({ form: 1, formName: 'Arc Lance' });
   });
 });
