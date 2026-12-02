@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiFailure, api, type BaseResponse, type BuildingType, type BuildingView } from '../api';
-import { isModBuilding, suggestUpgrade } from '../../game';
+import { isModBuilding, levelUnlocks, suggestUpgrade, unlockTrack } from '../../game';
 import { BuildingIcon } from '../art';
 import { Sheet, TonightStrip } from '../chrome';
 import { MissionsCard, useCoachStep } from '../coach';
@@ -87,6 +87,29 @@ function OverclockButton() {
   );
 }
 
+/** The next upgrades that open something new, cheapest first. */
+function UnlockTrack({ levels, core, onPick }: { levels: Record<BuildingType, number>; core: number; onPick: (t: BuildingType) => void }) {
+  const steps = unlockTrack(levels);
+  if (steps.length === 0) return null;
+  return (
+    <section className="unlock-track" aria-label="Unlock track">
+      <h2 className="section-title">Coming up</h2>
+      {steps.map((st) => (
+        <button key={st.type} type="button" className={`ut-row${st.milestone ? ' ms' : ''}`} onClick={() => onPick(st.type)}>
+          <BuildingIcon type={st.type} size={28} />
+          <span className="ut-main">
+            <strong>
+              {st.name} level {st.level}
+            </strong>
+            <span className="small">{st.unlocks.join(' · ')}</span>
+          </span>
+          <span className={`ut-cost${core >= st.cost ? ' ok' : ''}`}>{n(st.cost)}</span>
+        </button>
+      ))}
+    </section>
+  );
+}
+
 export function BaseScreen() {
   const { refresh, say, liveCore, me } = useGame();
   const coach = useCoachStep();
@@ -115,7 +138,9 @@ export function BaseScreen() {
     if (!data) return;
     setBusy(true);
     try {
-      await api('POST', `/buildings/${b.type}/upgrade`, { revision: data.player.revision });
+      const r = await api<{ milestone: { core: number; coreKept: number; pulse: number } | null }>('POST', `/buildings/${b.type}/upgrade`, {
+        revision: data.player.revision,
+      });
       setSelected(null);
       const tile = document.querySelector(`.tile-${b.type}`);
       const at = centerOf(tile);
@@ -123,6 +148,16 @@ export function BaseScreen() {
       buzz(30);
       fx.burst(at.x, at.y, '#46d6b0', 22);
       fx.float(at.x, at.y - 20, `${b.name} level ${b.level + 1}!`, '#7ff5d6');
+      if (r.milestone) {
+        const m = r.milestone;
+        window.setTimeout(() => {
+          play('rank');
+          fx.burst(at.x, at.y, '#ffd479', 30);
+          fx.float(at.x, at.y - 50, `Milestone! +${n(m.coreKept)} Core +${m.pulse} Pulse`, '#ffd479');
+          fx.fly(at, centerOf(document.getElementById('stat-core')), '#f2b84b', 12);
+        }, 500);
+        say(`${b.name} milestone: +${n(m.coreKept)} Core and +${m.pulse} Pulse.`);
+      }
       tile?.classList.remove('just-upgraded');
       void (tile as HTMLElement | null)?.offsetWidth;
       tile?.classList.add('just-upgraded');
@@ -197,6 +232,7 @@ export function BaseScreen() {
             />
             <p className="muted small base-tip">Tap a building to upgrade it. Glowing ones are ready.</p>
           </div>
+          <UnlockTrack levels={data.player.levels} core={liveCore} onPick={(t) => setSelected(t)} />
           <MissionsCard />
         </>
       )}
@@ -208,6 +244,15 @@ export function BaseScreen() {
           <p>Now: {building.effect}</p>
           {isModBuilding(building.type) && <ModList building={building.type} />}
           {building.nextEffect && <p>Next level: {building.nextEffect}</p>}
+          {building.level < 8 && levelUnlocks(building.type, building.level + 1).length > 0 && (
+            <ul className="unlock-list">
+              {levelUnlocks(building.type, building.level + 1).map((u) => (
+                <li key={u} className={u.startsWith('Milestone') ? 'ms' : ''}>
+                  {u}
+                </li>
+              ))}
+            </ul>
+          )}
           {building.blockedBy === 'max_level' ? (
             <p className="note">This building is at the top level.</p>
           ) : (

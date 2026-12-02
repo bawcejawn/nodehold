@@ -171,3 +171,9 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O13.1 Four world events rotate each Monday-to-Sunday UTC week, the same for everyone (`src/game/events.ts`): Gym Rush (gyms +50% Core), Prime Week (a Prime stray every day), Block Storm (data shards double Core), Power Surge (Overclock +50% Core). Fixed by the calendar, no random rolls, nothing to buy.
 - [x] O13.2 The server applies the bonus for shards, gyms and Overclock; `primeStray` gives a Prime every day in Prime Week. `/api/me` returns `event` with when it ends and what is next.
 - [x] O13.3 Event strip on Base (with days left and next week's event) and in Explore; the welcome-back card names the event on a new day.
+
+## v2 Overhaul step 14 — Building milestones and unlock track
+
+- [x] O14.1 Building milestones (`src/game/unlocks.ts`): the first time any building reaches level 4 it pays +400 Core and +3 Pulse; level 8 pays +5,000 Core and +15 Pulse. Paid in the upgrade itself (fits the Vault) and recorded in `milestones` as `bm:<building>:<level>`. No migration.
+- [x] O14.2 `levelUnlocks`: what a level opens (milestone, new mod, layout pieces, Node Core cap, new look at 3 and 6). Shown in each building's sheet.
+- [x] O14.3 "Coming up" on Base: the next three upgrades that open something, cheapest first, always keeping the nearest milestone in view. Tap one to open its building.

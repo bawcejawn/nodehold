@@ -109,3 +109,7 @@ Check: pass (lint, typecheck, 207 tests, raid smoke). In the practice build the 
 ## 2026-12-02 — v2 overhaul step 13: weekly world events (O13.1–O13.3)
 What changed: `src/game/events.ts`, event bonus in `routes/campaign.ts` and `routes/missions.ts` (Overclock), `event` in the `/api/me` view, `src/web/events.tsx` strip on Base and Explore, welcome-back line. Tests that checked exact gym and Overclock Core now include the week's bonus. No migration.
 Check: pass (lint, typecheck, 211 tests, raid smoke). In the practice build this week shows Block Storm with 4 days left and Power Surge next.
+
+## 2026-12-02 — v2 overhaul step 14: building milestones and unlock track (O14.1–O14.3)
+What changed: `src/game/unlocks.ts`, milestone bonus in `POST /api/buildings/:type/upgrade`, "Coming up" track and next-level unlocks on the Base screen, milestone burst after an upgrade. No migration.
+Check: pass (lint, typecheck, 215 tests, raid smoke). In the practice build "Coming up" listed Walls 2, Turrets 2 and Node Core 3, and the Walls sheet listed its next-level unlocks.
