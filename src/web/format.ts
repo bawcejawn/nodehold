@@ -39,3 +39,12 @@ export function ago(ms: number, now: number): string {
 
 export const STANCE_NAMES = { strike: 'Strike', siege: 'Siege', swarm: 'Swarm' } as const;
 export const MIX_NAMES = { walls_heavy: 'Walls-heavy', turrets_heavy: 'Turrets-heavy', balanced: 'Balanced' } as const;
+
+/** A countdown with seconds: "45s", "4m 05s", "1h 20m". */
+export function clock(ms: number): string {
+  if (ms <= 0) return 'done';
+  const s = Math.ceil(ms / 1000);
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
+  return `${Math.floor(s / 3600)}h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}m`;
+}

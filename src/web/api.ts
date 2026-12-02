@@ -91,6 +91,7 @@ export interface MeResponse {
     formName: string;
   }[];
   rank: { rank: number; pending: number[]; pendingCore: number; pendingPulse: number; nextReward: number };
+  builders: { total: number; busy: number; nextAt: number | null; builds: { type: BuildingType; level: number; doneAt: number }[] };
   fork: { forks: number; badge: string | null; can: boolean; unlockAt: number; max: number; coreBp: number; attackPct: number };
   player: {
     id: string;
@@ -165,6 +166,9 @@ export interface BuildingView {
   nextCost: number | null;
   canUpgrade: boolean;
   blockedBy: 'max_level' | 'node_core_gate' | 'not_enough_core' | null;
+  upgrading: { level: number; doneAt: number } | null;
+  buildSeconds: number | null;
+  builderFree: boolean;
 }
 
 export interface BaseResponse extends MeResponse {

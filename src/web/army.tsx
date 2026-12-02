@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { TROOP_INFO, TROOP_KINDS, type TroopKind } from '../game';
 import { api } from './api';
 import { TROOP_COLORS } from './battle';
-import { duration, n } from './format';
+import { clock, n } from './format';
 import { useGame } from './game';
 import { play } from './sfx';
 
@@ -99,7 +99,7 @@ export function ArmyCard() {
       </ul>
       {nextAt !== null && lastAt !== null && (
         <p className="small">
-          Next troop ready in {duration(Math.max(0, nextAt - now))}. All ready in {duration(Math.max(0, lastAt - now))}.
+          Next troop ready in {clock(nextAt - now)}. All ready in {clock(lastAt - now)}.
         </p>
       )}
     </section>

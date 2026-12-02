@@ -161,3 +161,7 @@ Check: pass (lint, typecheck, 255 tests, raid smoke). Practice build: planned an
 ## 2026-12-02 — v2 overhaul step 26: train and spend troops (O26.1–O26.2)
 `src/game/army.ts`, `src/worker/army.ts`, `routes/army.ts` (`GET /api/army`, `POST /api/army/train`), Army Camp card on Base. Migration `0018_army.sql`.
 Check: pass (lint, typecheck, 259 tests, raid smoke).
+
+## 2026-12-02 — v2 overhaul step 27: builders and upgrade timers (O27.1–O27.3)
+Carl asked for builders and upgrade timers (short, fair, no paid speed-ups). `src/game/builders.ts`, `src/worker/builds.ts` (`finishBuilds` in `loadLive` and for raid defenders), upgrade route starts a build. Migration `0019_builds.sql`.
+Check: pass (lint, typecheck, 261 tests, raid smoke). Practice build: two builders busy, countdowns on tiles, Army Camp training.

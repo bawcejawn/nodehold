@@ -4,7 +4,7 @@ import { isModBuilding, levelUnlocks, suggestUpgrade, unlockTrack } from '../../
 import { BuildingIcon } from '../art';
 import { Sheet, TonightStrip } from '../chrome';
 import { MissionsCard, useCoachStep } from '../coach';
-import { duration, n } from '../format';
+import { clock, duration, n } from '../format';
 import { centerOf, fx } from '../fx';
 import { buzz, play } from '../sfx';
 import { useGame } from '../game';
@@ -18,6 +18,49 @@ import { BaseNemesis } from '../rivals';
 import { HardForkCard } from '../fork';
 import { ArmyCard } from '../army';
 
+
+/** Builders at work, with a countdown for each upgrade. Refreshes the base when one finishes. */
+function BuildersStrip({ onDone }: { onDone: () => void }) {
+  const { me, serverNow } = useGame();
+  const [, setTick] = useState(0);
+  const builds = me?.builders.builds ?? [];
+  const first = builds[0]?.doneAt ?? null;
+  useEffect(() => {
+    if (first === null) return;
+    const id = window.setInterval(() => {
+      setTick((t) => t + 1);
+      if (serverNow() >= first) onDone();
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [first, onDone, serverNow]);
+  if (!me) return null;
+  const b = me.builders;
+  const now = serverNow();
+  return (
+    <div className="builders" aria-label="Builders">
+      <span className="builders-count">
+        🛠 Builders {b.total - b.busy}/{b.total} free
+      </span>
+      {b.builds.map((x) => (
+        <span key={x.type} className="builder-job">
+          <BuildingIcon type={x.type} size={18} /> to {x.level} · {clock(x.doneAt - now)}
+        </span>
+      ))}
+      {b.nextAt && b.busy >= b.total && <span className="muted small">Another builder joins at Node Core {b.nextAt}.</span>}
+    </div>
+  );
+}
+
+/** A small countdown chip on a building that is being upgraded. */
+function BuildTimer({ doneAt }: { doneAt: number }) {
+  const { serverNow } = useGame();
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((t) => t + 1), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return <span className="build-timer">{clock(doneAt - serverNow())}</span>;
+}
 
 /** Core waiting at the Generator. Tap it to bank it with a burst of orbs. */
 function CollectBubble() {
@@ -141,7 +184,7 @@ export function BaseScreen() {
     if (!data) return;
     setBusy(true);
     try {
-      const r = await api<{ milestone: { core: number; coreKept: number; pulse: number } | null }>('POST', `/buildings/${b.type}/upgrade`, {
+      const r = await api<{ milestone: { core: number; coreKept: number; pulse: number } | null; doneAt: number | null }>('POST', `/buildings/${b.type}/upgrade`, {
         revision: data.player.revision,
       });
       setSelected(null);
@@ -150,7 +193,7 @@ export function BaseScreen() {
       play('upgrade');
       buzz(30);
       fx.burst(at.x, at.y, '#46d6b0', 22);
-      fx.float(at.x, at.y - 20, `${b.name} level ${b.level + 1}!`, '#7ff5d6');
+      fx.float(at.x, at.y - 20, r.doneAt ? `Building ${b.name} level ${b.level + 1}…` : `${b.name} level ${b.level + 1}!`, '#7ff5d6');
       if (r.milestone) {
         const m = r.milestone;
         window.setTimeout(() => {
@@ -220,6 +263,11 @@ export function BaseScreen() {
         <p className="muted">Loading…</p>
       ) : (
         <>
+          <BuildersStrip
+            onDone={() => {
+              void Promise.all([refresh(), load()]).catch(() => undefined);
+            }}
+          />
           <div id="yard">
             <BaseScene
               levels={data.player.levels}
@@ -235,7 +283,10 @@ export function BaseScreen() {
                 play('tap');
                 setSelected(type);
               }}
-              overlay={{ generator: <CollectBubble /> }}
+              overlay={{
+                ...Object.fromEntries((me?.builders.builds ?? []).map((x) => [x.type, <BuildTimer key={x.type} doneAt={x.doneAt} />])),
+                ...(me?.builders.builds.some((x) => x.type === 'generator') ? {} : { generator: <CollectBubble /> }),
+              }}
             />
             <p className="muted small base-tip">Tap a building to upgrade it. Glowing ones are ready.</p>
           </div>
@@ -262,13 +313,19 @@ export function BaseScreen() {
               ))}
             </ul>
           )}
-          {building.blockedBy === 'max_level' ? (
+          {building.upgrading ? (
+            <p className="note">
+              A builder is upgrading this to level {building.upgrading.level}. Ready in <BuildTimer doneAt={building.upgrading.doneAt} />.
+            </p>
+          ) : building.blockedBy === 'max_level' ? (
             <p className="note">This building is at the top level.</p>
           ) : (
             <>
               <p>
                 Cost: <strong>{n(building.nextCost ?? 0)} Core</strong>
+                {building.buildSeconds ? ` · takes ${clock(building.buildSeconds * 1000)}` : ' · instant'}
               </p>
+              {!building.builderFree && <p className="note warn">All your builders are busy. Wait for one to finish.</p>}
               {building.blockedBy === 'node_core_gate' && <p className="note warn">Upgrade Node Core first.</p>}
               {building.blockedBy !== 'node_core_gate' && liveCore < (building.nextCost ?? 0) && (
                 <p className="note">You need {n((building.nextCost ?? 0) - liveCore)} more Core.</p>
@@ -276,7 +333,7 @@ export function BaseScreen() {
               <button
                 type="button"
                 className="btn primary wide"
-                disabled={busy || building.blockedBy === 'node_core_gate' || liveCore < (building.nextCost ?? Infinity)}
+                disabled={busy || !building.builderFree || building.blockedBy === 'node_core_gate' || liveCore < (building.nextCost ?? Infinity)}
                 onClick={() => upgrade(building)}
               >
                 Upgrade

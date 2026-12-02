@@ -248,3 +248,9 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 
 - [x] O26.1 Army Camp: train Sparks, Rams and Mites with Core, one after another (6–45 seconds each, no paid speed-ups). Camp space grows with the Raid Camp. New nodes start with a small army.
 - [x] O26.2 Attacks use your trained troops; every troop you drop is spent (a rookie retry gives them back). Migration 0018 adds the `army` table.
+
+## v2 Overhaul step 27 — Builders and upgrade timers
+
+- [x] O27.1 Builders: 2 to start, a 3rd at Node Core 4 and a 4th at Node Core 7. Never bought.
+- [x] O27.2 Upgrade timers by level reached: level 2 instant, then 30s, 2m, 10m, 30m, 1h, 2h. No paid speed-ups. Finished upgrades apply on the next visit (Core is counted at the old rate until the finish time), and before anyone attacks you. Migration 0019 adds `builds`.
+- [x] O27.3 Base: countdown chips on buildings, a Builders strip, upgrade time in the building sheet. Hard Fork clears upgrades in progress.

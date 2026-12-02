@@ -67,6 +67,7 @@ import { bumpStatement, remainingCaches } from '../daily';
 import { loadDefenseFor, loadLayout, loadLayoutPct, loadPower } from '../power';
 import { placedFor } from './bases';
 import { loadArmy, saveArmyStatement } from '../army';
+import { finishBuilds } from '../builds';
 import { loadStars } from './campaign';
 
 export const world = new Hono<AppEnv>();
@@ -357,9 +358,12 @@ world.post('/raids', async (c) => {
 
   const { row: aRow, live: attacker } = await loadLive(c, true);
   if (defenderId === attacker.id) throw new ApiError(400, 'self', 'You cannot raid your own node.');
-  const dRow = await db.prepare('SELECT * FROM players WHERE id = ?').bind(defenderId).first<PlayerRow>();
-  if (!dRow) throw new ApiError(404, 'no_target', 'That base is gone.');
-  const defender = materialize(dRow, { now, boost: await loadBoost(db, dRow.adopted_producer_id), seasonId: seasonId(c.env) });
+  const dStored = await db.prepare('SELECT * FROM players WHERE id = ?').bind(defenderId).first<PlayerRow>();
+  if (!dStored) throw new ApiError(404, 'no_target', 'That base is gone.');
+  const dBoost = await loadBoost(db, dStored.adopted_producer_id);
+  // Their finished upgrades count before you attack.
+  const dRow = await finishBuilds(db, dStored, dBoost, now, seasonId(c.env));
+  const defender = materialize(dRow, { now, boost: dBoost, seasonId: seasonId(c.env) });
 
   if (now - aRow.last_raid_req_at < RAID_RATE_LIMIT_MS) throw new ApiError(429, 'slow_down', 'One raid every 2 seconds, please.');
   if (raidsLeft(attacker) <= 0) {

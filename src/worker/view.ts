@@ -37,6 +37,10 @@ import {
   forkAttackPct,
   forkBadge,
   forkCoreBp,
+  type Build,
+  builderCount,
+  nextBuilderAt,
+  buildSeconds,
 } from '../game';
 import { activeShieldEndsAt, type ScoutRow, resetInfo, scoutMovesLeft } from './common';
 import type { Env } from './env';
@@ -53,6 +57,7 @@ export interface MeExtras {
   mods: ModPick[];
   units: OwnedUnit[];
   layout: Layout;
+  builds: Build[];
 }
 
 export function levelOf(p: PlayerRow, type: BuildingType): number {
@@ -103,6 +108,7 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
     power: combinePower(modBonuses(extras.mods), extras.units, forkAttackPct(p.forks ?? 0)),
     layout: { ...extras.layout, max: maxPieces(p.walls_lvl, p.turrets_lvl), bonus: layoutBonus(extras.layout) },
     units: extras.units.map((u) => ({ ...u, ...UNITS[u.kind], next: unitLevelCost(u.level), form: unitForm(u.level), formName: unitFormName(u.kind, u.level) })),
+    builders: { total: builderCount(p.node_core_lvl), busy: extras.builds.length, nextAt: nextBuilderAt(p.node_core_lvl), builds: extras.builds },
     fork: { forks: p.forks ?? 0, badge: forkBadge(p.forks ?? 0), can: canFork(p.node_core_lvl, p.forks ?? 0), unlockAt: FORK_UNLOCK_NODE_CORE, max: MAX_FORKS, coreBp: forkCoreBp(p.forks ?? 0), attackPct: forkAttackPct(p.forks ?? 0) },
     player: {
       id: p.id,
@@ -138,11 +144,16 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
   };
 }
 
-export function buildingsView(p: PlayerRow) {
+export function buildingsView(p: PlayerRow, builds: Build[] = []) {
+  const free = builds.length < builderCount(p.node_core_lvl);
   return BUILDING_TYPES.map((type) => {
     const level = levelOf(p, type);
     const check = checkUpgrade(type, level, p.node_core_lvl, p.core);
+    const b = builds.find((x) => x.type === type);
     return {
+      upgrading: b ? { level: b.level, doneAt: b.doneAt } : null,
+      buildSeconds: level < 8 ? buildSeconds(level + 1) : null,
+      builderFree: free,
       type,
       name: BUILDING_NAMES[type],
       level,

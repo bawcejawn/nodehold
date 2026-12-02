@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import { SCOUT_MOVES_PER_PERIOD, earnedSkins, nextResetAt, periodId } from '../game';
 import type { AppEnv } from './env';
 import { seasonId } from './flags';
+import { finishBuilds } from './builds';
 import { type BoostInfo, type PlayerRow, loadBoost, loadPlayer, materialize } from './player';
 
 export class ApiError extends Error {
@@ -32,9 +33,10 @@ export interface Loaded {
 
 /** Load the signed-in player and bring them up to now (no write). */
 export async function loadLive(c: Context<AppEnv>, touch = false): Promise<Loaded> {
-  const row = await loadPlayer(c.env.DB, c.var.playerId);
-  if (!row) throw new ApiError(401, 'signed_out', 'Your session ended. Tap Play free to start again.');
-  const boost = await loadBoost(c.env.DB, row.adopted_producer_id);
+  const stored = await loadPlayer(c.env.DB, c.var.playerId);
+  if (!stored) throw new ApiError(401, 'signed_out', 'Your session ended. Tap Play free to start again.');
+  const boost = await loadBoost(c.env.DB, stored.adopted_producer_id);
+  const row = await finishBuilds(c.env.DB, stored, boost, c.var.now, seasonId(c.env));
   const live = materialize(row, { now: c.var.now, boost, seasonId: seasonId(c.env), touch });
   return { row, live, boost };
 }

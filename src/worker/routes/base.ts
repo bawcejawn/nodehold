@@ -16,7 +16,10 @@ import {
   MAX_FORKS,
   canFork,
   forkBadge,
+  buildSeconds,
+  builderCount,
 } from '../../game';
+import { loadBuilds } from '../builds';
 import { ApiError, activeShieldEndsAt, checkRevision, loadLive, loadScout, readJson, resetInfo, scoutMovesLeft, unlockStatements } from '../common';
 import type { AppEnv } from '../env';
 import { guardStatement, raidsLeft, runGuardedBatch, updatePlayerStatement } from '../player';
@@ -38,13 +41,14 @@ async function extrasFor(db: D1Database, p: PlayerRow, now: number): Promise<MeE
     loadDrillDone(db, p.id),
     loadOverclockAt(db, p.id),
   ]);
-  const [milestones, mods, units, layout] = await Promise.all([
+  const [milestones, mods, units, layout, builds] = await Promise.all([
     loadMilestones(db, p.id),
     loadMods(db, p.id),
     loadUnits(db, p.id),
     loadLayout(db, p.id, p.walls_lvl, p.turrets_lvl),
+    loadBuilds(db, p.id),
   ]);
-  return { daily, drillDone, overclockAt, milestones, mods, units, layout };
+  return { daily, drillDone, overclockAt, milestones, mods, units, layout, builds };
 }
 
 /** GET /api/me: computed on read, never writes. */
@@ -77,7 +81,7 @@ base.get('/base', async (c) => {
   const [unread, extras] = await Promise.all([unreadCount(c.env.DB, live.id), extrasFor(c.env.DB, live, c.var.now)]);
   return c.json({
     ...meView(live, boost, scout, c.env, c.var.now, unread, extras),
-    buildings: buildingsView(live),
+    buildings: buildingsView(live, extras.builds),
   });
 });
 
@@ -105,6 +109,11 @@ base.post('/buildings/:type/upgrade', async (c) => {
     throw new ApiError(429, 'slow_down', 'One upgrade a second, please.');
   }
   const level = levelOf(live, type);
+  const builds = await loadBuilds(c.env.DB, live.id);
+  if (builds.some((b) => b.type === type)) throw new ApiError(400, 'building', 'This building is already being upgraded.');
+  if (builds.length >= builderCount(live.node_core_lvl)) {
+    throw new ApiError(400, 'no_builder', 'All your builders are busy. Wait for one to finish.');
+  }
   const check = checkUpgrade(type, level, live.node_core_lvl, live.core);
   if (!check.ok) {
     const messages = {
@@ -115,7 +124,9 @@ base.post('/buildings/:type/upgrade', async (c) => {
     throw new ApiError(400, check.reason, messages[check.reason], { cost: check.cost ?? null });
   }
   const after = { ...live, core: live.core - check.cost, last_upgrade_at: c.var.now };
-  after[`${type}_lvl` as const] = check.nextLevel;
+  const secs = buildSeconds(check.nextLevel);
+  const doneAt = secs > 0 ? c.var.now + secs * 1000 : null;
+  if (doneAt === null) after[`${type}_lvl` as const] = check.nextLevel;
   // Building milestone: a one-time bonus at levels 4 and 8.
   // Paid once per building and level, even after a Hard Fork takes you back to level 1.
   const reached = milestoneAt(check.nextLevel);
@@ -123,7 +134,7 @@ base.post('/buildings/:type/upgrade', async (c) => {
     ? await c.env.DB.prepare('SELECT 1 AS x FROM milestones WHERE player_id = ? AND key = ?').bind(live.id, milestoneKey(type, check.nextLevel)).first()
     : null;
   const milestone = reached && !paidBefore ? reached : null;
-  const vaultAfter = type === 'vault' ? check.nextLevel : live.vault_lvl;
+  const vaultAfter = type === 'vault' && doneAt === null ? check.nextLevel : live.vault_lvl;
   if (milestone) {
     after.core = fitIntoVault(after.core, milestone.core, vaultCapacity(vaultAfter));
     after.pulse += milestone.pulse;
@@ -135,6 +146,9 @@ base.post('/buildings/:type/upgrade', async (c) => {
     guardStatement(c.env.DB),
     ...unlockStatements(c.env.DB, after, c.var.now),
     ...(bump ? [bump] : []),
+    ...(doneAt !== null
+      ? [c.env.DB.prepare('INSERT INTO builds (player_id, type, level, done_at) VALUES (?, ?, ?, ?)').bind(live.id, type, check.nextLevel, doneAt)]
+      : []),
     ...(milestone
       ? [c.env.DB.prepare('INSERT OR IGNORE INTO milestones (player_id, key, at) VALUES (?, ?, ?)').bind(live.id, milestoneKey(type, check.nextLevel), c.var.now)]
       : []),
@@ -142,7 +156,9 @@ base.post('/buildings/:type/upgrade', async (c) => {
   return c.json({
     ok: true,
     type,
-    level: check.nextLevel,
+    level: doneAt === null ? check.nextLevel : level,
+    to: check.nextLevel,
+    doneAt,
     cost: check.cost,
     core: after.core,
     milestone: milestone ? { core: milestone.core, coreKept: after.core - (live.core - check.cost), pulse: milestone.pulse } : null,
@@ -215,6 +231,7 @@ base.post('/fork', async (c) => {
     updatePlayerStatement(c.env.DB, row, after),
     guardStatement(c.env.DB),
     c.env.DB.prepare('DELETE FROM layouts WHERE player_id = ?').bind(live.id),
+    c.env.DB.prepare('DELETE FROM builds WHERE player_id = ?').bind(live.id),
   ]);
   return c.json({ ok: true, forks: after.forks, badge: forkBadge(after.forks), revision: row.revision + 1 });
 });
