@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HUNTERS_PER_ZONE, SHARDS_PER_DAY, ZONE_COUNT, goldShardIndex, hunterPenalty, hunterRoutes, isGoldShard, patrolAt, walkable, buildWorld, zoneOf } from '../../src/game';
+import { empSpots, hunterBounty, shardSpots, signalRating, straySpots, ZAP_SIGNAL_POINTS, HUNTERS_PER_ZONE, SHARDS_PER_DAY, ZONE_COUNT, goldShardIndex, hunterPenalty, hunterRoutes, isGoldShard, patrolAt, walkable, buildWorld, zoneOf } from '../../src/game';
 
 describe('glitch hunters', () => {
   it('one gold shard per zone each day', () => {
@@ -30,5 +30,25 @@ describe('glitch hunters', () => {
   it('deeper zones cost more', () => {
     expect(hunterPenalty(0, 2)).toBe(60);
     expect(hunterPenalty(3, 2)).toBeGreaterThan(hunterPenalty(1, 2));
+  });
+
+  it('one EMP spike per zone, on open ground, never on a shard or stray', () => {
+    const w = buildWorld();
+    for (let d = 20000; d < 20030; d++) {
+      const spots = empSpots(d);
+      expect(spots).toHaveLength(ZONE_COUNT);
+      const taken = new Set([...shardSpots(d), ...straySpots(d)].map((p) => `${p.x},${p.y}`));
+      spots.forEach((p, z) => {
+        expect(zoneOf(p.y)).toBe(z);
+        expect(walkable(w, p.x, p.y, ZONE_COUNT)).toBe(true);
+        expect(taken.has(`${p.x},${p.y}`)).toBe(false);
+      });
+    }
+  });
+
+  it('bounties grow by zone and Node Core, and zaps add to the weekly rating', () => {
+    expect(hunterBounty(0, 1)).toBe(40);
+    expect(hunterBounty(3, 5)).toBe(800);
+    expect(signalRating([], 'me', 2)).toBe(2 * ZAP_SIGNAL_POINTS);
   });
 });

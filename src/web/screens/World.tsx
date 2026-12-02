@@ -19,6 +19,8 @@ import {
   HUNTER_COOLDOWN_MS,
   HUNTER_GIVE_UP,
   HUNTER_SIGHT,
+  EMP_MS,
+  ZAP_SIGNAL_POINTS,
   gymStageAt,
   hunterRoutes,
   patrolAt,
@@ -65,6 +67,8 @@ interface CampaignResponse {
   attackPct: Record<Stance, number>;
   salvagePct: number;
   strays: { index: number; x: number; y: number; kind: UnitKind; prime?: boolean }[];
+  emps?: { zone: number; x: number; y: number }[];
+  zapped?: string[];
 }
 
 interface AttackResponse {
@@ -180,6 +184,7 @@ function reveal(fog: Uint8Array, p: Point): boolean {
 }
 
 const MM = 3; // minimap pixels per tile
+const NO_EMPS: { x: number; y: number }[] = [];
 const MM_COLORS: Record<string, string> = {
   ground: '#173a33',
   fiber: '#1f5a46',
@@ -201,11 +206,13 @@ function MiniMap(props: {
   openGates: number;
   gyms: CampaignResponse['stages'];
   bases: WorldBase[];
+  emps: { x: number; y: number }[];
+  hunters: { x: number; y: number; scared: boolean }[];
   dest: Point | null;
   onTap: (x: number, y: number) => void;
   onHide: () => void;
 }) {
-  const { pos, fog, fogV, openGates, gyms, bases, dest, onTap, onHide } = props;
+  const { pos, fog, fogV, openGates, gyms, bases, emps, hunters, dest, onTap, onHide } = props;
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
@@ -235,6 +242,17 @@ function MiniMap(props: {
       g.fillStyle = b.revengeRaidId ? '#ff5c7a' : '#c79bff';
       g.fillRect(p.x * MM - 1, p.y * MM - 1, MM + 2, MM + 2);
     }
+    for (const p of emps) {
+      if (!seen(p)) continue;
+      g.fillStyle = '#fff3a8';
+      g.fillRect(p.x * MM - 1, p.y * MM - 1, MM + 2, MM + 2);
+    }
+    // Hunters show only on ground you have seen; scared ones glow blue so you can find them.
+    for (const h of hunters) {
+      if (!seen(h)) continue;
+      g.fillStyle = h.scared ? '#8fd0ff' : '#ff5a6e';
+      g.fillRect(h.x * MM - (h.scared ? 1 : 0), h.y * MM - (h.scared ? 1 : 0), MM + (h.scared ? 2 : 0), MM + (h.scared ? 2 : 0));
+    }
     if (dest) {
       g.strokeStyle = '#f2b84b';
       g.strokeRect(dest.x * MM - 1.5, dest.y * MM - 1.5, MM + 3, MM + 3);
@@ -243,7 +261,7 @@ function MiniMap(props: {
     g.beginPath();
     g.arc(pos.x * MM + MM / 2, pos.y * MM + MM / 2, 3, 0, Math.PI * 2);
     g.fill();
-  }, [pos, fog, fogV, openGates, gyms, bases, dest]);
+  }, [pos, fog, fogV, openGates, gyms, bases, emps, hunters, dest]);
 
   // Keep the dot in view: the map scrolls with you on short screens.
   const wrap = useRef<HTMLDivElement>(null);
@@ -401,6 +419,56 @@ export function WorldScreen() {
     [refresh, say],
   );
 
+  // EMP spikes: grab one and the hunters in that zone run from you. Touch one to zap it for a bounty.
+  const [emp, setEmp] = useState<{ zone: number; until: number } | null>(null);
+  const empRef = useRef(emp);
+  empRef.current = emp;
+  const [empLeft, setEmpLeft] = useState(0);
+  useEffect(() => {
+    if (!emp) return;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((emp.until - Date.now()) / 1000));
+      setEmpLeft(left);
+      if (left === 0) setEmp(null);
+    };
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+  }, [emp]);
+  const grabEmp = useCallback(
+    async (zone: number) => {
+      if (collecting.current.has(200 + zone)) return;
+      collecting.current.add(200 + zone);
+      const from = centerOf(document.querySelector(`[data-emp="${zone}"]`));
+      // Live at once (a hunter standing next to the spike must not catch you while the server answers).
+      const live = { zone, until: Date.now() + EMP_MS };
+      empRef.current = live;
+      setEmp(live);
+      try {
+        await api('POST', '/world/emp', { zone });
+        play('rank');
+        buzz(40);
+        fx.burst(from.x, from.y, '#8fd0ff', 22);
+        setData((d) => (d ? { ...d, emps: (d.emps ?? []).filter((e) => e.zone !== zone) } : d));
+        try {
+          if (!localStorage.getItem('nodehold.empSeen')) {
+            localStorage.setItem('nodehold.empSeen', '1');
+            say(`EMP live for ${EMP_MS / 1000} seconds! The Glitch Hunters in this zone are scared of you now. Run into one to zap it for Core.`);
+          }
+        } catch {
+          /* private mode */
+        }
+      } catch (e) {
+        empRef.current = null;
+        setEmp(null);
+        say(e instanceof Error ? e.message : 'That EMP fizzled.');
+      } finally {
+        collecting.current.delete(200 + zone);
+      }
+    },
+    [say],
+  );
+
   /** Try to take one step. Returns false when blocked. */
   const step = useCallback(
     (dir: Dir): boolean => {
@@ -435,9 +503,11 @@ export function WorldScreen() {
       if (shard) void collectShard(shard.index, { x: nx, y: ny });
       const stray = dataRef.current?.strays.find((s) => s.x === nx && s.y === ny);
       if (stray) void recruit(stray.index);
+      const emp = dataRef.current?.emps?.find((e) => e.x === nx && e.y === ny);
+      if (emp) void grabEmp(emp.zone);
       return true;
     },
-    [collectShard, recruit, say],
+    [collectShard, recruit, grabEmp, say],
   );
 
   // One loop drives held keys, the on-screen pad and tap-to-walk paths.
@@ -471,7 +541,37 @@ export function WorldScreen() {
   }, [step, gym, target, raidResult]);
 
   // Glitch hunters: patrol on a fixed route, chase you when you come close, and take Core if they catch you.
-  const [hunters, setHunters] = useState<{ id: string; zone: number; x: number; y: number; chasing: boolean }[]>([]);
+  const [hunters, setHunters] = useState<{ id: string; zone: number; x: number; y: number; chasing: boolean; scared: boolean }[]>([]);
+  const zapping = useRef(new Set<string>());
+  const zap = useCallback(
+    async (hunterId: string, at: Point) => {
+      if (zapping.current.has(hunterId)) return;
+      zapping.current.add(hunterId);
+      setData((d) => (d ? { ...d, zapped: [...(d.zapped ?? []), hunterId] } : d));
+      chase.current.delete(hunterId);
+      const el = document.querySelector(`[data-hunter="${hunterId}"]`);
+      const from = el ? centerOf(el) : centerOf(document.querySelector('.scout'));
+      fx.burst(from.x, from.y, '#8fd0ff', 26);
+      play('win');
+      buzz(60);
+      try {
+        const r = await api<{ core: number; coreKept: number }>('POST', '/world/zap', { hunterId });
+        fx.float(from.x, from.y - 20, `+${n(r.coreKept)} Core`);
+        fx.fly(from, centerOf(document.getElementById('stat-core')), '#f2b84b', 10);
+        say(`Zapped a Glitch Hunter! +${n(r.coreKept)} Core and +${ZAP_SIGNAL_POINTS} Signal Rating this week.`);
+        window.dispatchEvent(new Event('nodehold:world'));
+        void refresh();
+      } catch (e) {
+        // Put it back if the server said no (EMP ran out on the way).
+        setData((d) => (d ? { ...d, zapped: (d.zapped ?? []).filter((x) => x !== hunterId) } : d));
+        say(e instanceof Error ? e.message : 'The zap missed.');
+      } finally {
+        zapping.current.delete(hunterId);
+      }
+      void at;
+    },
+    [refresh, say],
+  );
   const chase = useRef(new Map<string, { pos: Point; last: number; since: number }>());
   const calm = useRef(0);
   const day = me ? periodDay(me.periodId) : 0;
@@ -511,11 +611,34 @@ export function WorldScreen() {
       const now = Date.now();
       const p = posRef.current;
       const gates = dataRef.current?.openGates ?? 0;
-      const out: { id: string; zone: number; x: number; y: number; chasing: boolean }[] = [];
+      const out: { id: string; zone: number; x: number; y: number; chasing: boolean; scared: boolean }[] = [];
       let hit: number | null = null;
+      const e = empRef.current && empRef.current.until > now ? empRef.current : null;
+      const gone = new Set(dataRef.current?.zapped ?? []);
       for (const r of routes) {
+        if (gone.has(r.id)) continue;
         let c = chase.current.get(r.id);
         const dist = (a: Point) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y);
+        if (e && e.zone === r.zone && r.zone <= gates) {
+          // Scared: step away from you, a little slower than a chase. Touch it to zap it.
+          if (!c) {
+            c = { pos: patrolAt(r, now), last: now, since: now };
+            chase.current.set(r.id, c);
+          }
+          c.since = now;
+          if (now - c.last >= HUNTER_CHASE_MS * 1.4) {
+            let best = c.pos;
+            for (const d of [DELTA.up, DELTA.down, DELTA.left, DELTA.right]) {
+              const q = { x: c.pos.x + d.x, y: c.pos.y + d.y };
+              if (zoneOf(q.y) === r.zone && walkable(world, q.x, q.y, gates) && dist(q) > dist(best)) best = q;
+            }
+            c.pos = best;
+            c.last = now;
+          }
+          out.push({ id: r.id, zone: r.zone, x: c.pos.x, y: c.pos.y, chasing: false, scared: true });
+          if (dist(c.pos) <= 0) void zap(r.id, c.pos);
+          continue;
+        }
         if (!c) {
           const at = patrolAt(r, now);
           if (now > calm.current && r.zone <= gates && zoneOf(p.y) === r.zone && dist(at) <= HUNTER_SIGHT) {
@@ -531,7 +654,7 @@ export function WorldScreen() {
               /* private mode */
             }
           } else {
-            out.push({ id: r.id, zone: r.zone, x: at.x, y: at.y, chasing: false });
+            out.push({ id: r.id, zone: r.zone, x: at.x, y: at.y, chasing: false, scared: false });
             if (at.x === p.x && at.y === p.y && now > calm.current && r.zone <= gates) hit = r.zone;
             continue;
           }
@@ -544,14 +667,27 @@ export function WorldScreen() {
         if (dist(c.pos) > HUNTER_GIVE_UP || zoneOf(p.y) !== r.zone || now - c.since > 15_000) {
           chase.current.delete(r.id);
         }
-        out.push({ id: r.id, zone: r.zone, x: c.pos.x, y: c.pos.y, chasing: chase.current.has(r.id) });
+        out.push({ id: r.id, zone: r.zone, x: c.pos.x, y: c.pos.y, chasing: chase.current.has(r.id), scared: false });
         if (c.pos.x === p.x && c.pos.y === p.y && now > calm.current) hit = r.zone;
       }
       setHunters(out);
       if (hit !== null) void caught(hit);
     }, 100);
     return () => window.clearInterval(id);
-  }, [me, day, gym, target, raidResult, joined, caught, say]);
+  }, [me, day, gym, target, raidResult, joined, caught, zap, say]);
+
+  // When the EMP wears off, scared hunters head back to their routes and leave you be for a moment.
+  const hadEmp = useRef(false);
+  useEffect(() => {
+    if (emp) {
+      hadEmp.current = true;
+      return;
+    }
+    if (!hadEmp.current) return;
+    hadEmp.current = false;
+    chase.current.clear();
+    calm.current = Date.now() + 3000;
+  }, [emp]);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -746,6 +882,11 @@ export function WorldScreen() {
           <span title="Data shards left today" className="hud-chip shard-chip">
             ◆ {data?.shards.length ?? 0}
           </span>
+          {emp && empLeft > 0 && (
+            <span title="EMP: hunters run from you" className="hud-chip emp-chip">
+              ⚡ {empLeft}s
+            </span>
+          )}
           <EnergyPips data={data} />
         </div>
       </div>
@@ -852,13 +993,25 @@ export function WorldScreen() {
               </div>
             ),
           )}
+          {data?.emps?.map((e) =>
+            e.x < x0 || e.x > x1 || e.y < y0 || e.y > y1 ? null : (
+              <div key={`e-${e.zone}`} data-emp={e.zone} className="emp" style={{ left: e.x * T, top: e.y * T }} aria-label="EMP spike: grab it to scare the hunters">
+                <svg viewBox="0 0 40 40" aria-hidden="true">
+                  <ellipse cx="20" cy="34" rx="9" ry="3" className="shadow" />
+                  <circle cx="20" cy="18" r="11" className="emp-ring" />
+                  <path d="M22 8l-8 12h6l-2 10 8-12h-6z" className="emp-bolt" />
+                </svg>
+              </div>
+            ),
+          )}
           {hunters.map((h) =>
             h.x < x0 || h.x > x1 || h.y < y0 || h.y > y1 ? null : (
               <div
                 key={`h-${h.id}`}
-                className={`hunter${h.chasing ? ' chasing' : ''}`}
+                data-hunter={h.id}
+                className={`hunter${h.chasing ? ' chasing' : ''}${h.scared ? ' scared' : ''}`}
                 style={{ transform: `translate(${h.x * T}px, ${h.y * T}px)` }}
-                aria-label={h.chasing ? 'A Glitch Hunter is chasing you' : 'A Glitch Hunter on patrol'}
+                aria-label={h.scared ? 'A scared Glitch Hunter. Touch it to zap it.' : h.chasing ? 'A Glitch Hunter is chasing you' : 'A Glitch Hunter on patrol'}
               >
                 <svg viewBox="0 0 40 40" aria-hidden="true">
                   <ellipse cx="20" cy="35" rx="9" ry="3" className="shadow" />
@@ -893,6 +1046,8 @@ export function WorldScreen() {
             openGates={openGates}
             gyms={data?.stages ?? []}
             bases={bases}
+            emps={data?.emps ?? NO_EMPS}
+            hunters={hunters}
             dest={dest}
             onTap={(x, y) => tapTile(x, y)}
             onHide={() => toggleMap(false)}
@@ -919,7 +1074,7 @@ export function WorldScreen() {
           ))}
         </div>
       </div>
-      <p className="muted small world-tip">Tap anywhere to walk there. Walk into a gym to challenge it, or into a base to raid it. ★ bases are ones you can beat, ⚔ raided you. Shards ◆ and raids come back every day. Gold shards pay 4× but a Glitch Hunter patrols near each one: if one chases you, run.</p>
+      <p className="muted small world-tip">Tap anywhere to walk there. Walk into a gym to challenge it, or into a base to raid it. ★ bases are ones you can beat, ⚔ raided you. Shards ◆ and raids come back every day. Gold shards pay 4× but a Glitch Hunter patrols near each one: if one chases you, run. Grab the zone's ⚡ EMP spike and the hunters run from you instead: touch one to zap it for Core.</p>
       {target && !raidResult && (target.locked || target.growing) && (
         <Sheet title={target.name} onClose={() => setTarget(null)}>
           <p>

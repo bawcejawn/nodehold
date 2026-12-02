@@ -60,7 +60,7 @@ rivals.get('/rivals', async (c) => {
   const all = [{ base: live as PlayerRow, plot: -1 }, ...placed];
   const ids = all.map((a) => a.base.id);
   const marks = ids.map(() => '?').join(', ');
-  const [raids, strengths, claims] = await Promise.all([
+  const [raids, strengths, claims, zaps] = await Promise.all([
     db
       .prepare(
         `SELECT id, attacker_id, defender_id, attack, defense, winner, revenge, revenge_used, loot_core, created_at FROM raids
@@ -81,7 +81,12 @@ rivals.get('/rivals', async (c) => {
       }>(),
     Promise.all(all.map((a) => strengthOf(db, a.base))),
     db.prepare(`SELECT player_id, page FROM index_claims WHERE player_id IN (${marks})`).bind(...ids).all<{ player_id: string; page: string }>(),
+    db
+      .prepare(`SELECT player_id, COUNT(*) AS n FROM world_claims WHERE kind = 'zap' AND at >= ? AND player_id IN (${marks}) GROUP BY player_id`)
+      .bind(weekStart, ...ids)
+      .all<{ player_id: string; n: number }>(),
   ]);
+  const zapsOf = new Map(zaps.results.map((z) => [z.player_id, z.n]));
   const records: RaidRecord[] = raids.results.map((r) => ({
     attackerId: r.attacker_id,
     defenderId: r.defender_id,
@@ -106,7 +111,8 @@ rivals.get('/rivals', async (c) => {
       strength: s.power,
       attack: s.attack,
       defense: s.defense,
-      rating: signalRating(records, b.id),
+      rating: signalRating(records, b.id, zapsOf.get(b.id) ?? 0),
+      zapsThisWeek: zapsOf.get(b.id) ?? 0,
       raidedYouThisWeek: raidedYou.length,
       coreTakenThisWeek: raidedYou.filter((r) => r.winner === 'attacker').reduce((sum, r) => sum + r.loot_core, 0),
       revengeRaidId: revenge?.id ?? null,

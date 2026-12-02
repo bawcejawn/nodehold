@@ -203,3 +203,10 @@ Work top to bottom. Claude Code marks a box only after `npm run check` is green 
 - [x] O18.2 Fog of war: unseen board is dark and clears in a radius of about 4 tiles as you walk. Saved per player on this device. Tap fog to walk toward it.
 - [x] O18.3 Minimap (top left, hide/show, remembered): shows what you uncovered, gyms, bases (revenge in red), your spot and destination. Tap it to walk there.
 - [x] O18.4 Destination marker on the map while you walk a tapped path.
+
+## v2 Overhaul step 19 — Turn the tables on Glitch Hunters
+
+- [x] O19.1 EMP spikes (`empSpots` in `src/game/hunters.ts`): one per zone per day, 2 to 5 tiles from a hunter's patrol, never on a shard or stray. `POST /api/world/emp` (once per zone per day), migration `0013_world_claims.sql`.
+- [x] O19.2 For 10 seconds the hunters in that zone turn blue and run from you. Touch one to zap it: `POST /api/world/zap` pays 40 × zone × Node Core Core (fits the Vault), once per hunter per day, and only while the EMP is live (3 s grace).
+- [x] O19.3 Each zap adds 6 to your weekly Signal Rating (`signalRating(raids, id, zaps)`), so Explore skill counts on the Rivals board.
+- [x] O19.4 Explore shows EMP spikes, scared hunters and a ⚡ countdown chip. The minimap shows spikes and the hunters you can see.

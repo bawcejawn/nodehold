@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GOLD_SHARD_MULT } from '../../src/game';
+import { EMP_GRACE_MS, EMP_MS, GOLD_SHARD_MULT, hunterBounty } from '../../src/game';
 import { type LocalApi, startLocalApi } from '../support/local-api';
 
 let api: LocalApi;
@@ -45,5 +45,40 @@ describe('glitch hunters', () => {
     const b = await client.call<{ coreKept: number }>('POST', `/api/world/shards/${gold.index}/collect`);
     expect(a.body.coreKept).toBe(camp.shardCore);
     expect(b.body.coreKept).toBe(camp.shardCore * GOLD_SHARD_MULT);
+  });
+
+  it('an EMP lets you zap a hunter once for a bounty, and it counts on the weekly board', async () => {
+    const { client, id } = await guest();
+    await api.db.prepare('UPDATE players SET core = 0, node_core_lvl = 2, vault_lvl = 5 WHERE id = ?').bind(id).run();
+    const camp = (await client.call<{ emps: { zone: number }[]; zapped: string[] }>('GET', '/api/campaign')).body;
+    expect(camp.emps.map((e) => e.zone)).toContain(0);
+    expect(camp.zapped).toEqual([]);
+    // No EMP yet: no zap.
+    expect((await client.call('POST', '/api/world/zap', { hunterId: '0-0' })).status).toBe(400);
+    const e = await client.call<{ until: number }>('POST', '/api/world/emp', { zone: 0 });
+    expect(e.status).toBe(200);
+    expect((await client.call('POST', '/api/world/emp', { zone: 0 })).status).toBe(400);
+    expect((await client.call('POST', '/api/world/emp', { zone: 3 })).status).toBe(400);
+    const z = await client.call<{ coreKept: number }>('POST', '/api/world/zap', { hunterId: '0-0' });
+    expect(z.status).toBe(200);
+    expect(z.body.coreKept).toBe(hunterBounty(0, 2));
+    expect((await client.call('POST', '/api/world/zap', { hunterId: '0-0' })).status).toBe(400);
+    expect((await client.call('POST', '/api/world/zap', { hunterId: 'nope' })).status).toBe(404);
+    const after = (await client.call<{ emps: { zone: number }[]; zapped: string[] }>('GET', '/api/campaign')).body;
+    expect(after.emps.map((x) => x.zone)).not.toContain(0);
+    expect(after.zapped).toEqual(['0-0']);
+    const rivals = (await client.call<{ you: { rating: number } }>('GET', '/api/rivals')).body;
+    expect(rivals.you.rating).toBe(6);
+  });
+
+  it('a zap after the EMP wore off is refused', async () => {
+    const { client, id } = await guest();
+    await client.call('POST', '/api/world/emp', { zone: 0 });
+    await api.db
+      .prepare("UPDATE world_claims SET at = at - ? WHERE player_id = ? AND kind = 'emp'")
+      .bind(EMP_MS + EMP_GRACE_MS + 1000, id)
+      .run();
+    const z = await client.call<{ error: string }>('POST', '/api/world/zap', { hunterId: '0-0' });
+    expect(z.status).toBe(400);
   });
 });

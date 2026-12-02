@@ -129,3 +129,7 @@ Check: pass (lint, typecheck, 230 tests, raid smoke). In the practice build a hu
 ## 2026-12-02 — v2 overhaul step 18: Explore looks and controls (O18.1–O18.4)
 What changed: tile art and fog/minimap styles in `styles.css`; fog of war, `MiniMap` and the destination marker in `World.tsx`. No migration.
 Check: pass (lint, typecheck, 230 tests, raid smoke). In the practice build the fog cleared while walking, the minimap showed the uncovered area, and tapping the map walked the scout.
+
+## 2026-12-02 — v2 overhaul step 19: EMP spikes and hunter zaps (O19.1–O19.4)
+What changed: `empSpots`/`hunterBounty` in `src/game/hunters.ts`, `ZAP_SIGNAL_POINTS` in `rivals.ts`, `POST /api/world/emp` and `/api/world/zap` in `routes/campaign.ts`, zaps counted in `routes/rivals.ts`, EMP and scared hunters in `World.tsx`. Migration `0013_world_claims.sql` (apply on Cloudflare before deploy).
+Check: pass (lint, typecheck, 234 tests, raid smoke). In the practice build, grabbing the EMP turned the zone's hunter blue, touching it paid 40 Core and +6 Signal Rating.
