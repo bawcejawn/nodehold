@@ -732,3 +732,25 @@ body.shake .app { animation: shake 0.4s; }
 .small-btn { min-height: 30px; padding: 2px 12px; }
 .revenge-cta { margin-top: 8px; border-color: #ff5c6c; color: #ff9aa4; }
 .bs-core-num { font-size: 10px; font-weight: 900; fill: #06231e; }
+
+/* Rivals */
+.rivals { display: grid; gap: 10px; margin-bottom: 8px; }
+.rv-you { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rv-you > div { display: grid; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); }
+.rv-big { font-size: 1.6rem; font-weight: 800; color: var(--accent); line-height: 1.1; }
+.rv-chase { margin: 0; }
+.rv-go { font-weight: 700; color: var(--accent); font-size: 0.85rem; }
+.rv-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.rv-tabs button { min-height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: inherit; font-weight: 700; cursor: pointer; }
+.rv-tabs button.on { border-color: var(--accent); color: var(--accent); background: rgba(70, 214, 176, 0.08); }
+.rv-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.rv-list li { display: grid; grid-template-columns: 26px 1fr auto auto 48px; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); min-height: 44px; }
+.rv-list li.me { border-color: var(--accent); background: rgba(70, 214, 176, 0.08); }
+.rv-rank { font-weight: 800; color: var(--muted, #8a97a8); text-align: center; }
+.rv-name { min-width: 0; overflow-wrap: anywhere; }
+.rv-title { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; font-size: 0.72rem; font-weight: 700; color: #f2b84b; border: 1px solid #f2b84b; }
+.rv-val { font-weight: 700; font-variant-numeric: tabular-nums; }
+.rv-tag { font-size: 0.7rem; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); white-space: nowrap; }
+.rv-tag.you, .rv-tag.win { color: var(--accent); border-color: var(--accent); }
+.rv-tag.revenge { color: #ff6b6b; border-color: #ff6b6b; }
+.rv-tag.tough { color: #f2b84b; border-color: #f2b84b; }

@@ -11,7 +11,7 @@ export const SECTOR_SIZE = 32;
 export const ANTI_BULLY_GAP = 3;
 export const RAID_RATE_LIMIT_MS = 2000;
 export const UPGRADE_RATE_LIMIT_MS = 1000;
-const DAY_MS = 86_400_000;
+export const DAY_MS = 86_400_000;
 
 // ---------- shields ----------
 

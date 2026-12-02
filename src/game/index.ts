@@ -15,3 +15,4 @@ export * from './units';
 export * from './goal';
 export * from './layout';
 export * from './strength';
+export * from './rivals';

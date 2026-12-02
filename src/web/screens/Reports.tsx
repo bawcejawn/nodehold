@@ -3,6 +3,7 @@ import { api, type Report } from '../api';
 import { ago, localTime, n } from '../format';
 import { useGame } from '../game';
 import { RaidResult } from './RaidResult';
+import { Rivals } from '../rivals';
 
 export function summary(r: Report): string {
   if (r.role === 'attacker') {
@@ -45,7 +46,9 @@ export function ReportsScreen() {
   const now = serverNow();
   return (
     <>
-      <h1 className="screen-title">Reports</h1>
+      <h1 className="screen-title">Rivals</h1>
+      <Rivals />
+      <h2 className="section-title">Raid reports</h2>
       {!reports ? (
         <p className="muted">Loading…</p>
       ) : reports.length === 0 ? (
