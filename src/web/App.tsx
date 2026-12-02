@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BootSequence, RankUp, useShowBoot } from './boot';
 import { Coach } from './coach';
 import { FxLayer } from './fx';
+import { GoalBar } from './goal';
 import { ModPicker } from './mods';
 import { useGame } from './game';
 import { BaseScreen } from './screens/Base';
@@ -68,6 +69,7 @@ export function App() {
         Skip to content
       </a>
       <TopBar />
+      {!showBoot && <GoalBar />}
       <main id="main" className="screen" tabIndex={-1}>
         {screen !== 'world' && <Coach />}
         {screen === 'base' && <BaseScreen />}
