@@ -14,7 +14,15 @@ import {
   boosted,
   buildWorld,
   findPath,
+  GOLD_SHARD_MULT,
+  HUNTER_CHASE_MS,
+  HUNTER_COOLDOWN_MS,
+  HUNTER_GIVE_UP,
+  HUNTER_SIGHT,
   gymStageAt,
+  hunterRoutes,
+  patrolAt,
+  periodDay,
   stancePct,
   tileAt,
   walkable,
@@ -51,7 +59,7 @@ interface CampaignResponse {
   energyMax: number;
   nextEnergyAt: number | null;
   openGates: number;
-  shards: { index: number; x: number; y: number }[];
+  shards: { index: number; x: number; y: number; gold?: boolean }[];
   shardCore: number;
   raidCampLevel: number;
   attackPct: Record<Stance, number>;
@@ -288,6 +296,89 @@ export function WorldScreen() {
     }, STEP_MS);
     return () => window.clearInterval(id);
   }, [step, gym, target, raidResult]);
+
+  // Glitch hunters: patrol on a fixed route, chase you when you come close, and take Core if they catch you.
+  const [hunters, setHunters] = useState<{ id: string; zone: number; x: number; y: number; chasing: boolean }[]>([]);
+  const chase = useRef(new Map<string, { pos: Point; last: number; since: number }>());
+  const calm = useRef(0);
+  const day = me ? periodDay(me.periodId) : 0;
+  const caught = useCallback(
+    async (zone: number) => {
+      chase.current.clear();
+      calm.current = Date.now() + HUNTER_COOLDOWN_MS;
+      queue.current = [];
+      afterWalk.current = null;
+      held.current = null;
+      const from = centerOf(document.querySelector('.scout'));
+      fx.burst(from.x, from.y, '#ff5a6e', 26);
+      play('lose');
+      buzz(80);
+      const home = { ...world.start, dir: 'up' as Dir };
+      posRef.current = home;
+      setPos(home);
+      try {
+        const r = await api<{ lost: number }>('POST', '/world/caught', { zone });
+        say(
+          r.lost > 0
+            ? `A Glitch Hunter caught you and grabbed ${n(r.lost)} Core. You are back at the start. Keep moving: you are faster than they are.`
+            : 'A Glitch Hunter caught you and sent you back to the start. Your Core was all in the safe share.',
+        );
+        void refresh();
+      } catch {
+        say('A Glitch Hunter caught you and sent you back to the start.');
+      }
+    },
+    [refresh, say],
+  );
+  useEffect(() => {
+    if (!me) return;
+    const routes = hunterRoutes(day);
+    const id = window.setInterval(() => {
+      if (gym !== null || target !== null || raidResult !== null || joined !== null) return;
+      const now = Date.now();
+      const p = posRef.current;
+      const gates = dataRef.current?.openGates ?? 0;
+      const out: { id: string; zone: number; x: number; y: number; chasing: boolean }[] = [];
+      let hit: number | null = null;
+      for (const r of routes) {
+        let c = chase.current.get(r.id);
+        const dist = (a: Point) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y);
+        if (!c) {
+          const at = patrolAt(r, now);
+          if (now > calm.current && r.zone <= gates && zoneOf(p.y) === r.zone && dist(at) <= HUNTER_SIGHT) {
+            c = { pos: at, last: now, since: now };
+            chase.current.set(r.id, c);
+            play('zap');
+            try {
+              if (!localStorage.getItem('nodehold.hunterSeen')) {
+                localStorage.setItem('nodehold.hunterSeen', '1');
+                say('A Glitch Hunter spotted you! Run: if it catches you, it grabs some Core and sends you back to the start.');
+              }
+            } catch {
+              /* private mode */
+            }
+          } else {
+            out.push({ id: r.id, zone: r.zone, x: at.x, y: at.y, chasing: false });
+            if (at.x === p.x && at.y === p.y && now > calm.current && r.zone <= gates) hit = r.zone;
+            continue;
+          }
+        }
+        if (now - c.last >= HUNTER_CHASE_MS) {
+          const path = findPath(world, c.pos, p, gates, 80);
+          if (path && path.length > 0) c.pos = path[0] as Point;
+          c.last = now;
+        }
+        if (dist(c.pos) > HUNTER_GIVE_UP || zoneOf(p.y) !== r.zone || now - c.since > 15_000) {
+          chase.current.delete(r.id);
+        }
+        out.push({ id: r.id, zone: r.zone, x: c.pos.x, y: c.pos.y, chasing: chase.current.has(r.id) });
+        if (c.pos.x === p.x && c.pos.y === p.y && now > calm.current) hit = r.zone;
+      }
+      setHunters(out);
+      if (hit !== null) void caught(hit);
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [me, day, gym, target, raidResult, joined, caught, say]);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -544,10 +635,33 @@ export function WorldScreen() {
           )}
           {data?.shards.map((s) =>
             s.x < x0 || s.x > x1 || s.y < y0 || s.y > y1 ? null : (
-              <div key={`s-${s.index}`} data-shard={s.index} className="shard" style={{ left: s.x * T, top: s.y * T }} aria-label="Data shard">
+              <div
+                key={`s-${s.index}`}
+                data-shard={s.index}
+                className={`shard${s.gold ? ' gold' : ''}`}
+                style={{ left: s.x * T, top: s.y * T }}
+                aria-label={s.gold ? `Gold shard, ${GOLD_SHARD_MULT} times the Core` : 'Data shard'}
+              >
                 <svg viewBox="0 0 40 40" aria-hidden="true">
                   <ellipse cx="20" cy="34" rx="8" ry="3" className="shadow" />
                   <path d="M20 6l8 12-8 12-8-12z" className="shard-gem" />
+                </svg>
+              </div>
+            ),
+          )}
+          {hunters.map((h) =>
+            h.x < x0 || h.x > x1 || h.y < y0 || h.y > y1 ? null : (
+              <div
+                key={`h-${h.id}`}
+                className={`hunter${h.chasing ? ' chasing' : ''}`}
+                style={{ transform: `translate(${h.x * T}px, ${h.y * T}px)` }}
+                aria-label={h.chasing ? 'A Glitch Hunter is chasing you' : 'A Glitch Hunter on patrol'}
+              >
+                <svg viewBox="0 0 40 40" aria-hidden="true">
+                  <ellipse cx="20" cy="35" rx="9" ry="3" className="shadow" />
+                  <path d="M20 5l12 14-12 14L8 19z" className="hunter-body" />
+                  <path d="M12 19h16" className="hunter-scan" />
+                  <circle cx="20" cy="19" r="3.2" className="hunter-eye" />
                 </svg>
               </div>
             ),
@@ -583,7 +697,7 @@ export function WorldScreen() {
           ))}
         </div>
       </div>
-      <p className="muted small world-tip">Tap anywhere to walk there. Walk into a gym to challenge it, or into a base to raid it. ★ bases are ones you can beat, ⚔ raided you. Shards ◆ and raids come back every day.</p>
+      <p className="muted small world-tip">Tap anywhere to walk there. Walk into a gym to challenge it, or into a base to raid it. ★ bases are ones you can beat, ⚔ raided you. Shards ◆ and raids come back every day. Gold shards pay 4× but a Glitch Hunter patrols near each one: if one chases you, run.</p>
       {target && !raidResult && (target.locked || target.growing) && (
         <Sheet title={target.name} onClose={() => setTarget(null)}>
           <p>
