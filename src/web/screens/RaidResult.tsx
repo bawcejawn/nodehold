@@ -1,4 +1,8 @@
+import { useEffect, useState } from "react";
 import { BaseScene } from "../basescene";
+import { BattlePlayback, Stars } from "../battle";
+import type { RaidBattle } from "../raid";
+import { api } from "../api";
 import { useGame } from "../game";
 import type { Report, RaidResponse } from "../api";
 import { BattleScene } from "../art";
@@ -12,13 +16,29 @@ export function RaidResult({
   onClose,
   closeLabel = "Close",
   refunded = false,
+  battle: given,
 }: {
   report: R;
   onClose: () => void;
   closeLabel?: string;
   refunded?: boolean;
+  battle?: RaidBattle;
 }) {
   const { me } = useGame();
+  const planned = report.stars !== undefined;
+  const [battle, setBattle] = useState<RaidBattle>(given ?? null);
+  const [done, setDone] = useState(!planned);
+  const [skip, setSkip] = useState(false);
+  useEffect(() => {
+    if (!planned || given) return;
+    let live = true;
+    api<{ battle: RaidBattle }>("GET", `/raids/${report.raidId}/battle`)
+      .then((r) => live && (r.battle ? setBattle(r.battle) : setDone(true)))
+      .catch(() => live && setDone(true));
+    return () => {
+      live = false;
+    };
+  }, [planned, given, report.raidId]);
   const mine = report.role === "attacker";
   const won =
     (mine && report.winner === "attacker") ||
@@ -31,8 +51,10 @@ export function RaidResult({
       ? "You defended"
       : "You were raided";
   return (
-    <Sheet title={title} onClose={onClose}>
-      {!mine && me ? (
+    <Sheet title={done ? title : mine ? `Attacking ${report.opponentName}` : `${report.opponentName} attacks!`} onClose={onClose}>
+      {planned && battle ? (
+        <BattlePlayback setup={battle.setup} drops={battle.drops} skipNow={skip} onEnd={() => setDone(true)} />
+      ) : planned ? null : !mine && me ? (
         <BaseScene
           levels={me.player.levels}
           layout={me.layout}
@@ -56,13 +78,19 @@ export function RaidResult({
           viewerAttacked={mine}
         />
       )}
+      {planned && done && (
+        <p className="bt-final">
+          <Stars n={report.stars ?? 0} /> <strong>{report.destruction ?? 0}% destroyed</strong>
+        </p>
+      )}
+      {done && (<>
       <p>
         {mine
           ? `You raided ${report.opponentName}`
-          : `${report.opponentName} raided you`}{" "}
-        with {STANCE_NAMES[report.stance]}
-        {report.revenge ? " (Revenge)" : ""}. Attack {n(report.attack)} vs
-        defense {n(report.defense)}.
+          : `${report.opponentName} raided you`}
+        {planned ? null : ` with ${STANCE_NAMES[report.stance]}`}
+        {report.revenge ? " (Revenge)" : ""}.
+        {planned ? "" : ` Attack ${n(report.attack)} vs defense ${n(report.defense)}.`}
       </p>
       {report.winner === "attacker" ? (
         <ul className="result-list">
@@ -99,8 +127,9 @@ export function RaidResult({
           <li>No new shield.</li>
         </ul>
       )}
-      <button type="button" className="btn primary wide" onClick={onClose}>
-        {closeLabel}
+      </>)}
+      <button type="button" className="btn primary wide" onClick={done ? onClose : () => setSkip(true)}>
+        {done ? closeLabel : "Skip to result"}
       </button>
     </Sheet>
   );

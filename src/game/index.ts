@@ -23,3 +23,4 @@ export * from './events';
 export * from './unlocks';
 export * from './rivalraids';
 export * from './hunters';
+export * from './battle';

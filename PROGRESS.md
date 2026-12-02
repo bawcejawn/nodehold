@@ -153,3 +153,7 @@ Check: pass (lint, typecheck, 240 tests, raid smoke). Practice-build screenshots
 ## 2026-12-02 — v2 overhaul step 24: Hard Fork (O24.1–O24.3)
 What changed: `src/game/fork.ts`, `POST /api/fork` in `routes/base.ts`, fork bonus in `boostsFor` and `combinePower`, `fork` in `/api/me`, `forkBadge` on Rivals nodes, `src/web/fork.tsx` card and confirm sheet. Upgrade route now skips milestones already paid. Migration `0016_hard_fork.sql`.
 Check: pass (lint, typecheck, 246 tests, raid smoke). Practice build: forked at Node Core 8, buildings reset, badge shows.
+
+## 2026-12-02 — v2 overhaul step 25: planned attacks with stars (O25.1–O25.3)
+Carl asked for Clash-style features. Raids are now planned battles on the real base. Old stance-only raids still work for computer crews and old clients. Migration `0017_battles.sql`.
+Check: pass (lint, typecheck, 255 tests, raid smoke). Practice build: planned an attack, watched it, got 2 and 3 stars.

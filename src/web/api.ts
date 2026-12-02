@@ -230,6 +230,8 @@ export interface Report {
   defenseRewardCore: number;
   defenderShieldEndsAt: number | null;
   revengeUntil: number | null;
+  stars?: number;
+  destruction?: number;
 }
 
 export interface RaidResponse {

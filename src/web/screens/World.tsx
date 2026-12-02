@@ -39,7 +39,7 @@ import { useGame } from '../game';
 import { EventBanner } from '../events';
 import { takeGoalTarget } from '../goal';
 import { buzz, play } from '../sfx';
-import { RaidConfirm } from '../raid';
+import { RaidConfirm, type RaidBattle } from '../raid';
 import { RaidResult } from './RaidResult';
 
 interface GymView {
@@ -305,7 +305,7 @@ export function WorldScreen() {
   const [joined, setJoined] = useState<{ kind: UnitKind; name: string; isNew: boolean; prime?: boolean } | null>(null);
   const [bases, setBases] = useState<WorldBase[]>([]);
   const [target, setTarget] = useState<WorldBase | null>(null);
-  const [raidResult, setRaidResult] = useState<{ report: RaidResponse['report']; refunded: boolean } | null>(null);
+  const [raidResult, setRaidResult] = useState<{ report: RaidResponse['report']; refunded: boolean; battle?: RaidBattle } | null>(null);
   const basesRef = useRef(bases);
   basesRef.current = bases;
   const [view, setView] = useState({ w: 360, h: 440 });
@@ -1093,8 +1093,8 @@ export function WorldScreen() {
           target={target}
           raidsLeft={me.player.raidsLeft}
           onClose={() => setTarget(null)}
-          onDone={async (report, refunded) => {
-            setRaidResult({ report, refunded });
+          onDone={async (report, refunded, battle) => {
+            setRaidResult({ report, refunded, battle });
             window.dispatchEvent(new Event('nodehold:world'));
             await Promise.all([load(), refresh()]).catch(() => undefined);
           }}
@@ -1104,6 +1104,7 @@ export function WorldScreen() {
         <RaidResult
           report={raidResult.report}
           refunded={raidResult.refunded}
+          battle={raidResult.battle}
           closeLabel="Keep exploring"
           onClose={() => {
             setRaidResult(null);
