@@ -101,3 +101,7 @@ Check: pass (lint, typecheck, tests, raid smoke). In the practice build: the bas
 ## 2026-12-02 — v2 overhaul step 11: rivals (O11.1–O11.3)
 What changed: `src/game/rivals.ts`, `src/worker/routes/rivals.ts`, `src/web/rivals.tsx`, Reports screen and nav label, `queueWalk` in `goal.tsx`. No migration (rating is computed from this week's raids).
 Check: pass (lint, typecheck, tests, raid smoke). In the practice build the Rivals tab ranked you #4 of 4 nearby, and "Next rival" walked to Quiet Validator in Explore and opened the raid sheet.
+
+## 2026-12-02 — v2 overhaul step 12: Node Index (O12.1–O12.4)
+What changed: `src/game/collection.ts`, `src/worker/routes/collection.ts`, prime flag on strays in `routes/campaign.ts`, badge on `/api/rivals`, `src/web/nodeindex.tsx`, Prime look in `UnitArt` and Explore. Migration `0010_node_index.sql` (needs applying on Cloudflare before deploy).
+Check: pass (lint, typecheck, 207 tests, raid smoke). In the practice build the Index showed 2 of 16 found and "Today: a Prime Arc Sentry waits in zone 2".

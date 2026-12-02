@@ -264,6 +264,7 @@ export interface RivalNode {
   name: string;
   isYou: boolean;
   house: boolean;
+  badge: string | null;
   strength: number;
   attack: number;
   defense: number;
@@ -282,4 +283,23 @@ export interface RivalsResponse {
   you: { strengthRank: number; weekRank: number; rating: number; strength: number };
   byStrength: RivalNode[];
   ladder: (RivalNode & { weekRank: number; title: string | null })[];
+}
+
+export interface IndexResponse {
+  pages: {
+    id: 'raiders' | 'defenders' | 'prime';
+    name: string;
+    prime: boolean;
+    core: number;
+    title: string;
+    claimed: boolean;
+    found: number;
+    total: number;
+    full: boolean;
+    entries: { kind: UnitKind; name: string; role: 'raider' | 'defender'; found: boolean }[];
+  }[];
+  found: number;
+  total: number;
+  titles: string[];
+  nextPrime: { inDays: number; kind: UnitKind; name: string; zone: number } | null;
 }

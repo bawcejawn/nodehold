@@ -55,7 +55,7 @@ interface CampaignResponse {
   raidCampLevel: number;
   attackPct: Record<Stance, number>;
   salvagePct: number;
-  strays: { index: number; x: number; y: number; kind: UnitKind }[];
+  strays: { index: number; x: number; y: number; kind: UnitKind; prime?: boolean }[];
 }
 
 interface AttackResponse {
@@ -126,7 +126,7 @@ export function WorldScreen() {
   const [pos, setPos] = useState(() => loadPos(playerId));
   const [walking, setWalking] = useState(false);
   const [gym, setGym] = useState<number | null>(null);
-  const [joined, setJoined] = useState<{ kind: UnitKind; name: string; isNew: boolean } | null>(null);
+  const [joined, setJoined] = useState<{ kind: UnitKind; name: string; isNew: boolean; prime?: boolean } | null>(null);
   const [bases, setBases] = useState<WorldBase[]>([]);
   const [target, setTarget] = useState<WorldBase | null>(null);
   const [raidResult, setRaidResult] = useState<{ report: RaidResponse['report']; refunded: boolean } | null>(null);
@@ -203,7 +203,7 @@ export function WorldScreen() {
       collecting.current.add(100 + index);
       const from = centerOf(document.querySelector(`[data-stray="${index}"]`));
       try {
-        const r = await api<{ kind: UnitKind; name: string; isNew: boolean }>('POST', `/world/strays/${index}/recruit`);
+        const r = await api<{ kind: UnitKind; name: string; isNew: boolean; prime?: boolean }>('POST', `/world/strays/${index}/recruit`);
         play('rank');
         buzz(40);
         fx.burst(from.x, from.y, '#ffd479', 18);
@@ -529,8 +529,14 @@ export function WorldScreen() {
           })}
           {data?.strays.map((s) =>
             s.x < x0 || s.x > x1 || s.y < y0 || s.y > y1 ? null : (
-              <div key={`u-${s.index}`} data-stray={s.index} className="stray" style={{ left: s.x * T, top: s.y * T }} aria-label={`A stray ${UNITS[s.kind].name}`}>
-                <UnitArt kind={s.kind} />
+              <div
+                key={`u-${s.index}`}
+                data-stray={s.index}
+                className={`stray${s.prime ? ' prime' : ''}`}
+                style={{ left: s.x * T, top: s.y * T }}
+                aria-label={`A stray ${s.prime ? 'Prime ' : ''}${UNITS[s.kind].name}`}
+              >
+                <UnitArt kind={s.kind} prime={s.prime} />
               </div>
             ),
           )}
@@ -612,11 +618,15 @@ export function WorldScreen() {
         />
       )}
       {joined && (
-        <Sheet title={joined.isNew ? 'A new unit joined you!' : 'Another one joined!'} onClose={() => setJoined(null)}>
+        <Sheet title={joined.prime ? 'A Prime unit joined you!' : joined.isNew ? 'A new unit joined you!' : 'Another one joined!'} onClose={() => setJoined(null)}>
           <div className="joined">
-            <UnitArt kind={joined.kind} big />
+            <UnitArt kind={joined.kind} big prime={joined.prime} />
             <div>
-              <strong>{joined.name}</strong>
+              <strong>
+                {joined.prime ? 'Prime ' : ''}
+                {joined.name}
+              </strong>
+              {joined.prime && <p className="prime-note">Its Prime form is now in your Node Index. Prime strays only show up on some days.</p>}
               <p>{UNITS[joined.kind].text}</p>
               <p className="muted small">
                 {joined.isNew ? 'It is in your squad if a slot was free. See it on your Base.' : 'It counts as a copy. Copies and Core level a unit up on your Base.'}

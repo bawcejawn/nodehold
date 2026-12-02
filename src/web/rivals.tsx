@@ -103,6 +103,7 @@ export function Rivals() {
             <span className="rv-name">
               {x.name}
               {x.title && <span className="rv-title">{x.title}</span>}
+              {x.badge && <span className="rv-badge">{x.badge}</span>}
               {x.raidedYouThisWeek > 0 && !x.isYou && <span className="muted small"> · raided you {x.raidedYouThisWeek}×</span>}
             </span>
             <span className="rv-val">{tab === 'strength' ? n(x.strength) : n(x.rating ?? 0)}</span>

@@ -6,6 +6,7 @@ import { UnitArt } from './art';
 import { n } from './format';
 import { centerOf, fx } from './fx';
 import { useGame } from './game';
+import { NodeIndexButton } from './nodeindex';
 import { buzz, play } from './sfx';
 
 export function Squad() {
@@ -91,6 +92,7 @@ export function Squad() {
           ))}
         </div>
       )}
+      <NodeIndexButton />
       <p className="muted small">Only units in your squad add power. Find the same unit again to collect copies for leveling up.</p>
     </section>
   );

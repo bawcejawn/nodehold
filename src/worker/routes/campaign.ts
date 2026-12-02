@@ -28,6 +28,7 @@ import {
   WARDEN_DROPS,
   strayKind,
   straySpots,
+  primeStray,
 } from '../../game';
 import { ApiError, checkRevision, loadLive, readJson } from '../common';
 import { grantUnitStatement, loadPower, loadUnits } from '../power';
@@ -76,7 +77,7 @@ campaign.get('/campaign', async (c) => {
     .filter((s) => !taken.has(s.index));
   const day = periodDay(live.period_id);
   const strays = straySpots(day)
-    .map((p, index) => ({ index, x: p.x, y: p.y, kind: strayKind(day, index) }))
+    .map((p, index) => ({ index, x: p.x, y: p.y, kind: strayKind(day, index), prime: primeStray(day) === index }))
     .filter((s) => !straysTaken.has(s.index));
   const stages = [];
   for (let s = 1; s <= CAMPAIGN_STAGES; s++) {
@@ -225,15 +226,17 @@ campaign.post('/world/strays/:index/recruit', async (c) => {
   const [stars, units] = await Promise.all([loadStars(db, live.id), loadUnits(db, live.id)]);
   if (zoneOf(spot.y) > openGateCount(stars)) throw new ApiError(400, 'locked', 'That zone is still behind a gate.');
   const kind = strayKind(day, index);
+  const prime = primeStray(day) === index;
   try {
     await db.batch([
       db.prepare('INSERT INTO stray_pickups (player_id, period_id, idx) VALUES (?, ?, ?)').bind(live.id, live.period_id, index),
       grantUnitStatement(db, live.id, kind, units),
+      ...(prime ? [db.prepare('INSERT OR IGNORE INTO unit_primes (player_id, kind, at) VALUES (?, ?, ?)').bind(live.id, kind, c.var.now)] : []),
     ]);
   } catch (err) {
     if (String(err).includes('UNIQUE')) throw new ApiError(400, 'taken', 'That unit already joined you today.');
     throw err;
   }
   const had = units.find((u) => u.kind === kind);
-  return c.json({ ok: true, kind, name: UNITS[kind].name, isNew: !had });
+  return c.json({ ok: true, kind, name: UNITS[kind].name, isNew: !had, prime });
 });
