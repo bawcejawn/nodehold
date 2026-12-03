@@ -133,10 +133,7 @@ export interface MeResponse {
     boostBp: { producerBp: number; beaconBp: number; totalBp: number };
     vault: { capacity: number; protectPct: number };
     levels: Record<BuildingType, number>;
-    raidRange: number;
     raidsLeft: number;
-    scoutMovesLeft: number;
-    scout: { x: number; y: number };
     shieldEndsAt: number | null;
     newbieShieldEndsAt: number | null;
     raidShieldEndsAt: number | null;

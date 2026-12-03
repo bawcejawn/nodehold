@@ -17,7 +17,6 @@ import {
   checkUpgrade,
   effectLine,
   generatorCorePerHour,
-  scoutRange,
   vaultCapacity,
   vaultProtectPct,
   type ModPick,
@@ -49,7 +48,7 @@ import {
   nextRivalRaidAt,
   TROOP_KINDS,
 } from '../game';
-import { activeShieldEndsAt, type ScoutRow, resetInfo, scoutMovesLeft } from './common';
+import { activeShieldEndsAt, resetInfo } from './common';
 import type { Env } from './env';
 import { readFlags, seasonId } from './flags';
 import { type BoostInfo, type PlayerRow, boostsFor, raidsLeft } from './player';
@@ -74,7 +73,7 @@ export function levelOf(p: PlayerRow, type: BuildingType): number {
 }
 
 /** Everything the top bar and Base screen need. Exact Core is only ever shown to its owner. */
-export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env, now: number, unread: number, extras: MeExtras) {
+export function meView(p: PlayerRow, boost: BoostInfo, env: Env, now: number, unread: number, extras: MeExtras) {
   const boosts = boostsFor(p, boost);
   const { resetAt, periodId } = resetInfo(now);
   return {
@@ -146,10 +145,7 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
       boostBp: boosts,
       vault: { capacity: vaultCapacity(p.vault_lvl), protectPct: protectWithMods(vaultProtectPct(p.vault_lvl), combinePower(modBonuses(extras.mods), extras.units, forkAttackPct(p.forks ?? 0)).protectPct) },
       levels: Object.fromEntries(BUILDING_TYPES.map((t) => [t, levelOf(p, t)])) as Record<BuildingType, number>,
-      raidRange: scoutRange(p.raid_camp_lvl),
       raidsLeft: raidsLeft(p),
-      scoutMovesLeft: scoutMovesLeft(scout),
-      scout: { x: scout.x, y: scout.y },
       shieldEndsAt: activeShieldEndsAt(p, now),
       newbieShieldEndsAt: p.newbie_shield_ends_at > now ? p.newbie_shield_ends_at : null,
       raidShieldEndsAt: p.shield_ends_at > now ? p.shield_ends_at : null,

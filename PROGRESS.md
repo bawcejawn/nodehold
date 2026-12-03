@@ -209,3 +209,7 @@ Check: pass (292 tests, raid smoke).
 ## 2026-12-03 — second chance on a lost raid (O38)
 POST /raids returns secondChance; raids_used is not bumped for the first loss of the day (after the rookie retry). Smoke example B now checks the kept attempt. No migration.
 Check: pass (292 tests, raid smoke).
+
+## 2026-12-03 — leftover stance and scouting code (O39)
+Deleted GET /map, POST /scout/move, loadScout/scoutMovesLeft, PowerPreview. resolveRaid still builds the raid outcome object inside POST /raids (the battle overrides winner and loot); a later refactor can replace it. No migration.
+Check: pass (290 tests, raid smoke).

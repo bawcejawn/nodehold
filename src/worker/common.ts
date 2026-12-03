@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { SCOUT_MOVES_PER_PERIOD, earnedSkins, nextResetAt, periodId } from '../game';
+import { earnedSkins, nextResetAt, periodId } from '../game';
 import type { AppEnv } from './env';
 import { seasonId } from './flags';
 import { finishBuilds } from './builds';
@@ -50,27 +50,6 @@ export function checkRevision(body: Record<string, unknown>, row: PlayerRow, req
   if (rev !== row.revision) {
     throw new ApiError(409, 'stale', 'Your base just changed (a build finished or a raid landed). Please try again.');
   }
-}
-
-export interface ScoutRow {
-  player_id: string;
-  sector_id: number;
-  x: number;
-  y: number;
-  moves_used: number;
-  period_id: string;
-}
-
-export async function loadScout(db: D1Database, p: PlayerRow, now: number): Promise<ScoutRow> {
-  const row = await db.prepare('SELECT * FROM scouts WHERE player_id = ?').bind(p.id).first<ScoutRow>();
-  const pid = periodId(now);
-  const scout: ScoutRow = row ?? { player_id: p.id, sector_id: p.sector_id, x: p.x, y: p.y, moves_used: 0, period_id: pid };
-  if (scout.period_id !== pid) return { ...scout, moves_used: 0, period_id: pid };
-  return scout;
-}
-
-export function scoutMovesLeft(s: ScoutRow): number {
-  return Math.max(0, SCOUT_MOVES_PER_PERIOD - s.moves_used);
 }
 
 /** INSERT OR IGNORE statements for any free skins this player has now earned. */

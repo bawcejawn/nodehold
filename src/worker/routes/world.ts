@@ -1,31 +1,17 @@
 import { Hono } from 'hono';
 import {
-  INTEL_MS,
   RAID_RATE_LIMIT_MS,
   RAID_SHIELD_MS,
   REVENGE_WINDOW_MS,
-  attackPower,
-  coreBand,
-  defenseMix,
-  defensePower,
   fitIntoVault,
   isBullying,
   isCounterStance,
   isRookie,
   outpostLootFloor,
   OUTPOST_SHIELD_MS,
-  CACHE_REWARD_PULSE,
-  cacheRewardCore,
-  isDirection,
   isShielded,
-  isStance,
-  manhattan,
   resolveRaid,
-  scoutRange,
   shieldAfterAttacking,
-  stancePct,
-  step,
-  strengthHint,
   vaultCapacity,
   vaultProtectPct,
   boosted,
@@ -51,11 +37,11 @@ import {
   simulate,
 } from '../../game';
 import { parseBoosts, parseDrops, parseEndAt } from '../battleinput';
-import { ApiError, type ScoutRow, loadLive, loadScout, readJson, scoutMovesLeft, unlockStatements } from '../common';
+import { ApiError, loadLive, readJson, unlockStatements } from '../common';
 import { randomId } from '../crypto';
 import { findWanted } from '../wanted';
 import type { AppEnv } from '../env';
-import { seasonId, sponsorNames } from '../flags';
+import { seasonId } from '../flags';
 import {
   type PlayerRow,
   StaleRevisionError,
@@ -66,228 +52,14 @@ import {
   runGuardedBatch,
   updatePlayerStatement,
 } from '../player';
-import { LANDMARK_TILES } from '../world';
-
-const LANDMARK_KEYS: ReadonlySet<string> = new Set(LANDMARK_TILES.map((l) => `${l.x},${l.y}`));
-import { bumpStatement, remainingCaches } from '../daily';
-import { loadDefenseFor, loadLayout, loadLayoutPct, loadPower } from '../power';
+import { bumpStatement } from '../daily';
+import { loadLayout, loadLayoutPct, loadPower } from '../power';
 import { placedFor } from './bases';
 import { loadArmy, saveArmyStatement } from '../army';
 import { finishBuilds } from '../builds';
 import { loadStars } from './campaign';
 
 export const world = new Hono<AppEnv>();
-
-interface IntelRow {
-  target_id: string;
-  walls_lvl: number;
-  turrets_lvl: number;
-  node_core_lvl: number;
-  shielded: number;
-  core_band: string;
-  expires_at: number;
-}
-
-type MapBaseRow = Pick<
-  PlayerRow,
-  'id' | 'display_name' | 'x' | 'y' | 'node_core_lvl' | 'shield_ends_at' | 'newbie_shield_ends_at' | 'is_bot' | 'equipped_skin'
->;
-
-/** GET /api/map: the bases in your sector, your scout, and what you have scouted. Never writes. */
-world.get('/map', async (c) => {
-  const { live } = await loadLive(c);
-  const db = c.env.DB;
-  const now = c.var.now;
-  const scout = await loadScout(db, live, now);
-  const sectorId = live.sector_id;
-  const [bases, intel, revenge] = await Promise.all([
-    db
-      .prepare(
-        'SELECT id, display_name, x, y, node_core_lvl, shield_ends_at, newbie_shield_ends_at, is_bot, equipped_skin FROM players WHERE sector_id = ?',
-      )
-      .bind(sectorId)
-      .all<MapBaseRow>(),
-    db.prepare('SELECT * FROM scouts_intel WHERE player_id = ? AND expires_at > ?').bind(live.id, now).all<IntelRow>(),
-    db
-      .prepare(
-        "SELECT id, attacker_id FROM raids WHERE defender_id = ? AND winner = 'attacker' AND revenge_used = 0 AND created_at > ?",
-      )
-      .bind(live.id, now - REVENGE_WINDOW_MS)
-      .all<{ id: string; attacker_id: string }>(),
-  ]);
-  const intelBy = new Map(intel.results.map((i) => [i.target_id, i]));
-  const revengeBy = new Map(revenge.results.map((r) => [r.attacker_id, r.id]));
-  const range = scoutRange(live.raid_camp_lvl);
-  const sponsors = sponsorNames(c.env);
-  const caches = await remainingCaches(db, live, scout.period_id, LANDMARK_KEYS);
-  const intelIds = [...intelBy.keys()];
-  const botIds = new Set(bases.results.filter((b) => b.is_bot === 1).map((b) => b.id));
-  const [defBy, myPower] = await Promise.all([
-    loadDefenseFor(
-      db,
-      intelIds.map((id) => {
-        const i = intelBy.get(id)!;
-        return { id, walls: i.walls_lvl, turrets: i.turrets_lvl, isBot: botIds.has(id) };
-      }),
-    ),
-    loadPower(db, live.id),
-  ]);
-
-  return c.json({
-    sectorId,
-    size: 32,
-    you: { id: live.id, home: { x: live.x, y: live.y } },
-    scout: { x: scout.x, y: scout.y, movesLeft: scoutMovesLeft(scout) },
-    range,
-    raidsLeft: raidsLeft(live),
-    caches,
-    cacheRewardCore: cacheRewardCore(live.node_core_lvl),
-    landmarks: sponsors.map((name, i) => ({ name, ...(LANDMARK_TILES[i] as { x: number; y: number }) })),
-    bases: bases.results.map((b) => {
-      const i = intelBy.get(b.id);
-      const isYou = b.id === live.id;
-      return {
-        id: b.id,
-        name: b.display_name,
-        x: b.x,
-        y: b.y,
-        isYou,
-        house: b.is_bot === 1,
-        skin: b.equipped_skin,
-        shielded: isShielded({ newbieShieldEndsAt: b.newbie_shield_ends_at, shieldEndsAt: b.shield_ends_at }, now),
-        shieldEndsAt: Math.max(b.shield_ends_at, b.newbie_shield_ends_at) > now ? Math.max(b.shield_ends_at, b.newbie_shield_ends_at) : null,
-        inRange: !isYou && manhattan(scout.x, scout.y, b.x, b.y) <= range,
-        revengeRaidId: revengeBy.get(b.id) ?? null,
-        intel: i
-          ? {
-              walls: i.walls_lvl,
-              turrets: i.turrets_lvl,
-              nodeCore: i.node_core_lvl,
-              mix: defenseMix(i.walls_lvl, i.turrets_lvl),
-              defenseBonusPct: defBy.get(b.id)?.pct ?? 0,
-              layoutPct: defBy.get(b.id)?.layout ?? { strike: 0, siege: 0, swarm: 0 },
-              stockpile: i.core_band,
-              shielded: i.shielded === 1,
-              expiresAt: i.expires_at,
-              hint: (['strike', 'siege', 'swarm'] as const).map((s) => ({
-                stance: s,
-                strength: strengthHint(
-                  boosted(attackPower(live.raid_camp_lvl, stancePct(s, defenseMix(i.walls_lvl, i.turrets_lvl), false)), myPower.attackPct[s]),
-                  boosted(defensePower(i.walls_lvl, i.turrets_lvl), (defBy.get(b.id)?.pct ?? 0) + (defBy.get(b.id)?.layout[s] ?? 0)),
-                ),
-              })),
-            }
-          : null,
-      };
-    }),
-  });
-});
-
-/** POST /api/scout/move { dir }: one step; scouts any base on or beside the new tile. */
-world.post('/scout/move', async (c) => {
-  const body = await readJson(c);
-  if (!isDirection(body.dir)) throw new ApiError(400, 'bad_direction', 'Move north, south, east or west.');
-  const { row, live } = await loadLive(c);
-  const db = c.env.DB;
-  const now = c.var.now;
-  const scout = await loadScout(db, live, now);
-  if (scoutMovesLeft(scout) <= 0) {
-    throw new ApiError(400, 'no_moves', 'Your scout is out of moves until the daily reset (midnight UTC).');
-  }
-  const next = step(scout.x, scout.y, body.dir);
-  if (!next) throw new ApiError(400, 'edge', 'That is the edge of the sector.');
-
-  const nearby = await db
-    .prepare(
-      'SELECT * FROM players WHERE sector_id = ? AND id != ? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?',
-    )
-    .bind(scout.sector_id, live.id, next.x - 1, next.x + 1, next.y - 1, next.y + 1)
-    .all<PlayerRow>();
-  const seen = nearby.results.filter((b) => manhattan(next.x, next.y, b.x, b.y) <= 1);
-  let fresh = 0;
-  if (seen.length > 0) {
-    const known = await db
-      .prepare(`SELECT target_id FROM scouts_intel WHERE player_id = ? AND expires_at > ? AND target_id IN (${seen.map(() => '?').join(', ')})`)
-      .bind(live.id, now, ...seen.map((b) => b.id))
-      .all<{ target_id: string }>();
-    const knownIds = new Set(known.results.map((k) => k.target_id));
-    fresh = seen.filter((b) => !knownIds.has(b.id)).length;
-  }
-
-  const moved: ScoutRow = { ...scout, x: next.x, y: next.y, moves_used: scout.moves_used + 1 };
-  const statements: D1PreparedStatement[] = [
-    db
-      .prepare(
-        `INSERT INTO scouts (player_id, sector_id, x, y, moves_used, period_id) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(player_id) DO UPDATE SET x = excluded.x, y = excluded.y, moves_used = excluded.moves_used, period_id = excluded.period_id`,
-      )
-      .bind(live.id, moved.sector_id, moved.x, moved.y, moved.moves_used, moved.period_id),
-    db.prepare('UPDATE players SET scouts_used = ? WHERE id = ?').bind(moved.moves_used, live.id),
-  ];
-  const bump = bumpStatement(db, live.id, moved.period_id, { moves: 1, scouted: fresh });
-  if (bump) statements.push(bump);
-
-  // A signal cache on the new tile (only in your home sector).
-  let cache: { core: number; coreKept: number; pulse: number } | null = null;
-  if (moved.sector_id === live.sector_id) {
-    const open = await remainingCaches(db, live, moved.period_id, LANDMARK_KEYS);
-    if (open.some((t) => t.x === next.x && t.y === next.y)) {
-      const core = cacheRewardCore(live.node_core_lvl);
-      const after = {
-        ...live,
-        core: fitIntoVault(live.core, core, vaultCapacity(live.vault_lvl)),
-        pulse: live.pulse + CACHE_REWARD_PULSE,
-        season_pulse: live.season_pulse + CACHE_REWARD_PULSE,
-        scouts_used: moved.moves_used,
-      };
-      cache = { core, coreKept: after.core - live.core, pulse: CACHE_REWARD_PULSE };
-      statements.push(
-        db
-          .prepare('INSERT INTO cache_pickups (player_id, period_id, x, y, created_at) VALUES (?, ?, ?, ?, ?)')
-          .bind(live.id, moved.period_id, next.x, next.y, now),
-        updatePlayerStatement(db, row, after),
-        guardStatement(db),
-      );
-    }
-  }
-  for (const b of seen) {
-    const t = materialize(b, { now, boost: { producerVhp: null, maxVhp: 1 }, seasonId: seasonId(c.env) });
-    statements.push(
-      db
-        .prepare(
-          `INSERT INTO scouts_intel (player_id, target_id, walls_lvl, turrets_lvl, node_core_lvl, shielded, core_band, expires_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT(player_id, target_id) DO UPDATE SET walls_lvl = excluded.walls_lvl, turrets_lvl = excluded.turrets_lvl,
-             node_core_lvl = excluded.node_core_lvl, shielded = excluded.shielded, core_band = excluded.core_band, expires_at = excluded.expires_at`,
-        )
-        .bind(
-          live.id,
-          t.id,
-          t.walls_lvl,
-          t.turrets_lvl,
-          t.node_core_lvl,
-          isShielded({ newbieShieldEndsAt: t.newbie_shield_ends_at, shieldEndsAt: t.shield_ends_at }, now) ? 1 : 0,
-          coreBand(t.core, vaultCapacity(t.vault_lvl)),
-          now + INTEL_MS,
-        ),
-    );
-  }
-  try {
-    await runGuardedBatch(db, statements);
-  } catch (err) {
-    if (err instanceof StaleRevisionError || String(err).includes('UNIQUE')) {
-      throw new ApiError(409, 'stale', 'Your base just changed. Please try that move again.');
-    }
-    throw err;
-  }
-  return c.json({
-    ok: true,
-    scout: { x: moved.x, y: moved.y, movesLeft: scoutMovesLeft(moved) },
-    scouted: seen.map((b) => b.id),
-    newlyScouted: fresh,
-    cache,
-  });
-});
 
 export interface ReportBody {
   role: 'attacker' | 'defender';
@@ -336,7 +108,7 @@ async function replayRaid(db: D1Database, key: string, attackerId: string) {
 }
 
 /**
- * POST /api/raids { defenderId, stance, revengeRaidId?, idempotencyKey }.
+ * POST /api/raids { defenderId, drops, boosts?, endAt?, revengeRaidId?, idempotencyKey }.
  * The ONLY place combat is resolved. The client never sends a winner, loot, or power.
  */
 world.post('/raids', async (c) => {
@@ -350,7 +122,6 @@ world.post('/raids', async (c) => {
   const stance = mainKind(drops);
   const revengeRaidId = typeof body.revengeRaidId === 'string' ? body.revengeRaidId : null;
   if (typeof defenderId !== 'string' || defenderId === '') throw new ApiError(400, 'bad_target', 'Pick a base to raid.');
-  if (!isStance(stance)) throw new ApiError(400, 'bad_stance', 'Pick Strike, Siege or Swarm.');
   if (typeof idempotencyKey !== 'string' || idempotencyKey.length < 8 || idempotencyKey.length > 100) {
     throw new ApiError(400, 'bad_key', 'Missing raid key. Please refresh.');
   }

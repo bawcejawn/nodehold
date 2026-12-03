@@ -24,7 +24,6 @@ interface Me {
     pulse: number;
     revision: number;
     raidsLeft: number;
-    scoutMovesLeft: number;
     levels: Record<string, number>;
     newbieShieldEndsAt: number | null;
     sectorId: number;
@@ -80,7 +79,6 @@ describe('new player (section 2.1)', () => {
     expect(Object.values(me.player.levels)).toEqual([1, 1, 1, 1, 1, 1, 1]);
     expect(Object.keys(me.player.levels)).toHaveLength(7);
     expect(me.player.raidsLeft).toBe(3);
-    expect(me.player.scoutMovesLeft).toBe(8);
     const left = (me.player.newbieShieldEndsAt ?? 0) - Date.now();
     expect(left).toBeGreaterThan(23.9 * 3600_000);
     expect(left).toBeLessThanOrEqual(24 * 3600_000);
@@ -172,7 +170,7 @@ describe('economy', () => {
   it('daily hook returns the documented JSON', async () => {
     const { client } = await guest();
     const res = await client.call<Record<string, unknown>>('GET', '/api/me/daily-hook');
-    expect(Object.keys(res.body).sort()).toEqual(['coreWaiting', 'raidsLeft', 'resetAt', 'scoutMovesLeft', 'shieldEndsAt', 'streak']);
+    expect(Object.keys(res.body).sort()).toEqual(['coreWaiting', 'raidsLeft', 'resetAt', 'shieldEndsAt', 'streak']);
     expect(res.body.raidsLeft).toBe(3);
   });
 });
@@ -238,7 +236,7 @@ describe('map and raid rules', () => {
     expect(res.body.error).toBe('out_of_range');
   });
 
-  it('3 attempts per reset, then refused; the reset refills raids and scout moves', async () => {
+  it('3 attempts per reset, then refused; the reset refills raids', async () => {
     const { a, sector } = await pair();
     const targets: string[] = [];
     for (let i = 0; i < 4; i++) {
@@ -271,7 +269,6 @@ describe('map and raid rules', () => {
     ]);
     const me = (await a.client.call<Me>('GET', '/api/me')).body;
     expect(me.player.raidsLeft).toBe(3);
-    expect(me.player.scoutMovesLeft).toBe(8);
   });
 
   it('rate limit: one raid request per 2 seconds', async () => {
@@ -281,21 +278,6 @@ describe('map and raid rules', () => {
     expect((await a.client.call('POST', '/api/raids', { defenderId: d.id, stance: 'swarm', idempotencyKey: key() })).status).toBe(200);
     const second = await a.client.call('POST', '/api/raids', { defenderId: d2.id, stance: 'swarm', idempotencyKey: key() });
     expect(second.status).toBe(429);
-  });
-
-  it('scout moves one tile, reveals the neighbor mix, and the map hides exact Core', async () => {
-    const { a, d } = await pair({ walls_lvl: 3, turrets_lvl: 1 });
-    await api.db.prepare('UPDATE players SET y = 12 WHERE id = ?').bind(d.id).run();
-    const mv = await a.client.call<{ scout: { x: number; y: number; movesLeft: number }; scouted: string[] }>('POST', '/api/scout/move', { dir: 's' });
-    expect(mv.body.scout).toEqual({ x: 10, y: 11, movesLeft: 7 });
-    expect(mv.body.scouted).toContain(d.id);
-    const map = await a.client.call<{ bases: { id: string; intel: { mix: string; stockpile: string } | null; core?: number }[] }>('GET', '/api/map');
-    const seen = map.body.bases.find((b) => b.id === d.id)!;
-    expect(seen.intel?.mix).toBe('walls_heavy');
-    expect(['light', 'fair', 'heavy']).toContain(seen.intel?.stockpile);
-    expect(JSON.stringify(map.body)).not.toMatch(/"core"/);
-    const bad = await a.client.call<{ error: string }>('POST', '/api/scout/move', { dir: 'ne' });
-    expect(bad.body.error).toBe('bad_direction');
   });
 
   it('revenge: +10 stance, once, within 24 hours', async () => {
