@@ -18,9 +18,10 @@ function turn(c: Cell, times: number): Cell {
 /** Each gym turns the balanced layout a different way, so its weak side moves around. */
 export function gymLayout(stage: number): Layout {
   const L = gymLevel(stage);
-  const base = defaultLayout(L, L);
+  const base = defaultLayout(L, L, L);
   const t = (stage * 3) % 4;
-  return { walls: base.walls.map((c) => turn(c, t)), turrets: base.turrets.map((c) => turn(c, t)) };
+  const r = (c: Cell) => turn(c, t);
+  return { walls: base.walls.map(r), turrets: base.turrets.map(r), towers: (base.towers ?? []).map(r), mines: (base.mines ?? []).map(r) };
 }
 
 /** Extra defense in percent: it climbs inside each level band, and wardens are tougher. */

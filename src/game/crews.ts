@@ -2,7 +2,7 @@
 // A crew scouts two sides of your base (picked from its plan, never random) and comes in where you are weaker,
 // so where you put your Walls and Turrets decides how often you hold.
 import { type BattleSetup, type Drop, BATTLE_DT, RING_MAX, RING_MIN, TROOP_KINDS, simulate } from './battle';
-import { LAYOUT_CENTER, type Side } from './layout';
+import { LAYOUT_CENTER, type Layout, type Side } from './layout';
 
 export const CREW_SIDES: readonly Side[] = ['west', 'south', 'east', 'north'];
 
@@ -74,14 +74,14 @@ export function crewBonusPct(planBonusPct: number): number {
   return Math.floor((planBonusPct + 10) / 2) - 10;
 }
 
-/** How many turrets can shoot at troops coming in from a side (in range of that side's approach). */
+/** How many turrets and Arc Towers can shoot at troops coming in from a side (in range of that side's approach). */
 export function sideCover(setup: BattleSetup, side: Side): number {
   const { mid } = sideCells(side);
   const toward = { x: LAYOUT_CENTER, y: LAYOUT_CENTER };
   const path: { x: number; y: number }[] = [];
   for (let i = 0; i <= 4; i++) path.push({ x: mid.x + ((toward.x - mid.x) * i) / 4, y: mid.y + ((toward.y - mid.y) * i) / 4 });
-  const r2 = setup.turret.range ** 2;
-  return setup.structures.filter((s) => s.kind === 'turret' && path.some((p) => (p.x - s.x) ** 2 + (p.y - s.y) ** 2 <= r2)).length;
+  const r2 = (k: string) => (k === 'tower' ? (setup.tower?.range ?? 0) : setup.turret.range) ** 2;
+  return setup.structures.filter((s) => (s.kind === 'turret' || s.kind === 'tower') && path.some((p) => (p.x - s.x) ** 2 + (p.y - s.y) ** 2 <= r2(s.kind))).length;
 }
 
 /**
@@ -94,9 +94,16 @@ export function crewArmyPct(level: number): number {
   return CREW_ARMY_PCT[Math.min(CREW_ARMY_PCT.length, Math.max(1, level)) - 1] ?? 60;
 }
 
+/** Crews bring more troops against Arc Towers and mines, so new defenses help without making you untouchable. */
+export function crewExtraPct(layout?: Layout): number {
+  return CREW_PER_TOWER * (layout?.towers?.length ?? 0) + CREW_PER_MINE * (layout?.mines?.length ?? 0);
+}
+export const CREW_PER_TOWER = 45;
+export const CREW_PER_MINE = 10;
+
 /** The troops a crew brings at a level: part of a full camp, so a well-built base can hold. */
-export function crewTroops(full: BattleSetup['army'], level: number): Record<'strike' | 'siege' | 'swarm', number> {
-  const pct = crewArmyPct(level);
+export function crewTroops(full: BattleSetup['army'], level: number, layout?: Layout): Record<'strike' | 'siege' | 'swarm', number> {
+  const pct = crewArmyPct(level) + crewExtraPct(layout);
   return {
     strike: Math.max(1, Math.round((full.strike.count * pct) / 100)),
     siege: Math.max(0, Math.round((full.siege.count * pct) / 100)),

@@ -115,7 +115,7 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
       bonuses: modBonuses(extras.mods),
     },
     power: combinePower(modBonuses(extras.mods), extras.units, forkAttackPct(p.forks ?? 0)),
-    layout: { ...extras.layout, max: maxPieces(p.walls_lvl, p.turrets_lvl), bonus: layoutBonus(extras.layout) },
+    layout: { ...extras.layout, max: maxPieces(p.walls_lvl, p.turrets_lvl, p.node_core_lvl), bonus: layoutBonus(extras.layout) },
     units: extras.units.map((u) => ({ ...u, ...UNITS[u.kind], next: unitLevelCost(u.level), form: unitForm(u.level), formName: unitFormName(u.kind, u.level) })),
     starBonus: { stars: extras.stars.stars, goal: STAR_BONUS_GOAL, claimed: extras.stars.claimed, reward: starBonusReward(p.node_core_lvl) },
     league: (() => {

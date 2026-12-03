@@ -15,6 +15,27 @@ export interface Cell {
 export interface Layout {
   walls: Cell[];
   turrets: Cell[];
+  /** Arc Towers: unlock at Node Core 4. Each blast hits a whole group of troops. */
+  towers?: Cell[];
+  /** Mines: unlock at Node Core 5. Hidden from attackers, each goes off once. */
+  mines?: Cell[];
+}
+
+export interface PieceMax {
+  walls: number;
+  turrets: number;
+  towers: number;
+  mines: number;
+}
+
+/** Node Core level where each new defense first unlocks. */
+export const TOWER_UNLOCK = 4;
+export const MINE_UNLOCK = 5;
+export function towerCount(nodeCore: number): number {
+  return nodeCore >= 7 ? 2 : nodeCore >= TOWER_UNLOCK ? 1 : 0;
+}
+export function mineCount(nodeCore: number): number {
+  return nodeCore >= 8 ? 4 : nodeCore >= MINE_UNLOCK ? 2 : 0;
 }
 
 export type Side = 'west' | 'south' | 'east' | 'north';
@@ -26,8 +47,8 @@ export const STANCE_SIDES: Record<Stance, Side[]> = {
   swarm: ['west', 'south', 'east', 'north'],
 };
 
-export function maxPieces(wallsLevel: number, turretsLevel: number): { walls: number; turrets: number } {
-  return { walls: 2 * wallsLevel, turrets: turretsLevel };
+export function maxPieces(wallsLevel: number, turretsLevel: number, nodeCore = 1): PieceMax {
+  return { walls: 2 * wallsLevel, turrets: turretsLevel, towers: towerCount(nodeCore), mines: mineCount(nodeCore) };
 }
 
 function inCorridor(side: Side, c: Cell): boolean {
@@ -68,12 +89,18 @@ export function layoutBonus(layout: Layout): Record<Stance, number> {
 const key = (c: Cell) => `${c.x},${c.y}`;
 
 /** Null when the layout is fine, otherwise the reason it is not. */
-export function checkLayout(layout: Layout, wallsLevel: number, turretsLevel: number): string | null {
-  const max = maxPieces(wallsLevel, turretsLevel);
+export function checkLayout(layout: Layout, wallsLevel: number, turretsLevel: number, nodeCore = 1): string | null {
+  const max = maxPieces(wallsLevel, turretsLevel, nodeCore);
+  const towers = layout.towers ?? [];
+  const mines = layout.mines ?? [];
+  if (!Array.isArray(towers) || !Array.isArray(mines)) return 'Bad layout.';
   if (layout.walls.length > max.walls) return `You can place up to ${max.walls} wall pieces.`;
   if (layout.turrets.length > max.turrets) return `You can place up to ${max.turrets} turrets.`;
+  if (towers.length > max.towers) return max.towers ? `You can place up to ${max.towers} Arc Towers.` : `Arc Towers unlock at Node Core ${TOWER_UNLOCK}.`;
+  if (mines.length > max.mines) return max.mines ? `You can place up to ${max.mines} mines.` : `Mines unlock at Node Core ${MINE_UNLOCK}.`;
   const seen = new Set<string>();
-  for (const c of [...layout.walls, ...layout.turrets]) {
+  for (const c of [...layout.walls, ...layout.turrets, ...towers, ...mines]) {
+    if (!c || typeof c !== 'object') return 'A piece is off the grid.';
     if (!Number.isInteger(c.x) || !Number.isInteger(c.y) || c.x < 0 || c.y < 0 || c.x >= LAYOUT_SIZE || c.y >= LAYOUT_SIZE) {
       return 'A piece is off the grid.';
     }
@@ -114,21 +141,61 @@ const TURRET_SPOTS: Cell[] = [
   { x: 3, y: 0 },
 ];
 
-/** A fair, balanced layout that every base starts with. */
-export function defaultLayout(wallsLevel: number, turretsLevel: number): Layout {
-  const max = maxPieces(wallsLevel, turretsLevel);
-  return { walls: RING.slice(0, max.walls), turrets: TURRET_SPOTS.slice(0, max.turrets) };
+/** Arc Towers sit just behind the inner ring, one per corner lane. */
+const TOWER_SPOTS: Cell[] = [
+  { x: 2, y: 1 },
+  { x: 4, y: 5 },
+  { x: 1, y: 4 },
+  { x: 5, y: 2 },
+];
+/** Mines wait in the outer lanes where troops walk in. */
+const MINE_SPOTS: Cell[] = [
+  { x: 0, y: 2 },
+  { x: 6, y: 4 },
+  { x: 2, y: 6 },
+  { x: 4, y: 0 },
+  { x: 0, y: 4 },
+  { x: 6, y: 2 },
+];
+
+/** Place the new defenses you have not placed yet on free tiles, so an unlock is never wasted. */
+function fillNew(layout: Layout, max: PieceMax): Layout {
+  const taken = new Set<string>([`${LAYOUT_CENTER},${LAYOUT_CENTER}`, ...layout.walls.map(key), ...layout.turrets.map(key)]);
+  const grid: Cell[] = [];
+  for (let y = 0; y < LAYOUT_SIZE; y++) for (let x = 0; x < LAYOUT_SIZE; x++) grid.push({ x, y });
+  const fill = (have: Cell[] | undefined, n: number, spots: Cell[]): Cell[] => {
+    const out = (have ?? []).slice(0, n);
+    for (const c of out) taken.add(key(c));
+    for (const c of [...spots, ...grid]) {
+      if (out.length >= n) break;
+      if (taken.has(key(c))) continue;
+      taken.add(key(c));
+      out.push(c);
+    }
+    return out;
+  };
+  const towers = fill(layout.towers, max.towers, TOWER_SPOTS);
+  const mines = fill(layout.mines, max.mines, MINE_SPOTS);
+  return { walls: layout.walls, turrets: layout.turrets, towers, mines };
 }
 
-/** Parse a stored layout; anything broken falls back to the default. */
-export function parseLayout(raw: string | null, wallsLevel: number, turretsLevel: number): Layout {
+/** A fair, balanced layout that every base starts with. */
+export function defaultLayout(wallsLevel: number, turretsLevel: number, nodeCore = 1): Layout {
+  const max = maxPieces(wallsLevel, turretsLevel, nodeCore);
+  return fillNew({ walls: RING.slice(0, max.walls), turrets: TURRET_SPOTS.slice(0, max.turrets) }, max);
+}
+
+/** Parse a stored layout; anything broken falls back to the default. Newly unlocked defenses are placed for you. */
+export function parseLayout(raw: string | null, wallsLevel: number, turretsLevel: number, nodeCore = 1): Layout {
   if (raw) {
     try {
       const v = JSON.parse(raw) as Layout;
-      if (Array.isArray(v.walls) && Array.isArray(v.turrets) && checkLayout(v, wallsLevel, turretsLevel) === null) return v;
+      if (v && Array.isArray(v.walls) && Array.isArray(v.turrets) && checkLayout(v, wallsLevel, turretsLevel, nodeCore) === null) {
+        return fillNew(v, maxPieces(wallsLevel, turretsLevel, nodeCore));
+      }
     } catch {
       /* fall through */
     }
   }
-  return defaultLayout(wallsLevel, turretsLevel);
+  return defaultLayout(wallsLevel, turretsLevel, nodeCore);
 }

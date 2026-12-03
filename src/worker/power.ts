@@ -35,9 +35,9 @@ export async function loadPower(db: D1Database, playerId: string): Promise<Power
   return combinePower(modBonuses(mods), units, forkAttackPct(fork?.forks ?? 0));
 }
 
-export async function loadLayout(db: D1Database, playerId: string, wallsLevel: number, turretsLevel: number): Promise<Layout> {
+export async function loadLayout(db: D1Database, playerId: string, wallsLevel: number, turretsLevel: number, nodeCore = 1): Promise<Layout> {
   const row = await db.prepare('SELECT data FROM layouts WHERE player_id = ?').bind(playerId).first<{ data: string }>();
-  return parseLayout(row?.data ?? null, wallsLevel, turretsLevel);
+  return parseLayout(row?.data ?? null, wallsLevel, turretsLevel, nodeCore);
 }
 
 const NO_LAYOUT: Record<Stance, number> = { strike: 0, siege: 0, swarm: 0 };

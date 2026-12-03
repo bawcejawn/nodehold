@@ -13,7 +13,7 @@ export const TROOP_INFO: Record<TroopKind, { name: string; text: string }> = {
   swarm: { name: 'Mites', text: 'Tiny and many. Crawl over walls to reach your Generator and Vault.' },
 };
 
-export type StructureKind = 'core' | 'turret' | 'wall' | 'generator' | 'vault' | 'raid_camp' | 'pulse_beacon';
+export type StructureKind = 'core' | 'turret' | 'tower' | 'wall' | 'generator' | 'vault' | 'raid_camp' | 'pulse_beacon';
 
 export interface Structure {
   id: number;
@@ -35,7 +35,18 @@ export interface BattleSetup {
   structures: Structure[];
   turret: { dps: number; range: number };
   army: Record<TroopKind, TroopStats>;
+  /** Arc Towers (Node Core 4+): a blast every `every` seconds hits all troops near the target. */
+  tower?: { dps: number; range: number; splash: number; every: number };
+  /** Hidden mines (Node Core 5+): each goes off once when a troop steps close. */
+  mines?: Cell[];
+  mine?: { damage: number; radius: number };
 }
+
+/** Is this a building that shoots (turrets and Arc Towers)? */
+export const isGun = (k: StructureKind) => k === 'turret' || k === 'tower';
+export const MINE_TRIGGER = 0.6;
+/** One Arc Tower blast hits at most this many troops. */
+export const TOWER_MAX_HITS = 4;
 
 export interface Drop {
   kind: TroopKind;
@@ -146,6 +157,12 @@ export function battleSetup(input: SetupInput): BattleSetup {
     structures.push({ id: structures.length, kind: 'turret', x: t.x, y: t.y, hp: Math.round((300 + 50 * L.turrets) * m) });
     taken.add(`${t.x},${t.y}`);
   }
+  for (const t of input.layout.towers ?? []) {
+    structures.push({ id: structures.length, kind: 'tower', x: t.x, y: t.y, hp: Math.round((400 + 70 * L.turrets) * m) });
+    taken.add(`${t.x},${t.y}`);
+  }
+  const mines = (input.layout.mines ?? []).map((c) => ({ x: c.x, y: c.y }));
+  for (const c of mines) taken.add(`${c.x},${c.y}`);
   for (const w of input.layout.walls) {
     structures.push({ id: structures.length, kind: 'wall', x: w.x, y: w.y, hp: Math.round((200 + 60 * L.walls) * m) });
     taken.add(`${w.x},${w.y}`);
@@ -158,12 +175,18 @@ export function battleSetup(input: SetupInput): BattleSetup {
     taken.add(`${spot.x},${spot.y}`);
     structures.push({ id: structures.length, kind, x: spot.x, y: spot.y, hp: Math.round((320 + 90 * L[kind]) * m) });
   }
-  return {
+  const setup: BattleSetup = {
     v: 1,
     structures,
     turret: { dps: Math.round((32 + 8 * L.turrets) * m), range: 3 },
     army: withCounts(armyFor(input.attackerCampLevel, input.attackPct, input.revenge), input.owned),
   };
+  if (structures.some((s) => s.kind === 'tower')) setup.tower = { dps: Math.round((10 + 3 * L.turrets) * m), range: 3.5, splash: 1, every: 1.5 };
+  if (mines.length) {
+    setup.mines = mines;
+    setup.mine = { damage: Math.round((50 + 12 * L.node_core) * m), radius: 1.2 };
+  }
+  return setup;
 }
 
 /** Null when the drops are fine, otherwise why not. */
@@ -231,6 +254,8 @@ export interface TickState {
   troops: readonly Troop[];
   hp: readonly number[];
   shots: { turret: number; troop: number }[];
+  /** Area hits this tick: Arc Tower blasts and mines going off. */
+  blasts: { kind: 'tower' | 'mine'; x: number; y: number; r: number }[];
 }
 
 const NEIGHBOURS: Cell[] = [
@@ -273,6 +298,8 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
     }
   });
   const turretTarget = new Map<number, number>();
+  const towerReady = new Map<number, number>();
+  const minesLeft = (setup.mines ?? []).map((c) => ({ ...c, live: true }));
   let epoch = 0;
   const fields = new Map<string, Float64Array>();
 
@@ -311,10 +338,10 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
   function pickTarget(tr: Troop): number | null {
     let pool = targets.filter((s) => hp[s.id]! > 0);
     if (tr.kind === 'siege') {
-      const t = pool.filter((s) => s.kind === 'turret');
+      const t = pool.filter((s) => isGun(s.kind));
       if (t.length) pool = t;
     } else if (tr.kind === 'swarm') {
-      const t = pool.filter((s) => s.kind !== 'turret');
+      const t = pool.filter((s) => !isGun(s.kind));
       if (t.length) pool = t;
     }
     let best: Structure | null = null;
@@ -332,6 +359,16 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
   const totalTargets = targets.length;
   let destroyed = 0;
   const lost: Record<TroopKind, number> = { strike: 0, siege: 0, swarm: 0 };
+  const hurt = (tr: Troop, dmg: number) => {
+    if (!tr.alive) return;
+    tr.hp = Math.max(0, tr.hp - dmg);
+    if (tr.hp === 0) {
+      tr.alive = false;
+      lost[tr.kind]++;
+    }
+  };
+  const near = (x: number, y: number, r: number) =>
+    troops.filter((tr) => tr.alive && tr.spawned && (tr.x - x) ** 2 + (tr.y - y) ** 2 <= r * r);
   const lastSpawn = troops.reduce((m, tr) => Math.max(m, tr.spawnAt), 0);
   let t = 0;
   const destroy = (id: number) => {
@@ -342,6 +379,7 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
   while (t < BATTLE_MAX_S) {
     t = Math.round((t + BATTLE_DT) * 1000) / 1000;
     const shots: { turret: number; troop: number }[] = [];
+    const blasts: TickState['blasts'] = [];
     for (const tr of troops) {
       if (!tr.alive) continue;
       if (!tr.spawned) {
@@ -399,6 +437,43 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
         tr.y = Math.round((tr.y + (dy / len) * step) * 1000) / 1000;
       }
     }
+    // Mines go off under the first troop that steps close, hitting everything around.
+    if (setup.mine) {
+      for (const mn of minesLeft) {
+        if (!mn.live || near(mn.x, mn.y, MINE_TRIGGER).length === 0) continue;
+        mn.live = false;
+        for (const tr of near(mn.x, mn.y, setup.mine.radius)) hurt(tr, setup.mine.damage);
+        blasts.push({ kind: 'mine', x: mn.x, y: mn.y, r: setup.mine.radius });
+      }
+    }
+    // Arc Towers blast the nearest troop and everything around it, once a second.
+    if (setup.tower) {
+      const tw = setup.tower;
+      for (const s of S) {
+        if (s.kind !== 'tower' || hp[s.id]! <= 0) continue;
+        if (active('emp', t, s.x, s.y) || (towerReady.get(s.id) ?? 0) > t + 1e-9) continue;
+        let best: Troop | null = null;
+        let bestD = Infinity;
+        for (const tr of near(s.x, s.y, tw.range)) {
+          const d = (tr.x - s.x) ** 2 + (tr.y - s.y) ** 2;
+          if (d < bestD - 1e-9) {
+            bestD = d;
+            best = tr;
+          }
+        }
+        if (!best) continue;
+        towerReady.set(s.id, Math.round((t + tw.every) * 1000) / 1000);
+        const bx = best.x;
+        const by = best.y;
+        shots.push({ turret: s.id, troop: best.id });
+        const hit = near(bx, by, tw.splash)
+          .map((tr) => ({ tr, d: (tr.x - bx) ** 2 + (tr.y - by) ** 2 }))
+          .sort((p, q) => p.d - q.d || p.tr.id - q.tr.id)
+          .slice(0, TOWER_MAX_HITS);
+        for (const h of hit) hurt(h.tr, tw.dps * tw.every);
+        blasts.push({ kind: 'tower', x: bx, y: by, r: tw.splash });
+      }
+    }
     // Turrets fire at the nearest troop in range and stay on it while it is in range.
     for (const s of S) {
       if (s.kind !== 'turret' || hp[s.id]! <= 0) continue;
@@ -431,7 +506,7 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
         lost[tr.kind]++;
       }
     }
-    onTick?.({ t, troops, hp, shots });
+    onTick?.({ t, troops, hp, shots, blasts });
     if (destroyed >= totalTargets) break;
     if (opts.endAt !== undefined && t >= opts.endAt) break;
     if (!opts.live && t > lastSpawn && troops.every((tr) => !tr.alive)) break;

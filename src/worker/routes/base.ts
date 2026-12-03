@@ -3,6 +3,8 @@ import {
   STREAK_SHIELD_MS,
   UPGRADE_RATE_LIMIT_MS,
   checkLayout,
+  parseLayout,
+  type Layout,
   crewTest,
   checkUpgrade,
   fitIntoVault,
@@ -49,7 +51,7 @@ async function extrasFor(db: D1Database, p: PlayerRow, now: number): Promise<MeE
     loadMilestones(db, p.id),
     loadMods(db, p.id),
     loadUnits(db, p.id),
-    loadLayout(db, p.id, p.walls_lvl, p.turrets_lvl),
+    loadLayout(db, p.id, p.walls_lvl, p.turrets_lvl, p.node_core_lvl),
     loadBuilds(db, p.id),
     starsToday(db, p),
     loadArmy(db, p.id, now),
@@ -186,18 +188,26 @@ base.post('/shields/streak', async (c) => {
   return c.json({ ok: true, shieldEndsAt: after.shield_ends_at, revision: row.revision + 1 });
 });
 
-/** POST /api/layout { walls, turrets }: save where your Walls and Turrets stand. */
-base.post('/layout', async (c) => {
-  const body = await readJson(c);
+/** Read a layout from a request and check it against the player's levels. Unplaced Arc Towers and mines are placed for them. */
+function readLayout(body: Record<string, unknown>, live: { walls_lvl: number; turrets_lvl: number; node_core_lvl: number }): Layout {
   const cells = (v: unknown) =>
-    Array.isArray(v) ? v.map((x) => ({ x: Number((x as { x: unknown }).x), y: Number((x as { y: unknown }).y) })) : null;
+    Array.isArray(v) && v.length <= 64 ? v.map((x) => ({ x: Number((x as { x: unknown })?.x), y: Number((x as { y: unknown })?.y) })) : null;
   const walls = cells(body.walls);
   const turrets = cells(body.turrets);
-  if (!walls || !turrets || walls.length > 64 || turrets.length > 64) throw new ApiError(400, 'bad_layout', 'That layout could not be read.');
-  const { live } = await loadLive(c);
-  const layout = { walls, turrets };
-  const problem = checkLayout(layout, live.walls_lvl, live.turrets_lvl);
+  const towers = body.towers === undefined ? [] : cells(body.towers);
+  const mines = body.mines === undefined ? [] : cells(body.mines);
+  if (!walls || !turrets || !towers || !mines) throw new ApiError(400, 'bad_layout', 'That layout could not be read.');
+  const raw = { walls, turrets, towers, mines };
+  const problem = checkLayout(raw, live.walls_lvl, live.turrets_lvl, live.node_core_lvl);
   if (problem) throw new ApiError(400, 'bad_layout', problem);
+  return parseLayout(JSON.stringify(raw), live.walls_lvl, live.turrets_lvl, live.node_core_lvl);
+}
+
+/** POST /api/layout { walls, turrets, towers?, mines? }: save where your defenses stand. */
+base.post('/layout', async (c) => {
+  const body = await readJson(c);
+  const { live } = await loadLive(c);
+  const layout = readLayout(body, live);
   await c.env.DB.prepare(
     'INSERT INTO layouts (player_id, data, at) VALUES (?, ?, ?) ON CONFLICT(player_id) DO UPDATE SET data = excluded.data, at = excluded.at',
   )
@@ -212,15 +222,8 @@ base.post('/layout', async (c) => {
  */
 base.post('/layout/test', async (c) => {
   const body = await readJson(c);
-  const cells = (v: unknown) =>
-    Array.isArray(v) ? v.map((x) => ({ x: Number((x as { x: unknown }).x), y: Number((x as { y: unknown }).y) })) : null;
-  const walls = cells(body.walls);
-  const turrets = cells(body.turrets);
-  if (!walls || !turrets || walls.length > 64 || turrets.length > 64) throw new ApiError(400, 'bad_layout', 'That layout could not be read.');
   const { live } = await loadLive(c);
-  const layout = { walls, turrets };
-  const problem = checkLayout(layout, live.walls_lvl, live.turrets_lvl);
-  if (problem) throw new ApiError(400, 'bad_layout', problem);
+  const layout = readLayout(body, live);
   const power = await loadPower(c.env.DB, live.id);
   const setup = crewSetup(live, layout, power.defensePct, 0);
   const test = crewTest(setup);

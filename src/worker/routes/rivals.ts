@@ -229,7 +229,7 @@ rivals.post('/rivals/sync', async (c) => {
     await mark.run();
     return c.json({ ok: true, raids: 0 });
   }
-  const [power, layout] = await Promise.all([loadPower(db, live.id), loadLayout(db, live.id, live.walls_lvl, live.turrets_lvl)]);
+  const [power, layout] = await Promise.all([loadPower(db, live.id), loadLayout(db, live.id, live.walls_lvl, live.turrets_lvl, live.node_core_lvl)]);
   const p: PlayerRow = { ...live };
   const statements: D1PreparedStatement[] = [];
   let count = 0;

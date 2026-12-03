@@ -53,10 +53,31 @@ const WEST = {
 describe('base layout', () => {
   it('a new base starts with the balanced layout', async () => {
     const { me } = await guest();
-    expect(me.layout.max).toEqual({ walls: 2, turrets: 1 });
+    expect(me.layout.max).toEqual({ walls: 2, turrets: 1, towers: 0, mines: 0 });
     expect(me.layout.walls).toHaveLength(2);
     expect(me.layout.turrets).toHaveLength(1);
     expect(me.layout.bonus).toEqual({ strike: 4, siege: 2, swarm: 2 });
+  });
+
+  it('Arc Towers and mines unlock with Node Core and are placed for you', async () => {
+    const { client, id } = await guest();
+    const early = await client.call<{ message: string }>('POST', '/api/layout', { walls: [], turrets: [], towers: [{ x: 0, y: 0 }] });
+    expect(early.status).toBe(400);
+    expect(early.body.message).toMatch(/Node Core 4/);
+    await api.db.prepare('UPDATE players SET node_core_lvl = 5 WHERE id = ?').bind(id).run();
+    let me = (await client.call<Me & { layout: { towers: Cell[]; mines: Cell[] } }>('GET', '/api/me')).body;
+    expect(me.layout.max).toMatchObject({ towers: 1, mines: 2 });
+    expect(me.layout.towers).toHaveLength(1);
+    expect(me.layout.mines).toHaveLength(2);
+    const moved = { walls: me.layout.walls, turrets: me.layout.turrets, towers: [{ x: 6, y: 6 }], mines: [{ x: 0, y: 6 }] };
+    expect((await client.call('POST', '/api/layout', moved)).status).toBe(200);
+    me = (await client.call<Me & { layout: { towers: Cell[]; mines: Cell[] } }>('GET', '/api/me')).body;
+    expect(me.layout.towers).toEqual([{ x: 6, y: 6 }]);
+    expect(me.layout.mines).toHaveLength(2);
+    expect(me.layout.mines[0]).toEqual({ x: 0, y: 6 });
+    const test = await client.call<{ battle: { setup: { structures: { kind: string }[]; mines?: Cell[] } } }>('POST', '/api/layout/test', moved);
+    expect(test.body.battle.setup.structures.filter((s) => s.kind === 'tower')).toHaveLength(1);
+    expect(test.body.battle.setup.mines).toHaveLength(2);
   });
 
   it('saves a layout within the limits and refuses one that breaks them', async () => {

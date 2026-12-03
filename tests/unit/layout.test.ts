@@ -3,8 +3,8 @@ import { LAYOUT_MAX_PCT, checkLayout, defaultLayout, layoutBonus, maxPieces, par
 
 describe('base layout', () => {
   it('piece limits grow with Walls and Turrets', () => {
-    expect(maxPieces(1, 1)).toEqual({ walls: 2, turrets: 1 });
-    expect(maxPieces(4, 3)).toEqual({ walls: 8, turrets: 3 });
+    expect(maxPieces(1, 1)).toEqual({ walls: 2, turrets: 1, towers: 0, mines: 0 });
+    expect(maxPieces(4, 3)).toEqual({ walls: 8, turrets: 3, towers: 0, mines: 0 });
   });
 
   it('the default layout is balanced and stays inside the limits', () => {
