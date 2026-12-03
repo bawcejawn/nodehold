@@ -205,3 +205,7 @@ Check: pass (291 tests, raid smoke).
 ## 2026-12-03 — Node Core ladder (O37)
 nodeCoreBrings/nodeCoreLadder in unlocks.ts, built from the real unlock constants so it can't drift. No migration.
 Check: pass (292 tests, raid smoke).
+
+## 2026-12-03 — second chance on a lost raid (O38)
+POST /raids returns secondChance; raids_used is not bumped for the first loss of the day (after the rookie retry). Smoke example B now checks the kept attempt. No migration.
+Check: pass (292 tests, raid smoke).

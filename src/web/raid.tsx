@@ -7,6 +7,9 @@ import { localTime } from './format';
 import { useGame } from './game';
 import { LiveBattle } from './battle';
 
+/** Why a lost raid did not use the attempt: rookie retry, or today's second chance. */
+export type Refund = 'rookie' | 'second' | null;
+
 export type RaidBattle = { setup: BattleSetup; drops: Drop[]; boosts?: Boost[]; endAt?: number } | null;
 
 export function RaidConfirm({
@@ -18,7 +21,7 @@ export function RaidConfirm({
   target: MapBase;
   raidsLeft: number;
   onClose: () => void;
-  onDone: (r: RaidResponse['report'], refunded: boolean, battle: RaidBattle) => Promise<void>;
+  onDone: (r: RaidResponse['report'], refunded: Refund, battle: RaidBattle) => Promise<void>;
 }) {
   const { say, me, go } = useGame();
   const [revenge, setRevenge] = useState(Boolean(target.revengeRaidId));
@@ -50,7 +53,7 @@ export function RaidConfirm({
       });
       if (res.bounty && res.bounty > 0) say(`Wanted bounty claimed! +${res.bounty} Core and +${WANTED_SIGNAL_POINTS} Signal Rating this week.`);
       window.dispatchEvent(new Event('nodehold:army'));
-      await onDone(res.report, Boolean(res.refunded), res.battle ?? null);
+      await onDone(res.report, res.refunded ? 'rookie' : res.secondChance ? 'second' : null, res.battle ?? null);
     } catch (e) {
       say(e instanceof Error ? e.message : 'The raid could not be sent.');
       key.current = newIdempotencyKey();

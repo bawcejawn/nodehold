@@ -469,6 +469,15 @@ world.post('/raids', async (c) => {
 
   // Rookie retry: a new player's lost raid on a computer outpost does not use the attempt.
   const refunded = outcome.winner === 'defender' && dRow.is_bot === 1 && isRookie(attacker.created_at, now);
+  // Second chance: your first lost raid each day does not use the attempt (the troops you dropped are still spent).
+  const retryDay = periodDay(attacker.period_id);
+  const secondChance =
+    outcome.winner === 'defender' &&
+    !refunded &&
+    !(await db
+      .prepare("SELECT 1 AS x FROM world_claims WHERE player_id = ? AND day = ? AND kind = 'retry' AND key = 'raid'")
+      .bind(attacker.id, retryDay)
+      .first());
   // Outposts always pay a fair amount when beaten (never taken from a real player).
   if (outcome.winner === 'attacker' && dRow.is_bot === 1) {
     outcome.lootCore = Math.min(defender.core, boosted(Math.max(outcome.lootCore, outpostLootFloor(attacker.raid_camp_lvl, destruction ?? 100)), aPower.salvagePct));
@@ -476,7 +485,7 @@ world.post('/raids', async (c) => {
 
   const a: PlayerRow = {
     ...attacker,
-    raids_used: attacker.raids_used + (refunded ? 0 : 1),
+    raids_used: attacker.raids_used + (refunded || secondChance ? 0 : 1),
     last_raid_req_at: now,
     shield_ends_at: shieldAfterAttacking(attacker.shield_ends_at, now),
   };
@@ -629,6 +638,11 @@ world.post('/raids', async (c) => {
     for (const dr of drops) used[dr.kind] += dr.n;
     statements.push(saveArmyStatement(db, a.id, spendTroops(armyBefore, used), now));
   }
+  if (secondChance) {
+    statements.push(
+      db.prepare("INSERT OR IGNORE INTO world_claims (player_id, day, kind, key, at) VALUES (?, ?, 'retry', 'raid', ?)").bind(a.id, retryDay, now),
+    );
+  }
   if (revengeRaidId) {
     statements.push(db.prepare('UPDATE raids SET revenge_used = 1 WHERE id = ? AND revenge_used = 0').bind(revengeRaidId), guardStatement(db));
   }
@@ -645,7 +659,7 @@ world.post('/raids', async (c) => {
     }
     throw err;
   }
-  return c.json({ ok: true, replayed: false, report: attackerReport, refunded, bounty: Math.max(0, bounty), battle, revision: aRow.revision + 1 });
+  return c.json({ ok: true, replayed: false, report: attackerReport, refunded, secondChance, bounty: Math.max(0, bounty), battle, revision: aRow.revision + 1 });
 });
 
 /** GET /api/raids/plan/:defenderId: their base and your army, so you can plan where to drop troops. Never writes. */

@@ -315,7 +315,7 @@ export function WorldScreen() {
   const [joined, setJoined] = useState<{ kind: UnitKind; name: string; isNew: boolean; prime?: boolean } | null>(null);
   const [bases, setBases] = useState<WorldBase[]>([]);
   const [target, setTarget] = useState<WorldBase | null>(null);
-  const [raidResult, setRaidResult] = useState<{ report: RaidResponse['report']; refunded: boolean; battle?: RaidBattle } | null>(null);
+  const [raidResult, setRaidResult] = useState<{ report: RaidResponse['report']; refunded: 'rookie' | 'second' | null; battle?: RaidBattle } | null>(null);
   const basesRef = useRef(bases);
   basesRef.current = bases;
   const [view, setView] = useState({ w: 360, h: 440 });
