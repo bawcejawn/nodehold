@@ -11,19 +11,19 @@ import {
   checkClaim,
   fitIntoVault,
   generatorCorePerHour,
-  isStance,
+  drillSetup,
   periodDay,
   withEventBonus,
   worldEventFor,
-  resolveDrill,
   vaultCapacity,
   MODS,
   isModBuilding,
   STARTER_UNITS,
 } from '../../game';
+import { playBattle } from '../battleinput';
 import { ApiError, checkRevision, loadLive, readJson } from '../common';
 import { loadDaily, loadDrillDone, loadMilestones, loadOverclockAt } from '../daily';
-import { grantUnitStatement, loadPower } from '../power';
+import { grantUnitStatement } from '../power';
 import { levelOf } from '../view';
 import type { AppEnv } from '../env';
 import { StaleRevisionError, guardStatement, runGuardedBatch, updatePlayerStatement } from '../player';
@@ -79,15 +79,15 @@ missions.post('/missions/:index/claim', async (c) => {
 });
 
 /**
- * POST /api/drill { stance, revision }: a training raid against a practice target.
- * Uses the real combat math. The first win pays a one-time reward; nothing else is saved.
+ * POST /api/drill { drops, boosts, endAt, revision }: a practice troop-drop battle on a small base, with free troops.
+ * The first win pays a one-time reward; nothing else is saved.
  */
 missions.post('/drill', async (c) => {
   const body = await readJson(c);
-  if (!isStance(body.stance)) throw new ApiError(400, 'bad_stance', 'Pick Strike, Siege or Swarm.');
   const db = c.env.DB;
   const { row, live } = await loadLive(c, true);
-  const outcome = resolveDrill(live.raid_camp_lvl, body.stance, (await loadPower(db, live.id)).attackPct[body.stance]);
+  const played = playBattle(drillSetup(), body);
+  const outcome = { winner: played.result.stars > 0 ? 'attacker' : 'defender' };
   const already = await loadDrillDone(db, live.id);
   let rewardCore = 0;
   if (outcome.winner === 'attacker' && !already) {
@@ -109,12 +109,8 @@ missions.post('/drill', async (c) => {
   return c.json({
     ok: true,
     winner: outcome.winner,
-    stance: body.stance,
-    mix: outcome.mix,
-    attack: outcome.attack,
-    defense: outcome.defense,
-    walls: 2 * live.raid_camp_lvl,
-    turrets: 0,
+    stars: played.result.stars,
+    destruction: played.result.destruction,
     rewardCore,
     firstWin: outcome.winner === 'attacker' && !already,
   });

@@ -1,10 +1,10 @@
 // The guided first session (v2 Phase 1), the training drill, and daily missions.
-import { useRef, useState } from 'react';
-import { ApiFailure, api, type BuildingType, type DrillResponse, type MeResponse, type Stance } from './api';
-import { BattleScene } from './art';
+import { useMemo, useRef, useState } from 'react';
+import { type Boost, type Drop, drillSetup } from '../game';
+import { ApiFailure, api, type BuildingType, type DrillResponse, type MeResponse } from './api';
+import { LiveBattle, Stars } from './battle';
 import { Sheet } from './chrome';
-import { STANCE_LINES } from './copy';
-import { STANCE_NAMES, n } from './format';
+import { n } from './format';
 import { type Screen, useGame } from './game';
 
 const COACH_KEY = 'nodehold.coach';
@@ -26,25 +26,30 @@ function writeCoachDone(): void {
 }
 
 export interface CoachStep {
-  id: 'drill' | 'node_core' | 'raid_camp' | 'scout' | 'raid' | 'report' | 'finish';
+  id: 'drill' | 'node_core' | 'vault' | 'raid' | 'train' | 'finish';
   title: string;
   body: string;
   /** Where the step happens, so the nav button and the tile can glow. */
   screen: Screen;
   building?: BuildingType;
+  /** A card on the screen to scroll to. */
+  anchor?: string;
 }
 
-export const COACH_STEPS = 6;
+export const COACH_STEPS = 5;
 
-/** The next thing a new player should do, worked out from their saved progress. */
+/**
+ * The next thing a new player should do, worked out from their saved progress.
+ * One loop: practice a battle, upgrade, raid with your troops, train more, repeat.
+ */
 export function coachStep(me: MeResponse): CoachStep | null {
   const p = me.player;
   const c = me.daily.counters;
   if (!me.drillDone)
     return {
       id: 'drill',
-      title: 'Run a training drill',
-      body: 'A raid is a contest: your Raid Camp attack against their Walls and Turrets. Try it on a practice target first. It is free and earns 150 Core.',
+      title: 'Try a practice battle',
+      body: 'Raids are troop battles. Pick a troop, tap a glowing square around the base to drop it, and your troops attack on their own. This one is free and earns 150 Core.',
       screen: 'base',
     };
   if (p.levels.node_core < 2)
@@ -55,40 +60,34 @@ export function coachStep(me: MeResponse): CoachStep | null {
       screen: 'base',
       building: 'node_core',
     };
-  if (p.levels.raid_camp < 2)
+  if (p.levels.vault < 2)
     return {
-      id: 'raid_camp',
-      title: 'Upgrade your Raid Camp',
-      body: 'Your Raid Camp sets your attack. Level 2 doubles it, which is enough to beat the weakest nearby bases.',
+      id: 'vault',
+      title: 'Upgrade your Vault',
+      body: 'Your Vault holds your Core. When it is full, new Core is lost, so a bigger Vault lets you save up overnight. Tap the glowing Vault tile.',
       screen: 'base',
-      building: 'raid_camp',
+      building: 'vault',
     };
   const raided = c.raids > 0 || p.firstRaidWin;
-  if (!raided && c.scouted === 0)
-    return {
-      id: 'scout',
-      title: 'Find a base to raid',
-      body: 'Open Explore. Other nodes\' bases stand beside the road. Outposts glow gold. Walk into one to see its Walls and Turrets.',
-      screen: 'world',
-    };
   if (!raided)
     return {
       id: 'raid',
-      title: 'Send your first raid',
-      body: 'Walk into a base marked ★: you can beat it. The bars show your attack for each stance. Pick the one marked ★ and send it.',
+      title: 'Raid a base',
+      body: 'You start with a few troops. Open Explore and tap Attack nearest base, or walk into a base marked ⚔. Drop your troops around it and win stars and Core.',
       screen: 'world',
     };
-  if (me.unreadReports > 0)
+  if (me.army.ready + me.army.training < 6)
     return {
-      id: 'report',
-      title: 'Read your report',
-      body: 'Every raid, yours or against you, leaves a report. Open Reports to see what happened.',
-      screen: 'reports',
+      id: 'train',
+      title: 'Train more troops',
+      body: 'Troops you drop in a raid are used up. Train new ones in the Raid Camp card on your Base with Core. They are ready in seconds, then raid again.',
+      screen: 'base',
+      anchor: 'army',
     };
   return {
     id: 'finish',
-    title: 'You know the basics',
-    body: 'Your base keeps making Core while you are away. Each day you get new missions, 3 raids, new shards and strays. They refill at the daily reset.',
+    title: 'You know the loop',
+    body: 'Collect Core, upgrade, train troops, raid. Each day you get 3 raids, new missions and new shards in Explore. Rival crews attack your base while you are away, so test your layout on the Base.',
     screen: 'base',
   };
 }
@@ -100,7 +99,7 @@ export function useCoachStep(): CoachStep | null {
   return coachStep(me);
 }
 
-const ORDER: CoachStep['id'][] = ['drill', 'node_core', 'raid_camp', 'scout', 'raid', 'report', 'finish'];
+const ORDER: CoachStep['id'][] = ['drill', 'node_core', 'vault', 'raid', 'train', 'finish'];
 
 export function Coach() {
   const { me, go, screen } = useGame();
@@ -134,7 +133,12 @@ export function Coach() {
         )}
         {step.id !== 'drill' && step.id !== 'finish' && screen !== step.screen && (
           <button type="button" className="btn primary" onClick={() => go(step.screen)}>
-            Go to {step.screen === 'world' ? 'Explore' : step.screen === 'reports' ? 'Reports' : 'your base'}
+            Go to {step.screen === 'world' ? 'Explore' : 'your base'}
+          </button>
+        )}
+        {step.anchor && screen === step.screen && (
+          <button type="button" className="btn primary" onClick={() => document.getElementById(step.anchor!)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+            Show me
           </button>
         )}
         {step.id === 'finish' && (
@@ -148,27 +152,26 @@ export function Coach() {
   );
 }
 
-/** Training drill: real combat math against a practice target. Never costs a raid. */
+/** Training drill: a free practice battle on a small base, with troops the game lends you. Never costs a raid. */
 export function DrillSheet({ onClose }: { onClose: () => void }) {
   const { me, refresh, say } = useGame();
-  const [stance, setStance] = useState<Stance | null>(null);
   const [result, setResult] = useState<DrillResponse | null>(null);
   const [busy, setBusy] = useState(false);
-  const runs = useRef(0);
+  const [round, setRound] = useState(0);
+  const setup = useMemo(() => drillSetup(), []);
+  const control = useRef<{ started: boolean; end: () => void } | null>(null);
   if (!me) return null;
-  const camp = me.player.levels.raid_camp;
 
-  async function send() {
-    if (!stance || !me) return;
+  async function send(drops: Drop[], boosts: Boost[], endAt: number) {
+    if (!me) return;
     setBusy(true);
     try {
-      const r = await api<DrillResponse>('POST', '/drill', { stance, revision: me.player.revision });
-      runs.current += 1;
+      const r = await api<DrillResponse>('POST', '/drill', { drops, boosts, endAt, revision: me.player.revision });
       setResult(r);
-      if (r.firstWin) say(`Drill won. +${n(r.rewardCore)} Core.`);
+      if (r.firstWin) say(`Practice battle won. +${n(r.rewardCore)} Core.`);
       await refresh();
     } catch (e) {
-      say(e instanceof Error ? e.message : 'The drill could not start.');
+      say(e instanceof Error ? e.message : 'The practice battle could not start.');
       if (e instanceof ApiFailure && e.status === 409) await refresh().catch(() => undefined);
     } finally {
       setBusy(false);
@@ -176,27 +179,25 @@ export function DrillSheet({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Sheet title="Training drill" onClose={onClose}>
+    <Sheet
+      title="Practice battle"
+      onClose={() => {
+        if (control.current?.started && !result) control.current.end();
+        else onClose();
+      }}
+    >
       {result ? (
         <>
-          <BattleScene
-            key={runs.current}
-            attack={result.attack}
-            defense={result.defense}
-            stance={result.stance}
-            breached={result.winner === 'attacker'}
-            attackerName="You"
-            defenderName="the practice target"
-            seed={`drill-${runs.current}`}
-          />
+          <p className="bt-final">
+            <Stars n={result.stars} /> <strong>{result.destruction}% destroyed</strong>
+          </p>
           {result.winner === 'attacker' ? (
             <>
               <p>
-                <strong>You broke through.</strong> {STANCE_NAMES[result.stance]} gets +25% against a walls-heavy base, so your{' '}
-                {n(result.attack)} attack beat their {n(result.defense)} defense.
+                <strong>You broke through.</strong> Real raids work the same way, with troops you train in your Raid Camp. Half the base is a star,
+                the Core is a star, and everything is a star.
               </p>
-              {result.firstWin && <p className="note">+{n(result.rewardCore)} Core for your first drill win.</p>}
-              <p>Real raids work the same way. Scout a base to see its mix, then pick the stance that counters it.</p>
+              {result.firstWin && <p className="note">+{n(result.rewardCore)} Core for your first practice win.</p>}
               <button type="button" className="btn primary wide" onClick={onClose}>
                 Continue
               </button>
@@ -204,39 +205,30 @@ export function DrillSheet({ onClose }: { onClose: () => void }) {
           ) : (
             <>
               <p>
-                <strong>The target held.</strong> Your {n(result.attack)} attack did not beat its {n(result.defense)} defense. This
-                target has lots of Walls and no Turrets. Which stance beats walls-heavy?
+                <strong>The base held.</strong> Drop Rams near the turret first (they go for turrets), then your Sparks and Mites. Fire ⚡ Surge where your
+                troops bunch up.
               </p>
-              <button type="button" className="btn primary wide" onClick={() => setResult(null)}>
-                Try another stance
+              <button
+                type="button"
+                className="btn primary wide"
+                onClick={() => {
+                  setResult(null);
+                  setRound((r) => r + 1);
+                }}
+              >
+                Try again
               </button>
             </>
           )}
         </>
       ) : (
         <>
-          <p>
-            Practice target: <strong>walls-heavy</strong> (Walls {2 * camp}, no Turrets). Defense {n(1200 * camp)}. Your Raid Camp is level{' '}
-            {camp}. Training never uses one of your 3 daily raids.
+          <p className="small">
+            A small practice base with one turret. The game lends you the troops, and it never uses one of your 3 daily raids. Sparks hit anything,
+            Rams go for turrets and smash walls, Mites slip over walls.
           </p>
-          <fieldset className="stances">
-            <legend>Pick a stance</legend>
-            {(['strike', 'siege', 'swarm'] as const).map((s) => (
-              <button
-                key={s}
-                type="button"
-                className={`btn stance${stance === s ? ' selected' : ''}`}
-                aria-pressed={stance === s}
-                onClick={() => setStance(s)}
-              >
-                <strong>{STANCE_NAMES[s]}</strong>
-                <span>{STANCE_LINES[s]}</span>
-              </button>
-            ))}
-          </fieldset>
-          <button type="button" className="btn primary wide" disabled={!stance || busy} onClick={send}>
-            Send training raid
-          </button>
+          <LiveBattle key={round} setup={setup} busy={busy} control={control} onFinish={(d, b, at) => void send(d, b, at)} />
+          {busy && <p className="muted small">Checking the result…</p>}
         </>
       )}
     </Sheet>
@@ -317,7 +309,7 @@ export function MissionsCard() {
       </ul>
       {me.drillDone && (
         <button type="button" className="link-btn" onClick={() => setDrill(true)}>
-          Practice in the training drill (free, no rewards after the first win)
+          Practice battle (free, no rewards after the first win)
         </button>
       )}
       {drill && <DrillSheet onClose={() => setDrill(false)} />}

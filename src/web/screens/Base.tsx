@@ -296,10 +296,10 @@ export function BaseScreen() {
           <MissionsCard />
         </>
       )}
-      {!guiding && <ArmyCard />}
+      <ArmyCard />
       <NodePower onPick={() => window.dispatchEvent(new Event('nodehold:mods'))} />
-      <Squad />
-      <LayoutEditor />
+      {!guiding && <Squad />}
+      {!guiding && <LayoutEditor />}
       {!guiding && <HardForkCard />}
       {building && data && (
         <Sheet title={`${building.name} · level ${building.level}`} onClose={() => setSelected(null)}>

@@ -110,7 +110,7 @@ export function LoopCard() {
       n: 3,
       key: 'attack',
       title: 'Win more Core',
-      body: `Train troops in the Army Camp, then drop them around other bases in the Wastes for up to 3 stars (${p.raidsLeft} of 3 raids left today).`,
+      body: `Train troops in the Raid Camp card, then drop them around other bases in the Wastes for up to 3 stars (${p.raidsLeft} of 3 raids left today).`,
       action: { label: 'Explore', run: () => go('world') },
     },
     {

@@ -80,7 +80,7 @@ export function GoalBar() {
   if (!me) return null;
   // While the getting-started guide shows, it is the one goal. Two pointers at once is confusing.
   if (coach && screen !== 'world') return null;
-  const firstRaid = coach !== null && (coach.id === 'scout' || coach.id === 'raid');
+  const firstRaid = coach !== null && coach.id === 'raid';
 
   const p = me.player;
   const open = camp?.openGates ?? 0;

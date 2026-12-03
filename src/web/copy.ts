@@ -9,23 +9,25 @@ export const HOW_IT_WORKS: readonly { title: string; body: string }[] = [
   { title: 'Play free', body: 'Open Nodehold and play as a guest. Your base is already making Core.' },
   {
     title: 'Upgrade',
-    body: 'Spend Core to upgrade a building: Node Core, Generator, Vault, Walls, Turrets, Raid Camp, or Pulse Beacon.',
+    body: 'Spend Core to upgrade a building: Node Core, Generator, Vault, Walls, Turrets, Raid Camp, or Pulse Beacon. Upgrades take a short time and need a free builder.',
   },
   {
-    title: 'Explore and raid',
-    body: 'Open Explore and walk the Wastes. Other nodes\' bases and outposts stand beside the road. Walk into one, pick a stance (Strike, Siege, or Swarm), and send a raid. Their base defends itself; you do not wait for them.',
+    title: 'Train troops',
+    body: 'Train Sparks, Rams and Mites in the Raid Camp card on your Base. Sparks hit anything, Rams go for turrets and smash walls, Mites slip over walls. Troops you drop in a raid are used up.',
+  },
+  {
+    title: 'Raid',
+    body: 'Open Explore and tap Attack nearest base, or walk into a base. Drop your troops on the glowing squares around it and fire ⚡ Surge and ✺ EMP. Half the base is a star, the Core is a star, everything is a star. More destroyed means more loot.',
+  },
+  {
+    title: 'Defend',
+    body: 'Rival crews attack your base while you are away. Place your Walls and Turrets in Base layout and tap Test to see which side is weak. Watch every defense in Rivals.',
   },
   {
     title: 'Come back later',
-    body: 'Read the report: Core earned, who raided you, and whether your shield is up. Then upgrade once and raid once more if you have attempts left.',
+    body: 'You get 3 raids a day, new missions and new shards. They refill at the daily reset. Collect your Core before your Vault fills up.',
   },
 ];
-
-export const STANCE_LINES = {
-  strike: 'Strike beats walls-heavy.',
-  siege: 'Siege beats turrets-heavy.',
-  swarm: 'Swarm beats a balanced base.',
-} as const;
 
 export const PULSE_NOTE =
   'Pulse is in-game Power. It is not VHP and cannot be cashed out. Wallets are never raided: other players can only take a capped share of in-game Core and Pulse.';

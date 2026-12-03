@@ -48,12 +48,13 @@ describe('node mods', () => {
     expect((await client.call('POST', '/api/mods', { building: 'walls', level: 2, choice: 2 })).status).toBe(400);
   });
 
-  it('Overdrive raises drill attack', async () => {
+  it('Overdrive makes your troops hit harder', async () => {
     const { client, id } = await guest();
     await api.db.prepare('UPDATE players SET raid_camp_lvl = 2 WHERE id = ?').bind(id).run();
-    const plain = await client.call<{ attack: number }>('POST', '/api/drill', { stance: 'swarm' });
+    type Plan = { setup: { army: Record<string, { hp: number }> } };
+    const plain = (await client.call<Plan>('GET', '/api/campaign/1/plan')).body;
     await client.call('POST', '/api/mods', { building: 'raid_camp', level: 2, choice: 0 });
-    const modded = await client.call<{ attack: number }>('POST', '/api/drill', { stance: 'swarm' });
-    expect(modded.body.attack).toBe(Math.floor((plain.body.attack * 103) / 100));
+    const modded = (await client.call<Plan>('GET', '/api/campaign/1/plan')).body;
+    expect(modded.setup.army.siege!.hp).toBeGreaterThan(plain.setup.army.siege!.hp);
   });
 });

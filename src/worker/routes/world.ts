@@ -38,7 +38,6 @@ import {
   type BattleSetup,
   type Boost,
   checkBoosts,
-  BATTLE_MAX_S,
   trophyChange,
   leagueBonus,
   type ArmyState,
@@ -50,6 +49,7 @@ import {
   mainKind,
   simulate,
 } from '../../game';
+import { parseBoosts, parseDrops, parseEndAt } from '../battleinput';
 import { ApiError, type ScoutRow, loadLive, loadScout, readJson, scoutMovesLeft, unlockStatements } from '../common';
 import { randomId } from '../crypto';
 import { findWanted } from '../wanted';
@@ -311,26 +311,6 @@ export interface ReportBody {
   leagueBonusCore?: number;
 }
 
-/** Read the client's troop drops. Anything odd is rejected later by checkDrops. */
-function parseDrops(raw: unknown[]): Drop[] {
-  if (raw.length > 40) throw new ApiError(400, 'bad_drops', 'Too many drops.');
-  return raw.map((item) => {
-    const o = (item ?? {}) as Record<string, unknown>;
-    const d: Drop = { kind: o.kind as Drop['kind'], x: Number(o.x), y: Number(o.y), n: Number(o.n) };
-    if (o.at !== undefined && o.at !== null) d.at = Number(o.at);
-    return d;
-  });
-}
-
-function parseBoosts(raw: unknown): Boost[] {
-  if (raw === undefined || raw === null) return [];
-  if (!Array.isArray(raw) || raw.length > 4) throw new ApiError(400, 'bad_drops', 'Bad boosts.');
-  return raw.map((b) => {
-    const o = (b ?? {}) as Record<string, unknown>;
-    return { kind: o.kind as Boost['kind'], x: Number(o.x), y: Number(o.y), at: Number(o.at) };
-  });
-}
-
 export function levelsOf(p: PlayerRow) {
   return {
     node_core: p.node_core_lvl,
@@ -464,8 +444,7 @@ world.post('/raids', async (c) => {
     const boosts = parseBoosts(body.boosts);
     const boostProblem = checkBoosts(boosts);
     if (boostProblem) throw new ApiError(400, 'bad_drops', boostProblem);
-    const endAt = body.endAt === undefined || body.endAt === null ? undefined : Number(body.endAt);
-    if (endAt !== undefined && (!Number.isFinite(endAt) || endAt < 0 || endAt > BATTLE_MAX_S)) throw new ApiError(400, 'bad_drops', 'Bad battle end.');
+    const endAt = parseEndAt(body.endAt);
     const result = simulate(setup, drops, undefined, { boosts, endAt });
     battle = { setup, drops, ...(boosts.length ? { boosts } : {}), ...(endAt !== undefined ? { endAt } : {}) };
     stars = result.stars;

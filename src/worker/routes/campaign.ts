@@ -11,10 +11,9 @@ import {
   campaignStage,
   fitIntoVault,
   isCampaignStage,
-  isStance,
   openGateCount,
   periodDay,
-  resolveCampaign,
+  gymSetup,
   shardRewardCore,
   shardSpots,
   spendCampaignEnergy,
@@ -43,6 +42,7 @@ import {
   hunterBounty,
   hunterRoutes,
 } from '../../game';
+import { playBattle } from '../battleinput';
 import { ApiError, checkRevision, loadLive, readJson } from '../common';
 import { grantUnitStatement, loadPower, loadUnits } from '../power';
 import { bumpStatement } from '../daily';
@@ -126,15 +126,24 @@ campaign.get('/campaign', async (c) => {
   });
 });
 
+/** GET /api/campaign/:stage/plan: the gym's base and the full camp it lends you. Never writes. */
+campaign.get('/campaign/:stage/plan', async (c) => {
+  const stage = Number(c.req.param('stage'));
+  if (!isCampaignStage(stage)) throw new ApiError(404, 'no_stage', 'There is no gym with that number.');
+  const { live } = await loadLive(c);
+  const power = await loadPower(c.env.DB, live.id);
+  return c.json({ setup: gymSetup(stage, live.raid_camp_lvl, power.attackPct) });
+});
+
 /**
- * POST /api/campaign/:stage/attack { stance, revision }. A win spends one energy
+ * POST /api/campaign/:stage/attack { drops, boosts, endAt, revision }: a troop-drop battle against the gym.
+ * The gym lends you a full camp, so your own army is not spent. A win spends one energy
  * and pays for every new star; a loss is free.
  */
 campaign.post('/campaign/:stage/attack', async (c) => {
   const stage = Number(c.req.param('stage'));
   if (!isCampaignStage(stage)) throw new ApiError(404, 'no_stage', 'There is no gym with that number.');
   const body = await readJson(c);
-  if (!isStance(body.stance)) throw new ApiError(400, 'bad_stance', 'Pick Strike, Siege or Swarm.');
   const db = c.env.DB;
   const now = c.var.now;
   const { row, live } = await loadLive(c, true);
@@ -147,16 +156,15 @@ campaign.post('/campaign/:stage/attack', async (c) => {
   if (before.energy <= 0) {
     throw new ApiError(400, 'no_energy', 'Out of gym energy. One comes back every 20 minutes.', { nextEnergyAt: before.nextAt });
   }
-  const outcome = resolveCampaign(live.raid_camp_lvl, body.stance, stage, power.attackPct[body.stance]);
+  // A troop-drop battle against the gym's base, with the full camp it lends you.
+  const played = playBattle(gymSetup(stage, live.raid_camp_lvl, power.attackPct), body);
+  const outcome = { winner: played.result.stars > 0 ? ('attacker' as const) : ('defender' as const), stars: played.result.stars };
   const base = {
     ok: true,
     stage,
-    stance: body.stance,
     winner: outcome.winner,
-    attack: outcome.attack,
-    defense: outcome.defense,
-    mix: outcome.mix,
     stars: outcome.stars,
+    destruction: played.result.destruction,
   };
   if (outcome.winner !== 'attacker') {
     return c.json({ ...base, bestStars: old, rewardCore: 0, coreKept: 0, rewardPulse: 0, energy: before.energy, nextEnergyAt: before.nextAt, revision: row.revision });

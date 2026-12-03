@@ -20,7 +20,7 @@ export function RaidConfirm({
   onClose: () => void;
   onDone: (r: RaidResponse['report'], refunded: boolean, battle: RaidBattle) => Promise<void>;
 }) {
-  const { say, me } = useGame();
+  const { say, me, go } = useGame();
   const [revenge, setRevenge] = useState(Boolean(target.revengeRaidId));
   const [setup, setSetup] = useState<BattleSetup | null>(null);
   const [busy, setBusy] = useState(false);
@@ -83,7 +83,20 @@ export function RaidConfirm({
       ) : !setup ? (
         <p className="muted">Loading their base…</p>
       ) : empty ? (
-        <p className="note warn">Your army is empty. Train troops in the Army Camp on your Base, then come back.</p>
+        <>
+          <p className="note warn">Your army is empty. Troops you drop in a raid are used up. Train new ones in the Raid Camp card on your Base: they are ready in seconds.</p>
+          <button
+            type="button"
+            className="btn primary wide"
+            onClick={() => {
+              onClose();
+              go('base');
+              window.setTimeout(() => document.getElementById('army')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
+            }}
+          >
+            Train troops
+          </button>
+        </>
       ) : (
         <>
           {target.revengeRaidId && (
@@ -97,7 +110,7 @@ export function RaidConfirm({
           {firstTime && (
             <ol className="attack-guide" aria-label="How to attack">
               <li className="now">1. Pick a troop below, then tap a glowing square around their base. The battle starts right away.</li>
-              <li className="now">2. Keep dropping squads while it runs. Rams go for turrets, Mites slip over walls.</li>
+              <li className="now">2. Keep dropping squads while it runs. Sparks hit anything, Rams go for turrets, Mites slip over walls.</li>
               <li className="now">3. Fire ⚡ Surge on your troops and ✺ EMP on turrets. Half the base is ★, the Core is ★, everything is ★.</li>
             </ol>
           )}

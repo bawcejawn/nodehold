@@ -30,3 +30,4 @@ export * from './leagues';
 export * from './starbonus';
 export * from './achievements';
 export * from './crews';
+export * from './gyms';

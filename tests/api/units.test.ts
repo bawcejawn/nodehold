@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type LocalApi, startLocalApi } from '../support/local-api';
+import { bestDrops } from '../support/battles';
+import type { BattleSetup } from '../../src/game';
 
 let api: LocalApi;
 beforeAll(async () => {
@@ -84,7 +86,8 @@ describe('units', () => {
     for (let s = 1; s <= 9; s++) {
       await api.db.prepare('INSERT INTO campaign_progress (player_id, stage, stars, at) VALUES (?, ?, 1, 0)').bind(id, s).run();
     }
-    const r = await client.call<{ unit: { kind: string } | null }>('POST', '/api/campaign/10/attack', { stance: 'strike' });
+    const plan = (await client.call<{ setup: BattleSetup }>('GET', '/api/campaign/10/plan')).body;
+    const r = await client.call<{ unit: { kind: string } | null }>('POST', '/api/campaign/10/attack', { drops: bestDrops(plan.setup) });
     expect(r.status).toBe(200);
     expect(r.body.unit?.kind).toBe('bulwark');
     expect((await me(client)).units.some((u) => u.kind === 'bulwark')).toBe(true);

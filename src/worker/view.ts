@@ -45,6 +45,8 @@ import {
   builderCount,
   nextBuilderAt,
   buildSeconds,
+  type ArmyState,
+  TROOP_KINDS,
 } from '../game';
 import { activeShieldEndsAt, type ScoutRow, resetInfo, scoutMovesLeft } from './common';
 import type { Env } from './env';
@@ -63,6 +65,7 @@ export interface MeExtras {
   layout: Layout;
   builds: Build[];
   stars: { stars: number; claimed: boolean };
+  army: ArmyState;
 }
 
 export function levelOf(p: PlayerRow, type: BuildingType): number {
@@ -120,6 +123,8 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
       const nx = nextLeague(t);
       return { trophies: t, id: l.id, name: l.name, bonusPct: l.bonusPct, next: nx ? { name: nx.name, min: nx.min } : null };
     })(),
+    /** Troops ready and in training, so the guide and the raid button can tell when the army is empty. */
+    army: { ready: TROOP_KINDS.reduce((sum, k) => sum + extras.army.troops[k], 0), training: extras.army.queue.length },
     builders: { total: builderCount(p.node_core_lvl), busy: extras.builds.length, nextAt: nextBuilderAt(p.node_core_lvl), builds: extras.builds },
     fork: { forks: p.forks ?? 0, badge: forkBadge(p.forks ?? 0), can: canFork(p.node_core_lvl, p.forks ?? 0), unlockAt: FORK_UNLOCK_NODE_CORE, max: MAX_FORKS, coreBp: forkCoreBp(p.forks ?? 0), attackPct: forkAttackPct(p.forks ?? 0) },
     player: {
