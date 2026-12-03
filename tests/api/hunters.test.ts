@@ -42,6 +42,8 @@ describe('glitch hunters', () => {
     const gold = camp.shards.find((s) => s.gold && s.index < 3)!;
     const plain = camp.shards.find((s) => !s.gold && s.index < 3)!;
     const a = await client.call<{ coreKept: number }>('POST', `/api/world/shards/${plain.index}/collect`);
+    // Pretend the walk between the two shards took a while (the reach check is not under test here).
+    await api.db.prepare('UPDATE world_pos SET at = at - 600000').run();
     const b = await client.call<{ coreKept: number }>('POST', `/api/world/shards/${gold.index}/collect`);
     expect(a.body.coreKept).toBe(camp.shardCore);
     expect(b.body.coreKept).toBe(camp.shardCore * GOLD_SHARD_MULT);

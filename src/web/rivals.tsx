@@ -69,7 +69,7 @@ export function NemesisCard({ data, compact = false }: { data: RivalsResponse; c
       ) : (
         <span className="muted small">{x.shielded ? 'They are shielded for now. Build up and hit back later.' : x.locked ? 'Their base is behind a gate. Beat the warden to reach it.' : 'Grow your node to take them on.'}</span>
       )}
-      {!x.beatable && canHit && <span className="muted small">Their defense is above your attack. Upgrade your Raid Camp or pick the counter stance.</span>}
+      {!x.beatable && canHit && <span className="muted small">A tough base. Upgrade your Raid Camp or train more troops first.</span>}
     </section>
   );
 }

@@ -89,7 +89,7 @@ export function NodePower({ onPick }: { onPick: () => void }) {
       <div className="np-row">
         <span>
           Attack <strong>+{b.attackPct.strike}% / +{b.attackPct.siege}% / +{b.attackPct.swarm}%</strong>
-          <em className="muted small"> Strike / Siege / Swarm</em>
+          <em className="muted small"> Sparks / Rams / Mites</em>
         </span>
         <span>Defense <strong>+{b.defensePct}%</strong></span>
         <span>Salvage <strong>+{b.salvagePct}%</strong></span>

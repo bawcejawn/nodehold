@@ -50,16 +50,23 @@ export function scoutedSides(pick: number): [Side, Side] {
   return [CREW_SIDES[a] as Side, CREW_SIDES[b] as Side];
 }
 
-/** Which side the crew comes from and its drops: of the two sides it scouted, the one where it destroys more. */
+/**
+ * Which side the crew comes from and its drops: of the two sides it scouted, the one fewer turrets cover
+ * (then fewer walls). Cheap on purpose: the server runs only one battle per crew raid.
+ */
 export function crewAttack(setup: BattleSetup, pick: number): { side: Side; drops: Drop[] } {
-  let best: { side: Side; drops: Drop[]; score: number } | null = null;
-  for (const side of scoutedSides(pick)) {
-    const drops = crewWave(setup, side);
-    const r = simulate(setup, drops);
-    const score = r.stars * 1000 + r.destruction;
-    if (!best || score > best.score) best = { side, drops, score };
-  }
-  return { side: best!.side, drops: best!.drops };
+  const [a, b] = scoutedSides(pick);
+  const weight = (side: Side) => sideCover(setup, side) * 100 + sideWalls(setup, side);
+  const side = weight(b) < weight(a) ? b : a;
+  return { side, drops: crewWave(setup, side) };
+}
+
+/** Walls on a side's half of the base. */
+function sideWalls(setup: BattleSetup, side: Side): number {
+  const c = LAYOUT_CENTER;
+  return setup.structures.filter(
+    (s) => s.kind === 'wall' && (side === 'west' ? s.x < c : side === 'east' ? s.x > c : side === 'north' ? s.y < c : s.y > c),
+  ).length;
 }
 
 /** Crew attack strength bonus in percent for a plan (-10 to +14). */
@@ -81,7 +88,7 @@ export function sideCover(setup: BattleSetup, side: Side): number {
  * Percent of a full camp a crew brings, by level (1 to 8). Tuned so a base with the starting layout,
  * walls and turrets at most one level behind, holds about half the time.
  */
-export const CREW_ARMY_PCT: readonly number[] = [60, 60, 45, 60, 75, 75, 60, 70];
+export const CREW_ARMY_PCT: readonly number[] = [55, 55, 55, 85, 85, 80, 70, 85];
 
 export function crewArmyPct(level: number): number {
   return CREW_ARMY_PCT[Math.min(CREW_ARMY_PCT.length, Math.max(1, level)) - 1] ?? 60;

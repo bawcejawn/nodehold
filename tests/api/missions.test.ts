@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type LocalApi, startLocalApi } from '../support/local-api';
+import { LOSING_DROPS, bestDrops } from '../support/battles';
+import { drillSetup } from '../../src/game';
 
 let api: LocalApi;
 beforeAll(async () => {
@@ -38,39 +40,38 @@ async function guest() {
 const getMe = async (c: Awaited<ReturnType<typeof guest>>['client']) => (await c.call<Me>('GET', '/api/me')).body;
 
 describe('training drill', () => {
-  it('the wrong stance is held off and pays nothing; Strike wins and pays 150 Core once', async () => {
+  it('a lost practice battle pays nothing; a win pays 150 Core once', async () => {
     const { client } = await guest();
     let me = await getMe(client);
     expect(me.drillDone).toBe(false);
 
-    const swarm = await client.call<{ winner: string; attack: number; defense: number; rewardCore: number }>('POST', '/api/drill', {
-      stance: 'swarm',
+    const lost = await client.call<{ winner: string; stars: number; rewardCore: number }>('POST', '/api/drill', {
+      drops: LOSING_DROPS,
       revision: me.player.revision,
     });
-    expect(swarm.body.winner).toBe('defender');
-    expect(swarm.body.attack).toBe(1000);
-    expect(swarm.body.defense).toBe(1200);
-    expect(swarm.body.rewardCore).toBe(0);
+    expect(lost.body.winner).toBe('defender');
+    expect(lost.body.stars).toBe(0);
+    expect(lost.body.rewardCore).toBe(0);
 
-    const strike = await client.call<{ winner: string; rewardCore: number; firstWin: boolean }>('POST', '/api/drill', {
-      stance: 'strike',
+    const won = await client.call<{ winner: string; rewardCore: number; firstWin: boolean }>('POST', '/api/drill', {
+      drops: bestDrops(drillSetup()),
       revision: me.player.revision,
     });
-    expect(strike.body.winner).toBe('attacker');
-    expect(strike.body.firstWin).toBe(true);
-    expect(strike.body.rewardCore).toBe(150);
+    expect(won.body.winner).toBe('attacker');
+    expect(won.body.firstWin).toBe(true);
+    expect(won.body.rewardCore).toBe(150);
     me = await getMe(client);
     expect(me.drillDone).toBe(true);
     expect(me.player.core).toBeGreaterThanOrEqual(350);
 
-    const again = await client.call<{ winner: string; rewardCore: number }>('POST', '/api/drill', { stance: 'strike', revision: me.player.revision });
+    const again = await client.call<{ winner: string; rewardCore: number }>('POST', '/api/drill', { drops: bestDrops(drillSetup()), revision: me.player.revision });
     expect(again.body.winner).toBe('attacker');
     expect(again.body.rewardCore).toBe(0);
   });
 
   it('the drill never spends a raid attempt', async () => {
     const { client, me } = await guest();
-    await client.call('POST', '/api/drill', { stance: 'siege', revision: me.player.revision });
+    await client.call('POST', '/api/drill', { drops: bestDrops(drillSetup()), revision: me.player.revision });
     const after = await client.call<{ player: { raidsLeft: number } }>('GET', '/api/me');
     expect(after.body.player.raidsLeft).toBe(3);
   });

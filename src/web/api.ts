@@ -93,6 +93,7 @@ export interface MeResponse {
   rank: { rank: number; pending: number[]; pendingCore: number; pendingPulse: number; nextReward: number };
   starBonus: { stars: number; goal: number; claimed: boolean; reward: { core: number; pulse: number } };
   league: { trophies: number; id: string; name: string; bonusPct: number; next: { name: string; min: number } | null };
+  army: { ready: number; training: number };
   builders: { total: number; busy: number; nextAt: number | null; builds: { type: BuildingType; level: number; doneAt: number }[] };
   fork: { forks: number; badge: string | null; can: boolean; unlockAt: number; max: number; coreBp: number; attackPct: number };
   player: {
@@ -149,12 +150,8 @@ export interface DailyView {
 export interface DrillResponse {
   ok: boolean;
   winner: 'attacker' | 'defender';
-  stance: Stance;
-  mix: 'walls_heavy' | 'turrets_heavy' | 'balanced';
-  attack: number;
-  defense: number;
-  walls: number;
-  turrets: number;
+  stars: number;
+  destruction: number;
   rewardCore: number;
   firstWin: boolean;
 }

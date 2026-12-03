@@ -177,3 +177,7 @@ Check: pass (lint, typecheck, 269 tests, raid smoke). Practice build: live battl
 ## 2026-12-02 — v2 overhaul step 30: hunters without the reset, defense that matters (O30.1–O30.3)
 Carl: hunters' reset to the start is annoying, and the game still misses a core loop. Diagnosis: the defend half of the loop was missing (crew raids were number rolls, so your base never mattered). Hunters are now a light hazard (PR #35). Crew raids are now real battles on your layout with replays, and the layout editor has a Test button. No migration.
 Check: pass (lint, typecheck, 275 tests, raid smoke). Practice build: layout test shows each side, replay of the weakest side.
+
+## 2026-12-03 — playtest review, fixes 1 and 2 (O31.1–O31.2)
+Carl's playtest bot dead-ended after one raid: the guide hid the troop card and waited on an unread report. Fixed, and the guide is now one loop (practice battle, Node Core, Vault, raid, train). Gyms and the drill now use troop drops (new GET /campaign/:stage/plan). No migration.
+Check: pass (lint, typecheck, 276 tests, raid smoke). Practice build: practice battle won 3 stars, troop card visible during the guide.

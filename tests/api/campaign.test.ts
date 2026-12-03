@@ -1,6 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CAMPAIGN_ENERGY_MAX, WORLD_EVENTS, campaignStage, withEventBonus } from '../../src/game';
 import { type LocalApi, startLocalApi } from '../support/local-api';
+import { LOSING_DROPS, bestDrops } from '../support/battles';
+import type { BattleSetup } from '../../src/game';
+
+type Client = ReturnType<LocalApi['client']>;
+async function win(client: Client, stage: number) {
+  const plan = (await client.call<{ setup: BattleSetup }>('GET', `/api/campaign/${stage}/plan`)).body;
+  return client.call<Attack & { error?: string }>('POST', `/api/campaign/${stage}/attack`, { drops: bestDrops(plan.setup) });
+}
 
 let api: LocalApi;
 beforeAll(async () => {
@@ -45,7 +53,7 @@ describe('node gyms', () => {
 
   it('a win pays new stars once and spends energy; the next gym opens', async () => {
     const { client } = await guest();
-    const r = await client.call<Attack>('POST', '/api/campaign/1/attack', { stance: 'strike' });
+    const r = await win(client, 1);
     expect(r.status).toBe(200);
     expect(r.body.winner).toBe('attacker');
     expect(r.body.stars).toBe(3);
@@ -53,7 +61,7 @@ describe('node gyms', () => {
     const gymPct = WORLD_EVENTS.find((e) => e.id === ev.id)!.gymPct;
     expect(r.body.rewardCore).toBe(withEventBonus(campaignStage(1).rewardCore + 2 * Math.floor(campaignStage(1).rewardCore / 4), gymPct));
     expect(r.body.energy).toBe(CAMPAIGN_ENERGY_MAX - 1);
-    const again = await client.call('POST', '/api/campaign/1/attack', { stance: 'strike' });
+    const again = await win(client, 1);
     expect(again.status).toBe(400);
     const camp = (await client.call<Camp>('GET', '/api/campaign')).body;
     expect(camp.stages[0]!.stars).toBe(3);
@@ -62,24 +70,31 @@ describe('node gyms', () => {
 
   it('refuses a locked gym, and a loss is free', async () => {
     const { client, id } = await guest();
-    expect((await client.call('POST', '/api/campaign/3/attack', { stance: 'strike' })).status).toBe(400);
-    // Open gym 5 (1,520 defense), which a level 1 Raid Camp cannot beat.
+    expect((await client.call('POST', '/api/campaign/3/attack', { drops: LOSING_DROPS })).status).toBe(400);
+    // Open gym 5 and send one Mite: it cannot win.
     for (const s of [1, 2, 3, 4]) {
       await api.db.prepare('INSERT INTO campaign_progress (player_id, stage, stars, at) VALUES (?, ?, 1, 0)').bind(id, s).run();
     }
-    const lost = await client.call<Attack>('POST', '/api/campaign/5/attack', { stance: 'swarm' });
+    const lost = await client.call<Attack>('POST', '/api/campaign/5/attack', { drops: LOSING_DROPS });
     expect(lost.body.winner).toBe('defender');
     expect(lost.body.rewardCore).toBe(0);
     expect(lost.body.energy).toBe(CAMPAIGN_ENERGY_MAX);
+  });
+
+  it('rejects drops it did not lend you', async () => {
+    const { client } = await guest();
+    const r = await client.call<{ error: string }>('POST', '/api/campaign/1/attack', { drops: [{ kind: 'siege', x: -1, y: 3, n: 99, at: 0 }] });
+    expect(r.status).toBe(400);
+    expect((await client.call('POST', '/api/campaign/1/attack', {})).status).toBe(400);
   });
 
   it('runs out of energy after 5 wins', async () => {
     const { client, id } = await guest();
     await api.db.prepare('UPDATE players SET raid_camp_lvl = 8 WHERE id = ?').bind(id).run();
     for (let s = 1; s <= 5; s++) {
-      expect((await client.call('POST', `/api/campaign/${s}/attack`, { stance: 'strike' })).status).toBe(200);
+      expect((await win(client, s)).status).toBe(200);
     }
-    const out = await client.call<{ error: string }>('POST', '/api/campaign/6/attack', { stance: 'strike' });
+    const out = await win(client, 6);
     expect(out.status).toBe(400);
   });
 });

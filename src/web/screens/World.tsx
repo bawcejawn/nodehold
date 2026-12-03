@@ -4,14 +4,11 @@ import {
   CAMPAIGN_ZONES,
   type DefenseMix,
   type Point,
-  STANCES,
   type Stance,
   type UnitKind,
   UNITS,
   WORLD_H,
   WORLD_W,
-  attackPower,
-  boosted,
   buildWorld,
   findPath,
   GOLD_SHARD_MULT,
@@ -26,15 +23,19 @@ import {
   hunterRoutes,
   patrolAt,
   periodDay,
-  stancePct,
   tileAt,
   walkable,
   zoneOf,
+  type BattleSetup,
+  type Boost,
+  type Drop,
+  gymLevel,
 } from '../../game';
 import { ApiFailure, api, type MapBase, type RaidResponse } from '../api';
-import { BattleScene, PowerPreview, Stars, UnitArt } from '../art';
+import { Stars, UnitArt } from '../art';
+import { LiveBattle } from '../battle';
 import { Sheet } from '../chrome';
-import { MIX_NAMES, STANCE_NAMES, duration, n } from '../format';
+import { duration, n } from '../format';
 import { centerOf, fx } from '../fx';
 import { useGame } from '../game';
 import { EventBanner } from '../events';
@@ -75,11 +76,9 @@ interface CampaignResponse {
 
 interface AttackResponse {
   stage: number;
-  stance: Stance;
   winner: 'attacker' | 'defender';
-  attack: number;
-  defense: number;
   stars: number;
+  destruction: number;
   bestStars: number;
   rewardCore: number;
   coreKept: number;
@@ -1262,35 +1261,32 @@ function GymSheet({
   onResult: (r: AttackResponse) => void;
 }) {
   const { say, go } = useGame();
-  // The Raid Camp level that beats this gym with its best stance, for the "power up" hint.
-  const needLevel = [1, 2, 3, 4, 5, 6, 7, 8].find((l) => STANCES.some((s) => boosted(attackPower(l, stancePct(s, gym.mix)), data.attackPct[s]) > gym.defense)) ?? 8;
-  const powerUp = (
-    <button type="button" className="btn wide" onClick={() => go('base')}>
-      Power up my node
-    </button>
-  );
-  const [stance, setStance] = useState<Stance | null>(null);
+  const [setup, setSetup] = useState<BattleSetup | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<AttackResponse | null>(null);
-  const runs = useRef(0);
-  const rows = STANCES.map((s) => ({ stance: s, attack: boosted(attackPower(data.raidCampLevel, stancePct(s, gym.mix)), data.attackPct[s]), best: false }));
-  const top = Math.max(...rows.map((r) => r.attack));
-  for (const r of rows) r.best = r.attack === top && rows.filter((x) => x.attack === top).length === 1;
+  const [round, setRound] = useState(0);
+  const control = useRef<{ started: boolean; end: () => void } | null>(null);
+  const open = gym.unlocked && gym.stars < 3 && data.energy > 0;
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    api<{ setup: BattleSetup }>('GET', `/campaign/${gym.stage}/plan`)
+      .then((r) => live && setSetup(r.setup))
+      .catch((e) => say(e instanceof Error ? e.message : 'Could not load the gym.'));
+    return () => {
+      live = false;
+    };
+  }, [open, gym.stage, say]);
 
-  async function attack(e: React.MouseEvent) {
-    if (!stance) return;
+  async function send(drops: Drop[], boosts: Boost[], endAt: number) {
     setBusy(true);
-    const from = centerOf(e.currentTarget);
     try {
-      const r = await api<AttackResponse>('POST', `/campaign/${gym.stage}/attack`, { stance });
-      runs.current += 1;
+      const r = await api<AttackResponse>('POST', `/campaign/${gym.stage}/attack`, { drops, boosts, endAt });
       setResult(r);
       onResult(r);
       if (r.coreKept > 0) {
-        window.setTimeout(() => {
-          fx.fly(from, centerOf(document.getElementById('stat-core')), '#f2b84b', 12);
-          play('collect');
-        }, 4200);
+        fx.fly(centerOf(document.querySelector('.battle-board')), centerOf(document.getElementById('stat-core')), '#f2b84b', 12);
+        play('collect');
       }
     } catch (err) {
       say(err instanceof Error ? err.message : 'The challenge could not start.');
@@ -1301,20 +1297,17 @@ function GymSheet({
   }
 
   const title = `${gym.boss ? 'Warden · ' : ''}Gym ${gym.stage}: ${gym.name}`;
+  const close = () => {
+    if (control.current?.started && !result) control.current.end();
+    else onClose();
+  };
   if (result) {
     const won = result.winner === 'attacker';
     return (
       <Sheet title={title} onClose={onClose}>
-        <BattleScene
-          key={runs.current}
-          attack={result.attack}
-          defense={result.defense}
-          stance={result.stance}
-          breached={won}
-          attackerName="You"
-          defenderName={gym.name}
-          seed={`gym-${gym.stage}-${runs.current}`}
-        />
+        <p className="bt-final">
+          <Stars count={result.stars} /> <strong>{result.destruction}% destroyed</strong>
+        </p>
         {won ? (
           <p>
             <strong>Gym beaten!</strong>{' '}
@@ -1324,8 +1317,7 @@ function GymSheet({
           </p>
         ) : (
           <p>
-            <strong>The gym held.</strong> Your {n(result.attack)} attack did not beat its {n(result.defense)} defense. A loss costs no energy.{' '}
-            {data.raidCampLevel < needLevel ? `Raid Camp level ${needLevel} beats it.` : 'Try the starred stance.'}
+            <strong>The gym held.</strong> You need at least 50% destroyed or the Core down for a star. A loss costs no energy, so try again: send Rams at the turrets first, then use ⚡ Surge where your troops bunch up.
           </p>
         )}
         {won && result.unit && (
@@ -1336,33 +1328,48 @@ function GymSheet({
             </p>
           </div>
         )}
-        {won && result.coreKept > 0 && <p className="note">Spend the loot on your base: Raid Camp hits harder, Walls and Turrets keep raiders out.</p>}
         <button type="button" className="btn primary wide" onClick={onClose}>
           Continue exploring
         </button>
-        {won && result.bestStars < 3 && data.energy > 0 && (
-          <button type="button" className="btn wide" onClick={() => setResult(null)}>
-            Go for more stars
+        {(!won || result.bestStars < 3) && result.energy > 0 && (
+          <button
+            type="button"
+            className="btn wide"
+            onClick={() => {
+              setResult(null);
+              setRound((r) => r + 1);
+            }}
+          >
+            {won ? 'Go for more stars' : 'Try again'}
           </button>
         )}
-        {(result.coreKept > 0 || !won) && powerUp}
+        {!won && (
+          <button type="button" className="btn wide" onClick={() => go('base')}>
+            Power up my Raid Camp
+          </button>
+        )}
       </Sheet>
     );
   }
 
   return (
-    <Sheet title={title} onClose={onClose}>
+    <Sheet title={title} onClose={close}>
       <p className="muted small">
-        {gym.zone} · {MIX_NAMES[gym.mix]} defense {n(gym.defense)}
+        {gym.zone} · Gym base level {gymLevel(gym.stage)}
+        {gym.boss ? ' · Warden' : ''}
       </p>
       <Stars count={gym.stars} />
       {!gym.unlocked ? (
         <p className="note">Locked. Beat gym {gym.stage - 1} first.</p>
       ) : gym.stars >= 3 ? (
         <p className="note">All 3 stars. This gym is cleared.</p>
+      ) : data.energy <= 0 ? (
+        <p className="note warn">Out of gym energy. One comes back every 20 minutes.</p>
+      ) : !setup ? (
+        <p className="muted">Loading the gym…</p>
       ) : (
         <>
-          <p>
+          <p className="small">
             {gym.stars === 0 ? (
               <>
                 First win: <strong>+{n(gym.rewardCore)} Core</strong> and <strong>+{gym.rewardPulse} Pulse</strong>.
@@ -1370,26 +1377,13 @@ function GymSheet({
             ) : (
               <>Each new star: +{n(Math.floor(gym.rewardCore / 4))} Core and +1 Pulse.</>
             )}{' '}
-            Win by 20% for 2 stars, by 50% for 3.
+            The gym lends you a full camp of troops, so your own army is not spent. A win costs 1 energy, a loss is free.
           </p>
-          <PowerPreview rows={rows} defense={gym.defense} />
-          {data.raidCampLevel < needLevel && (
-            <p className="note warn">
-              Your Raid Camp is level {data.raidCampLevel}. You need level {needLevel} to win here. Gym loot and shards pay the Core for it.
-            </p>
+          {gymLevel(gym.stage) > data.raidCampLevel + 1 && (
+            <p className="note warn">This gym is level {gymLevel(gym.stage)}. Your Raid Camp is level {data.raidCampLevel}, so its troops are weaker. Upgrade it to hit harder.</p>
           )}
-          <fieldset className="stances">
-            <legend>Pick a stance</legend>
-            {STANCES.map((s) => (
-              <button key={s} type="button" className={`btn stance${stance === s ? ' selected' : ''}`} aria-pressed={stance === s} onClick={() => setStance(s)}>
-                <strong>{STANCE_NAMES[s]}</strong>
-                <span>{n(rows.find((r) => r.stance === s)?.attack ?? 0)} attack</span>
-              </button>
-            ))}
-          </fieldset>
-          <button type="button" className="btn primary wide big-cta" disabled={!stance || busy || data.energy <= 0} onClick={attack}>
-            {data.energy > 0 ? 'Challenge the gym (1 energy if you win)' : 'Out of energy'}
-          </button>
+          <LiveBattle key={round} setup={setup} busy={busy} control={control} onFinish={(d, b, at) => void send(d, b, at)} />
+          {busy && <p className="muted small">Checking the result…</p>}
         </>
       )}
     </Sheet>

@@ -1,4 +1,4 @@
-// Army Camp card: train troops with Core and see them get ready.
+// Raid Camp troops card: train troops with Core and see them get ready.
 import { useCallback, useEffect, useState } from 'react';
 import { TROOP_INFO, TROOP_KINDS, type TroopKind } from '../game';
 import { api } from './api';
@@ -74,8 +74,8 @@ export function ArmyCard() {
   const free = army.capacity - army.used;
   const lastAt = army.queue.length ? army.queue[army.queue.length - 1]!.at : null;
   return (
-    <section className="card army-card" id="army" aria-label="Army Camp">
-      <h2 className="section-title">Army Camp</h2>
+    <section className="card army-card" id="army" aria-label="Raid Camp troops">
+      <h2 className="section-title">Raid Camp · Train troops</h2>
       <div className="meter" role="progressbar" aria-valuemin={0} aria-valuemax={army.capacity} aria-valuenow={army.used} aria-label="Camp space used">
         <div className="meter-fill" style={{ width: `${Math.min(100, (army.used / army.capacity) * 100)}%` }} />
       </div>

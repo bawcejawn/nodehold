@@ -37,7 +37,8 @@ export function ago(ms: number, now: number): string {
   return `${Math.floor(d / 86_400_000)}d ago`;
 }
 
-export const STANCE_NAMES = { strike: 'Strike', siege: 'Siege', swarm: 'Swarm' } as const;
+/** Old raid reports and attack bonuses name the troop type they favour. */
+export const STANCE_NAMES = { strike: 'Sparks', siege: 'Rams', swarm: 'Mites' } as const;
 export const MIX_NAMES = { walls_heavy: 'Walls-heavy', turrets_heavy: 'Turrets-heavy', balanced: 'Balanced' } as const;
 
 /** A countdown with seconds: "45s", "4m 05s", "1h 20m". */

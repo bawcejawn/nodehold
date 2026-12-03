@@ -21,6 +21,7 @@ import {
   builderCount,
 } from '../../game';
 import { loadBuilds } from '../builds';
+import { loadArmy } from '../army';
 import { starsToday } from './goals';
 import { ApiError, activeShieldEndsAt, checkRevision, loadLive, loadScout, readJson, resetInfo, scoutMovesLeft, unlockStatements } from '../common';
 import type { AppEnv } from '../env';
@@ -44,15 +45,16 @@ async function extrasFor(db: D1Database, p: PlayerRow, now: number): Promise<MeE
     loadDrillDone(db, p.id),
     loadOverclockAt(db, p.id),
   ]);
-  const [milestones, mods, units, layout, builds, stars] = await Promise.all([
+  const [milestones, mods, units, layout, builds, stars, army] = await Promise.all([
     loadMilestones(db, p.id),
     loadMods(db, p.id),
     loadUnits(db, p.id),
     loadLayout(db, p.id, p.walls_lvl, p.turrets_lvl),
     loadBuilds(db, p.id),
     starsToday(db, p),
+    loadArmy(db, p.id, now),
   ]);
-  return { daily, drillDone, overclockAt, milestones, mods, units, layout, builds, stars };
+  return { daily, drillDone, overclockAt, milestones, mods, units, layout, builds, stars, army };
 }
 
 /** GET /api/me: computed on read, never writes. */
