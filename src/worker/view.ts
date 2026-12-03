@@ -46,6 +46,7 @@ import {
   nextBuilderAt,
   buildSeconds,
   type ArmyState,
+  nextRivalRaidAt,
   TROOP_KINDS,
 } from '../game';
 import { activeShieldEndsAt, type ScoutRow, resetInfo, scoutMovesLeft } from './common';
@@ -123,6 +124,8 @@ export function meView(p: PlayerRow, boost: BoostInfo, scout: ScoutRow, env: Env
       const nx = nextLeague(t);
       return { trophies: t, id: l.id, name: l.name, bonusPct: l.bonusPct, next: nx ? { name: nx.name, min: nx.min } : null };
     })(),
+    /** The next planned rival crew raid (a countdown on the Base). Crews skip it while you are shielded. */
+    nextCrewRaidAt: nextRivalRaidAt(p.id, now),
     /** Troops ready and in training, so the guide and the raid button can tell when the army is empty. */
     army: { ready: TROOP_KINDS.reduce((sum, k) => sum + extras.army.troops[k], 0), training: extras.army.queue.length },
     builders: { total: builderCount(p.node_core_lvl), busy: extras.builds.length, nextAt: nextBuilderAt(p.node_core_lvl), builds: extras.builds },

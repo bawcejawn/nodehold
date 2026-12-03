@@ -31,14 +31,14 @@ describe('missionsForDay', () => {
 
 describe('checkClaim', () => {
   const c = { ...emptyCounters(), upgrades: 5, moves: 9, scouted: 9, raids: 9, wins: 9, counter_wins: 9 };
-  it('pays 100 Core per Node Core level and 2 Pulse', () => {
-    expect(checkClaim(20000, c, 0, 0, 3)).toEqual({ ok: true, bit: 1, core: 300, pulse: 2 });
+  it('pays 60 Core per Node Core level and 2 Pulse', () => {
+    expect(checkClaim(20000, c, 0, 0, 3)).toEqual({ ok: true, bit: 1, core: 180, pulse: 2 });
   });
   it('refuses a claimed mission, an unfinished one and the early bonus', () => {
     expect(checkClaim(20000, c, 1, 0, 1)).toEqual({ ok: false, reason: 'claimed' });
     expect(checkClaim(20000, emptyCounters(), 0, 0, 1)).toEqual({ ok: false, reason: 'not_done' });
     expect(checkClaim(20000, c, 0b0111, 4, 1)).toEqual({ ok: false, reason: 'not_done' });
-    expect(checkClaim(20000, c, 0b1111, 4, 2)).toEqual({ ok: true, bit: 16, core: 500, pulse: 5 });
+    expect(checkClaim(20000, c, 0b1111, 4, 2)).toEqual({ ok: true, bit: 16, core: 300, pulse: 5 });
     expect(checkClaim(20000, c, 0, 5, 1)).toEqual({ ok: false, reason: 'unknown' });
   });
 });

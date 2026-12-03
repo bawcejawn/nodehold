@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiFailure, api, type BaseResponse, type BuildingType, type BuildingView } from '../api';
 import { isModBuilding, levelUnlocks, suggestUpgrade, unlockTrack } from '../../game';
 import { BuildingIcon } from '../art';
-import { Sheet, TonightStrip } from '../chrome';
+import { Sheet, TonightStrip, VaultWarning } from '../chrome';
 import { MissionsCard, useCoachStep } from '../coach';
 import { clock, duration, n } from '../format';
 import { centerOf, fx } from '../fx';
@@ -226,6 +226,7 @@ export function BaseScreen() {
       {!guiding && <LoopCard />}
       {!guiding && <EventBanner />}
       {!guiding && <ClimbCard />}
+      <VaultWarning />
       {!guiding && <TonightStrip />}
       {p && !guiding && (
         <section id="vault" className={`vault-meter${full ? ' full' : ''}`} aria-label="Vault">

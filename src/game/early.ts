@@ -8,8 +8,9 @@ export function isRookie(createdAt: number, now: number): boolean {
 }
 
 /** A win on a computer outpost always pays at least this much Core. */
-export function outpostLootFloor(raidCampLevel: number): number {
-  return 60 * raidCampLevel;
+export function outpostLootFloor(raidCampLevel: number, destructionPct = 100): number {
+  // Raids are the best Core in the game: a 3-star outpost raid pays more than a mission or a shard.
+  return Math.floor((250 * raidCampLevel * destructionPct) / 100);
 }
 
 /** Outposts recover faster than players, so there is always a target. */

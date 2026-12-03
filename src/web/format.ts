@@ -25,6 +25,11 @@ export function easternTime(ms: number): string {
   }
 }
 
+/** A clock time in the player's own time zone, like "7:00 PM". */
+export function clockTime(ms: number): string {
+  return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(ms);
+}
+
 export function localTime(ms: number): string {
   return new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(ms);
 }

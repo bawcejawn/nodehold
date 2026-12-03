@@ -48,7 +48,7 @@ describe('opening reward and Node Rank', () => {
     const me = (await client.call<Me>('GET', '/api/me')).body;
     expect(me.rank.rank).toBe(4);
     expect(me.rank.pending).toEqual([2, 3, 4]);
-    expect(me.rank.pendingCore).toBe(200 + 250 + 300);
+    expect(me.rank.pendingCore).toBe(70 + 90 + 110);
     const r = await client.call<{ ranks: number[]; pulse: number }>('POST', '/api/rank/claim');
     expect(r.status).toBe(200);
     expect(r.body.ranks).toEqual([2, 3, 4]);

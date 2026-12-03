@@ -321,7 +321,7 @@ export function shardSpots(day: number): Point[] {
 
 /** Core for one shard: 25 per Node Core level. */
 export function shardRewardCore(nodeCoreLevel: number): number {
-  return 25 * nodeCoreLevel;
+  return 15 * nodeCoreLevel;
 }
 
 export function gymStageAt(w: WorldMap, x: number, y: number): number | null {

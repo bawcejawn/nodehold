@@ -68,7 +68,7 @@ describe('early-game safety net', () => {
     expect(await raidsLeft(old.a.client)).toBe(2);
   });
 
-  it('a win on an outpost pays at least 60 Core x Raid Camp and shields it for 4 hours', async () => {
+  it('a win on an outpost pays up to 250 Core x Raid Camp (what it holds) and shields it for 4 hours', async () => {
     const { a, d } = await pair({ is_bot: 1, walls_lvl: 1, turrets_lvl: 1, node_core_lvl: 1, core: 300 }, { raid_camp_lvl: 2, node_core_lvl: 2 });
     const r = await a.client.call<{ report: { winner: string; lootCore: number; defenderShieldEndsAt: number } }>('POST', '/api/raids', {
       defenderId: d.id,
@@ -76,7 +76,7 @@ describe('early-game safety net', () => {
       idempotencyKey: key(),
     });
     expect(r.body.report.winner).toBe('attacker');
-    expect(r.body.report.lootCore).toBe(120);
+    expect(r.body.report.lootCore).toBe(300);
     const hours = (r.body.report.defenderShieldEndsAt - Date.now()) / 3_600_000;
     expect(hours).toBeGreaterThan(3.9);
     expect(hours).toBeLessThanOrEqual(4);

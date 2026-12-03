@@ -121,7 +121,7 @@ describe('daily missions', () => {
       me = await getMe(client);
       const r = await client.call<{ core: number; pulse: number }>('POST', `/api/missions/${i}/claim`, { revision: me.player.revision });
       expect(r.status).toBe(200);
-      expect(r.body.core).toBe(100);
+      expect(r.body.core).toBe(60);
       expect(r.body.pulse).toBe(2);
     }
     me = await getMe(client);
@@ -130,10 +130,10 @@ describe('daily missions', () => {
     expect(me.daily.bonus.ready).toBe(true);
     const bonus = await client.call<{ core: number }>('POST', '/api/missions/4/claim', { revision: me.player.revision });
     expect(bonus.status).toBe(200);
-    expect(bonus.body.core).toBe(250);
+    expect(bonus.body.core).toBe(150);
     me = await getMe(client);
     expect(me.daily.bonus.claimed).toBe(true);
-    expect(me.player.core).toBeGreaterThanOrEqual(startCore + 650);
+    expect(me.player.core).toBeGreaterThanOrEqual(startCore + 390);
     expect(me.player.pulse).toBeGreaterThanOrEqual(startPulse + 13);
   });
 

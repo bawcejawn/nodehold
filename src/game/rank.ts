@@ -11,8 +11,9 @@ export function nodeRank(levels: Record<BuildingType, number>): number {
   return r;
 }
 
+/** Always less than the upgrade that earned the rank, so upgrades cost more than they pay back. */
 export function rankRewardCore(rank: number): number {
-  return 50 * rank + 100;
+  return 20 * rank + 30;
 }
 
 export function rankRewardPulse(rank: number): number {

@@ -17,13 +17,13 @@ import {
 
 // Section 2.2 table, one row per level.
 const TABLE = [
-  { lvl: 1, cost: null, gen: 60, cap: 2000, prot: 30, walls: 6, tur: 8, camp: 10, range: 1, beacon: 2 },
-  { lvl: 2, cost: 150, gen: 120, cap: 3500, prot: 32, walls: 12, tur: 16, camp: 20, range: 1, beacon: 4 },
-  { lvl: 3, cost: 330, gen: 180, cap: 5500, prot: 34, walls: 18, tur: 24, camp: 30, range: 1, beacon: 6 },
-  { lvl: 4, cost: 726, gen: 240, cap: 8500, prot: 36, walls: 24, tur: 32, camp: 40, range: 2, beacon: 8 },
-  { lvl: 5, cost: 1597, gen: 300, cap: 13000, prot: 40, walls: 30, tur: 40, camp: 50, range: 2, beacon: 10 },
-  { lvl: 6, cost: 3514, gen: 360, cap: 20000, prot: 44, walls: 36, tur: 48, camp: 60, range: 2, beacon: 12 },
-  { lvl: 7, cost: 7730, gen: 420, cap: 32000, prot: 50, walls: 42, tur: 56, camp: 70, range: 3, beacon: 14 },
+  { lvl: 1, cost: null, gen: 60, cap: 3000, prot: 30, walls: 6, tur: 8, camp: 10, range: 1, beacon: 2 },
+  { lvl: 2, cost: 150, gen: 120, cap: 4500, prot: 32, walls: 12, tur: 16, camp: 20, range: 1, beacon: 4 },
+  { lvl: 3, cost: 330, gen: 180, cap: 6500, prot: 34, walls: 18, tur: 24, camp: 30, range: 1, beacon: 6 },
+  { lvl: 4, cost: 726, gen: 240, cap: 9500, prot: 36, walls: 24, tur: 32, camp: 40, range: 2, beacon: 8 },
+  { lvl: 5, cost: 1597, gen: 300, cap: 14000, prot: 40, walls: 30, tur: 40, camp: 50, range: 2, beacon: 10 },
+  { lvl: 6, cost: 3514, gen: 360, cap: 21000, prot: 44, walls: 36, tur: 48, camp: 60, range: 2, beacon: 12 },
+  { lvl: 7, cost: 7730, gen: 420, cap: 33000, prot: 50, walls: 42, tur: 56, camp: 70, range: 3, beacon: 14 },
   { lvl: 8, cost: 17007, gen: 480, cap: 50000, prot: 55, walls: 48, tur: 64, camp: 80, range: 3, beacon: 16 },
 ];
 
