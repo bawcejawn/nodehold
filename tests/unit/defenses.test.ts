@@ -96,3 +96,17 @@ describe('defenses that unlock with Node Core', () => {
     expect(b.stars).toBeGreaterThanOrEqual(1);
   });
 });
+
+describe('Node Core ladder', () => {
+  it('every level from 3 to 8 brings something new', async () => {
+    const { nodeCoreBrings, nodeCoreLadder, levelUnlocks } = await import('../../src/game');
+    for (let l = 3; l <= 8; l++) expect(nodeCoreBrings(l).length).toBeGreaterThan(0);
+    expect(nodeCoreBrings(3)).toContain('New troop: Arcers');
+    expect(nodeCoreBrings(4)).toEqual(expect.arrayContaining(['New defense: Arc Tower', '+1 builder']));
+    expect(nodeCoreBrings(5)).toContain('New defense: 2 Mines');
+    expect(nodeCoreBrings(6)).toContain('New troop: Menders');
+    expect(nodeCoreBrings(8)).toContain('Hard Fork');
+    expect(nodeCoreLadder()).toHaveLength(8);
+    expect(levelUnlocks('node_core', 4)).toContain('New defense: Arc Tower');
+  });
+});

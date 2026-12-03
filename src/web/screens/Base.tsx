@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiFailure, api, type BaseResponse, type BuildingType, type BuildingView } from '../api';
-import { isModBuilding, levelUnlocks, suggestUpgrade, unlockTrack } from '../../game';
+import { isModBuilding, levelUnlocks, nodeCoreLadder, suggestUpgrade, unlockTrack } from '../../game';
 import { BuildingIcon } from '../art';
 import { Sheet, TonightStrip, VaultWarning } from '../chrome';
 import { MissionsCard, useCoachStep } from '../coach';
@@ -137,10 +137,40 @@ function OverclockButton() {
 /** The next upgrades that open something new, cheapest first. */
 function UnlockTrack({ levels, core, onPick }: { levels: Record<BuildingType, number>; core: number; onPick: (t: BuildingType) => void }) {
   const steps = unlockTrack(levels);
-  if (steps.length === 0) return null;
+  const [ladder, setLadder] = useState(false);
+  const nc = levels.node_core;
+  const next = nodeCoreLadder().find((r) => r.level > nc && r.brings.length > 1);
   return (
     <section className="unlock-track" aria-label="Unlock track">
       <h2 className="section-title">Coming up</h2>
+      {next && (
+        <button type="button" className="ut-row ut-ladder" onClick={() => setLadder(true)}>
+          <BuildingIcon type="node_core" size={28} />
+          <span className="ut-main">
+            <strong>Node Core {next.level} brings</strong>
+            <span className="small">{next.brings.filter((x) => !x.startsWith('Other buildings')).join(' · ')}</span>
+          </span>
+          <span className="ut-cost">All ›</span>
+        </button>
+      )}
+      {ladder && (
+        <Sheet title="Node Core unlocks" onClose={() => setLadder(false)}>
+          <ol className="nc-ladder">
+            {nodeCoreLadder().map((r) => (
+              <li key={r.level} className={r.level <= nc ? 'done' : r.level === nc + 1 ? 'next' : ''}>
+                <strong>
+                  {r.level <= nc ? '✓ ' : ''}Level {r.level}
+                </strong>
+                <span className="small">{r.brings.join(' · ')}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="muted small">Upgrade Node Core on your Base to climb. New troops show up in the Raid Camp, new defenses in your Base layout.</p>
+          <button type="button" className="btn primary wide" onClick={() => setLadder(false)}>
+            Got it
+          </button>
+        </Sheet>
+      )}
       {steps.map((st) => (
         <button key={st.type} type="button" className={`ut-row${st.milestone ? ' ms' : ''}`} onClick={() => onPick(st.type)}>
           <BuildingIcon type={st.type} size={28} />

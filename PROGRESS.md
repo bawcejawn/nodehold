@@ -201,3 +201,7 @@ Check: pass (285 tests, raid smoke).
 ## 2026-12-03 — unlock ladder, troops (O36)
 TroopKind is no longer the same as Stance: five kinds, each mapped to a stance for attack bonuses (TROOP_STANCE). setup.army entries for new kinds are optional so old battle JSON replays. Battles with only Menders left end early. Migration 0021_army_more.sql (not deployed).
 Check: pass (291 tests, raid smoke).
+
+## 2026-12-03 — Node Core ladder (O37)
+nodeCoreBrings/nodeCoreLadder in unlocks.ts, built from the real unlock constants so it can't drift. No migration.
+Check: pass (292 tests, raid smoke).
