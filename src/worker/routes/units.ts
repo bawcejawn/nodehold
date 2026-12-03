@@ -33,7 +33,7 @@ units.post('/units/:kind/level', async (c) => {
       guardStatement(db),
     ]);
   } catch (err) {
-    if (err instanceof StaleRevisionError) throw new ApiError(409, 'stale', 'That changed in another tab. Please try again.');
+    if (err instanceof StaleRevisionError) throw new ApiError(409, 'stale', 'That just changed. Please try again.');
     throw err;
   }
   const level = owned.level + 1;

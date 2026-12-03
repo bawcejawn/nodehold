@@ -48,7 +48,7 @@ export function checkRevision(body: Record<string, unknown>, row: PlayerRow, req
     return;
   }
   if (rev !== row.revision) {
-    throw new ApiError(409, 'stale', 'Your base changed in another tab. Refreshed it for you, please try again.');
+    throw new ApiError(409, 'stale', 'Your base just changed (a build finished or a raid landed). Please try again.');
   }
 }
 

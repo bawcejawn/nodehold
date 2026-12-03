@@ -1,4 +1,4 @@
-import { BottomNav, HowItWorks, Toast, TopBar } from './chrome';
+import { BottomNav, HowItWorks, Toast, TopBar, useSheetsOpen } from './chrome';
 import { useEffect, useRef, useState } from 'react';
 import { BootSequence, RankUp, useShowBoot } from './boot';
 import { Coach } from './coach';
@@ -25,6 +25,8 @@ export function App() {
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const lastMods = useRef<number | null>(null);
   const modsPending = me?.mods.pending.length ?? 0;
+  // Pop-ups wait until any open sheet (a building, a raid, a gym) is closed, so dialogs never stack.
+  const sheetsOpen = useSheetsOpen();
 
   // A new building level with a mod opens the picker first; the rank-up waits.
   useEffect(() => {
@@ -84,8 +86,8 @@ export function App() {
       </main>
       <BottomNav />
       {showHowItWorks && <HowItWorks onClose={() => setShowHowItWorks(false)} />}
-      {modOpen && !showBoot && !welcomeOpen && modsPending > 0 && <ModPicker onClose={() => setModOpen(false)} />}
-      {rankOpen && !showBoot && !welcomeOpen && !(modOpen && modsPending > 0) && <RankUp onClose={() => setRankOpen(false)} />}
+      {modOpen && !showBoot && !welcomeOpen && sheetsOpen === 0 && modsPending > 0 && <ModPicker onClose={() => setModOpen(false)} />}
+      {rankOpen && !showBoot && !welcomeOpen && sheetsOpen === 0 && !(modOpen && modsPending > 0) && <RankUp onClose={() => setRankOpen(false)} />}
       <WelcomeBack blocked={showBoot} onOpenChange={setWelcomeOpen} />
       {showBoot && <BootSequence onDone={hideBoot} />}
       <FxLayer />

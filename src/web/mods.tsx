@@ -36,7 +36,7 @@ export function ModPicker({ onClose }: { onClose: () => void }) {
     }
   }
   return (
-    <Sheet title={`Pick a mod: ${BUILDING_NAMES[next.building]} level ${next.level}`} onClose={onClose}>
+    <Sheet title={`Pick a mod: ${BUILDING_NAMES[next.building]} level ${next.level}`} onClose={onClose} popup>
       <div className="mod-head">
         <BuildingIcon type={next.building} size={42} />
         <p>Choose one. It is permanent and stacks with every mod you pick later.</p>
@@ -65,7 +65,15 @@ export function ModList({ building }: { building: ModBuilding }) {
     rows.push(
       <li key={l} className={p ? 'picked' : l <= level ? 'waiting' : 'later'}>
         <span>Lv {l}</span>
-        {p ? <strong>{MODS[building][p.choice].name}</strong> : l <= level ? <em>Pick waiting</em> : <span className="muted">{MODS[building][0].name} or {MODS[building][1].name}</span>}
+        {p ? (
+          <strong>{MODS[building][p.choice].name}</strong>
+        ) : l <= level ? (
+          <button type="button" className="link-btn" onClick={() => window.dispatchEvent(new Event('nodehold:mods'))}>
+            Pick now
+          </button>
+        ) : (
+          <span className="muted">Choose at level {l}: {MODS[building][0].name} or {MODS[building][1].name}</span>
+        )}
       </li>,
     );
   }

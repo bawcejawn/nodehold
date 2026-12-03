@@ -66,7 +66,7 @@ missions.post('/missions/:index/claim', async (c) => {
       guardStatement(db),
     ]);
   } catch (err) {
-    if (err instanceof StaleRevisionError) throw new ApiError(409, 'stale', 'That changed in another tab. Please try again.');
+    if (err instanceof StaleRevisionError) throw new ApiError(409, 'stale', 'That just changed. Please try again.');
     throw err;
   }
   return c.json({
@@ -102,7 +102,7 @@ missions.post('/drill', async (c) => {
         guardStatement(db),
       ]);
     } catch (err) {
-      if (err instanceof StaleRevisionError) throw new ApiError(409, 'stale', 'That changed in another tab. Please try again.');
+      if (err instanceof StaleRevisionError) throw new ApiError(409, 'stale', 'That just changed. Please try again.');
       throw err;
     }
   }
@@ -142,7 +142,7 @@ missions.post('/overclock', async (c) => {
       guardStatement(db),
     ]);
   } catch (err) {
-    if (err instanceof StaleRevisionError) throw new ApiError(409, 'stale', 'That changed in another tab. Please try again.');
+    if (err instanceof StaleRevisionError) throw new ApiError(409, 'stale', 'That just changed. Please try again.');
     throw err;
   }
   return c.json({ ok: true, core, coreKept: after.core - live.core, readyAt: now + OVERCLOCK_COOLDOWN_MS, revision: row.revision + 1 });

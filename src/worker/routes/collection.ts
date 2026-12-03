@@ -75,7 +75,7 @@ collection.post('/index/:page/claim', async (c) => {
     ]);
   } catch (err) {
     if (String(err).includes('UNIQUE')) throw new ApiError(400, 'claimed', 'You already took this reward.');
-    if (err instanceof StaleRevisionError) throw new ApiError(409, 'stale', 'That changed in another tab. Please try again.');
+    if (err instanceof StaleRevisionError) throw new ApiError(409, 'stale', 'That just changed. Please try again.');
     throw err;
   }
   return c.json({ ok: true, core: page.core, coreKept: after.core - live.core, title: page.title, revision: row.revision + 1 });

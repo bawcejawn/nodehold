@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crewRaidKept, CREW_STEP_BACK_AT, minWalkMs, empSpots, hunterBounty, shardSpots, signalRating, straySpots, ZAP_SIGNAL_POINTS, HUNTERS_PER_ZONE, SHARDS_PER_DAY, ZONE_COUNT, goldShardIndex, hunterPenalty, hunterRoutes, isGoldShard, patrolAt, walkable, buildWorld, zoneOf } from '../../src/game';
+import { crewRaidKept, CREW_STEP_BACK_AT, minWalkMs, empSpots, hunterBounty, shardSpots, signalRating, straySpots, ZAP_SIGNAL_POINTS, HUNTERS_PER_ZONE, SHARDS_PER_DAY, ZONE_COUNT, goldShardIndex, hunterRoutes, isGoldShard, patrolAt, walkable, buildWorld, zoneOf } from '../../src/game';
 
 describe('glitch hunters', () => {
   it('one gold shard per zone each day', () => {
@@ -25,11 +25,6 @@ describe('glitch hunters', () => {
     const seq = [0, 1, 2, 3, 4].map((i) => patrolAt(r, i * 520 + 1).x);
     expect(seq).toEqual([1, 2, 3, 2, 1]);
     expect(patrolAt({ ...r, path: [{ x: 5, y: 5 }] }, 99999)).toEqual({ x: 5, y: 5 });
-  });
-
-  it('deeper zones cost more', () => {
-    expect(hunterPenalty(0, 2)).toBe(30);
-    expect(hunterPenalty(3, 2)).toBeGreaterThan(hunterPenalty(1, 2));
   });
 
   it('one EMP spike per zone, on open ground, never on a shard or stray', () => {

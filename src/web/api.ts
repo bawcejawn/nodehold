@@ -14,7 +14,25 @@ export class ApiFailure extends Error {
   }
 }
 
+/**
+ * Call the game API. A POST that hits "stale" (the base changed under it: a build finished, a raid landed,
+ * income ticked) is retried once with the fresh revision, so one-tab players never see that message.
+ */
 export async function api<T = Record<string, unknown>>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  try {
+    return await call<T>(method, path, body);
+  } catch (e) {
+    if (!(e instanceof ApiFailure) || e.code !== 'stale' || method !== 'POST') throw e;
+    let retry = body;
+    if (body && typeof body === 'object' && 'revision' in body) {
+      const me = await call<{ player: { revision: number } }>('GET', '/me');
+      retry = { ...(body as Record<string, unknown>), revision: me.player.revision };
+    }
+    return call<T>(method, path, retry);
+  }
+}
+
+async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     if (PRACTICE) {

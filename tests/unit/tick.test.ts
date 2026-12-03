@@ -38,8 +38,8 @@ describe('8% boost cap', () => {
     expect(combinedBoostBp(0, 0)).toBe(0);
   });
 
-  it('coreEarned never applies more than 8% even if asked to', () => {
-    expect(coreEarned(100, 100 * HOUR, 5000)).toBe(10800);
+  it('coreEarned never applies more than 8% plus the Hard Fork bonus (33%) even if asked to', () => {
+    expect(coreEarned(100, 100 * HOUR, 5000)).toBe(13300);
   });
 });
 

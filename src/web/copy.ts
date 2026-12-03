@@ -24,6 +24,14 @@ export const HOW_IT_WORKS: readonly { title: string; body: string }[] = [
     body: 'Rival crews attack your base while you are away. Place your Walls and Turrets in Base layout and tap Test to see which side is weak. Watch every defense in Rivals.',
   },
   {
+    title: 'Gyms and Explore',
+    body: 'Gyms are 40 bases along the roads of the Wastes. Each lends you a full camp of troops, so your own army is not spent; a win costs 1 of 5 gym energy, which refills over time. Shards ◆ pay Core once a day. Glitch Hunters guard gold shards: if one catches you, you are stunned for a moment.',
+  },
+  {
+    title: 'Trophies, Pulse and units',
+    body: 'Trophies go up when you win stars and when your base holds, and down when you lose. More trophies put you in a higher league, which adds a bonus to raid loot. Pulse is in-game Power that ranks you on the season ladder. It is not VHP and can never be cashed out. Units are helpers you find in Explore. Your squad holds up to 3 of each role, for attack, defense or loot bonuses, and you level them up with copies and Core.',
+  },
+  {
     title: 'Come back later',
     body: 'You get 3 raids a day, new missions and new shards. They refill at the daily reset. Collect your Core before your Vault fills up.',
   },
