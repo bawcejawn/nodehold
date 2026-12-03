@@ -1,7 +1,10 @@
 // Idle income, computed on read (NODEHOLD_OUTLINE.md section 2.3).
 // BigInt is used inside so long absences never lose precision.
 
-export const BOOST_CAP_BP = 800; // +8% hard cap on combined Core-rate bonuses
+export const BOOST_CAP_BP = 800; // +8% hard cap on combined producer and beacon bonuses
+/** Hard Fork adds up to +25% on top of that cap (5 forks x 5%), so the most any node earns is +33%. */
+export const FORK_BOOST_MAX_BP = 2500;
+export const TOTAL_BOOST_CAP_BP = BOOST_CAP_BP + FORK_BOOST_MAX_BP;
 const MS_PER_HOUR = 3_600_000n;
 
 /** Combined Core-rate bonus in basis points, capped at 800. */
@@ -13,7 +16,8 @@ export function combinedBoostBp(producerBoostBp: number, beaconBoostBp: number):
 /** Core earned over elapsedMs: floor(rate * elapsed * (10000 + boost) / (3_600_000 * 10000)). */
 export function coreEarned(corePerHour: number, elapsedMs: number, boostBp: number): number {
   if (elapsedMs <= 0 || corePerHour <= 0) return 0;
-  const boost = BigInt(Math.min(BOOST_CAP_BP, Math.max(0, boostBp)));
+  // The producer and beacon part is capped in combinedBoostBp; the Hard Fork bonus sits on top of it.
+  const boost = BigInt(Math.min(TOTAL_BOOST_CAP_BP, Math.max(0, boostBp)));
   const earned =
     (BigInt(corePerHour) * BigInt(Math.floor(elapsedMs)) * (10000n + boost)) / (MS_PER_HOUR * 10000n);
   return Number(earned);
@@ -47,7 +51,8 @@ export function fitIntoVault(stored: number, amount: number, capacity: number): 
  */
 export function consumedCoreMs(corePerHour: number, earned: number, boostBp: number, elapsedMs: number): number {
   if (earned <= 0 || corePerHour <= 0) return 0;
-  const boost = BigInt(Math.min(BOOST_CAP_BP, Math.max(0, boostBp)));
+  // The producer and beacon part is capped in combinedBoostBp; the Hard Fork bonus sits on top of it.
+  const boost = BigInt(Math.min(TOTAL_BOOST_CAP_BP, Math.max(0, boostBp)));
   const num = BigInt(earned) * MS_PER_HOUR * 10000n;
   const den = BigInt(corePerHour) * (10000n + boost);
   const ms = Number((num + den - 1n) / den); // ceiling

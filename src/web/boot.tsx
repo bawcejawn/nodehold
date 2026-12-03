@@ -219,7 +219,7 @@ export function RankUp({ onClose }: { onClose: () => void }) {
     }
   }
   return (
-    <Sheet title="Node Rank up!" onClose={onClose}>
+    <Sheet title="Node Rank up!" onClose={onClose} popup>
       <div className="rankup">
         <div className="rank-badge big">{r.rank}</div>
         <p>

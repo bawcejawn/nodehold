@@ -275,7 +275,7 @@ world.post('/scout/move', async (c) => {
     await runGuardedBatch(db, statements);
   } catch (err) {
     if (err instanceof StaleRevisionError || String(err).includes('UNIQUE')) {
-      throw new ApiError(409, 'stale', 'Your base changed in another tab. Please try that move again.');
+      throw new ApiError(409, 'stale', 'Your base just changed. Please try that move again.');
     }
     throw err;
   }

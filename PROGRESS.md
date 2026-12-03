@@ -185,3 +185,7 @@ Check: pass (lint, typecheck, 276 tests, raid smoke). Practice build: practice b
 ## 2026-12-03 — playtest review, fixes 3 to 7 (O32.1–O32.2)
 Economy rebalanced so upgrades cost more than they pay back and raids are the best Core. Top bar trimmed, reset shown as a clock time, Vault warning, rival crew countdown (`nextCrewRaidAt` on /me). No migration.
 Check: pass (277 tests, raid smoke).
+
+## 2026-12-03 — playtest review, fix 8 (O33)
+Fork math, stale-revision retry, no stacked pop-ups, mod Pick now, hunters stun instead of draining Core, more explanations. No migration (hunter_hits stays, unused).
+Check: pass (275 tests, raid smoke).

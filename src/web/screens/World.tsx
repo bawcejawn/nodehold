@@ -15,6 +15,7 @@ import {
   HUNTER_CHASE_MAX_MS,
   HUNTER_CHASE_MS,
   HUNTER_COOLDOWN_MS,
+  HUNTER_STUN_MS,
   HUNTER_GIVE_UP,
   HUNTER_SIGHT,
   EMP_MS,
@@ -523,6 +524,7 @@ export function WorldScreen() {
   useEffect(() => {
     const id = window.setInterval(() => {
       if (gym !== null || target !== null || raidResult !== null) return;
+      if (Date.now() < stunUntil.current) return;
       if (queue.current.length > 0) {
         const nextP = queue.current.shift() as Point;
         const cur = posRef.current;
@@ -549,7 +551,7 @@ export function WorldScreen() {
     return () => window.clearInterval(id);
   }, [step, gym, target, raidResult]);
 
-  // Glitch hunters: patrol on a fixed route, chase you when you come close, and take Core if they catch you.
+  // Glitch hunters: patrol on a fixed route, chase you when you come close, and stun you for a moment if they catch you.
   const [hunters, setHunters] = useState<{ id: string; zone: number; x: number; y: number; chasing: boolean; scared: boolean }[]>([]);
   const zapping = useRef(new Set<string>());
   const zap = useCallback(
@@ -584,31 +586,19 @@ export function WorldScreen() {
   const chase = useRef(new Map<string, { pos: Point; last: number; since: number }>());
   const calm = useRef(0);
   const day = me ? periodDay(me.periodId) : 0;
-  const caught = useCallback(
-    async (zone: number) => {
-      chase.current.clear();
-      calm.current = Date.now() + HUNTER_COOLDOWN_MS;
-      queue.current = [];
-      afterWalk.current = null;
-      held.current = null;
-      const from = centerOf(document.querySelector('.scout'));
-      fx.burst(from.x, from.y, '#ff5a6e', 26);
-      play('lose');
-      buzz(80);
-      try {
-        const r = await api<{ lost: number }>('POST', '/world/caught', { zone });
-        say(
-          r.lost > 0
-            ? `A Glitch Hunter caught you and grabbed ${n(r.lost)} Core. Hunters leave you alone for ${HUNTER_COOLDOWN_MS / 1000} seconds.`
-            : `A Glitch Hunter caught you, but your Core was all in the safe share. Hunters leave you alone for ${HUNTER_COOLDOWN_MS / 1000} seconds.`,
-        );
-        void refresh();
-      } catch {
-        say('A Glitch Hunter caught you. Hunters leave you alone for a bit.');
-      }
-    },
-    [refresh, say],
-  );
+  // A catch stuns you for a moment and costs nothing. Then hunters leave you alone for a while.
+  const stunUntil = useRef(0);
+  const caught = useCallback(() => {
+    chase.current.clear();
+    calm.current = Date.now() + HUNTER_COOLDOWN_MS;
+    stunUntil.current = Date.now() + HUNTER_STUN_MS;
+    const from = centerOf(document.querySelector('.scout'));
+    fx.burst(from.x, from.y, '#ff5a6e', 26);
+    fx.shake();
+    play('lose');
+    buzz(80);
+    say(`A Glitch Hunter zapped you! You are stunned for a moment, then they leave you alone for ${HUNTER_COOLDOWN_MS / 1000} seconds.`);
+  }, [say]);
   useEffect(() => {
     if (!me) return;
     const routes = hunterRoutes(day);
@@ -654,7 +644,7 @@ export function WorldScreen() {
             try {
               if (!localStorage.getItem('nodehold.hunterSeen')) {
                 localStorage.setItem('nodehold.hunterSeen', '1');
-                say('A Glitch Hunter spotted you! Run: it is slower than you and gives up quickly. If it catches you, it grabs a little Core.');
+                say('A Glitch Hunter spotted you! Run: it is slower than you and gives up quickly. If it catches you, you are stunned for a moment.');
               }
             } catch {
               /* private mode */
@@ -677,7 +667,7 @@ export function WorldScreen() {
         if (c.pos.x === p.x && c.pos.y === p.y && now > calm.current) hit = r.zone;
       }
       setHunters(out);
-      if (hit !== null) void caught(hit);
+      if (hit !== null) caught();
     }, 100);
     return () => window.clearInterval(id);
   }, [me, day, gym, target, raidResult, joined, caught, zap, say]);

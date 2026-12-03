@@ -20,3 +20,11 @@ describe('Hard Fork', () => {
     expect(forkBadge(5)).toBe('Fork V');
   });
 });
+
+describe('Hard Fork income is not cut by the 8% boost cap', () => {
+  it('two forks on top of a full 8% boost earn +18%', async () => {
+    const { coreEarned, combinedBoostBp, forkCoreBp } = await import('../../src/game');
+    const bp = combinedBoostBp(800, 800) + forkCoreBp(2);
+    expect(coreEarned(1000, 3_600_000, bp)).toBe(1180);
+  });
+});

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SoundButton } from './loop';
 import { HOW_IT_WORKS, SMALL_PRINT } from './copy';
 import { clockTime, duration, easternTime, n } from './format';
@@ -157,8 +157,30 @@ export function BottomNav() {
 }
 
 /** A bottom sheet / dialog with focus handling and Escape to close. */
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+// How many ordinary sheets are open, so pop-ups (rank-up, mod pick) wait instead of stacking on top.
+let openSheets = 0;
+export function useSheetsOpen(): number {
+  const [count, setCount] = useState(openSheets);
+  useEffect(() => {
+    const sync = () => setCount(openSheets);
+    window.addEventListener('nodehold:sheets', sync);
+    sync();
+    return () => window.removeEventListener('nodehold:sheets', sync);
+  }, []);
+  return count;
+}
+
+export function Sheet({ title, onClose, children, popup = false }: { title: string; onClose: () => void; children: ReactNode; popup?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (popup) return;
+    openSheets++;
+    window.dispatchEvent(new Event('nodehold:sheets'));
+    return () => {
+      openSheets--;
+      window.dispatchEvent(new Event('nodehold:sheets'));
+    };
+  }, [popup]);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     ref.current?.focus();
