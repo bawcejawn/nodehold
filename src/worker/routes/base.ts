@@ -25,7 +25,7 @@ import {
 import { loadBuilds } from '../builds';
 import { loadArmy } from '../army';
 import { starsToday } from './goals';
-import { ApiError, activeShieldEndsAt, checkRevision, loadLive, loadScout, readJson, resetInfo, scoutMovesLeft, unlockStatements } from '../common';
+import { ApiError, activeShieldEndsAt, checkRevision, loadLive, readJson, resetInfo, unlockStatements } from '../common';
 import type { AppEnv } from '../env';
 import { guardStatement, raidsLeft, runGuardedBatch, updatePlayerStatement } from '../player';
 import { buildingsView, levelOf, meView, type MeExtras } from '../view';
@@ -62,20 +62,17 @@ async function extrasFor(db: D1Database, p: PlayerRow, now: number): Promise<MeE
 /** GET /api/me: computed on read, never writes. */
 base.get('/me', async (c) => {
   const { live, boost } = await loadLive(c);
-  const scout = await loadScout(c.env.DB, live, c.var.now);
   const [unread, extras] = await Promise.all([unreadCount(c.env.DB, live.id), extrasFor(c.env.DB, live, c.var.now)]);
-  return c.json(meView(live, boost, scout, c.env, c.var.now, unread, extras));
+  return c.json(meView(live, boost, c.env, c.var.now, unread, extras));
 });
 
 /** GET /api/me/daily-hook: the payload a future Knode Daily Card can show. Never writes. */
 base.get('/me/daily-hook', async (c) => {
   const { row, live } = await loadLive(c);
-  const scout = await loadScout(c.env.DB, live, c.var.now);
   const shield = activeShieldEndsAt(live, c.var.now);
   return c.json({
     coreWaiting: Math.max(0, live.core - row.core),
     raidsLeft: raidsLeft(live),
-    scoutMovesLeft: scoutMovesLeft(scout),
     streak: live.streak,
     shieldEndsAt: shield === null ? null : new Date(shield).toISOString(),
     resetAt: new Date(resetInfo(c.var.now).resetAt).toISOString(),
@@ -85,10 +82,9 @@ base.get('/me/daily-hook', async (c) => {
 /** GET /api/base: buildings, costs and gates. Never writes. */
 base.get('/base', async (c) => {
   const { live, boost } = await loadLive(c);
-  const scout = await loadScout(c.env.DB, live, c.var.now);
   const [unread, extras] = await Promise.all([unreadCount(c.env.DB, live.id), extrasFor(c.env.DB, live, c.var.now)]);
   return c.json({
-    ...meView(live, boost, scout, c.env, c.var.now, unread, extras),
+    ...meView(live, boost, c.env, c.var.now, unread, extras),
     buildings: buildingsView(live, extras.builds),
   });
 });

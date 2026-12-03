@@ -444,7 +444,7 @@ export function BaseScene(p: BaseSceneProps) {
           })}
         {script && lanes && t < 900 && (
           <text x={C} y="22" textAnchor="middle" className="bs-banner small">
-            {p.replay?.stance === 'swarm' ? 'Swarm from every side' : p.replay?.stance === 'siege' ? 'Siege from the south' : 'Strike from the west'}
+            {p.replay?.stance === 'swarm' ? 'Mites from every side' : p.replay?.stance === 'siege' ? 'Rams from the south' : 'Sparks from the west'}
           </text>
         )}
         {script && t >= script.duration && (

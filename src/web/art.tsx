@@ -310,38 +310,6 @@ export function BattleScene(p: BattleProps) {
   );
 }
 
-/** Your attack against their last-known defense, one bar per stance, before you send. */
-export function PowerPreview({ rows, defense }: { rows: { stance: Stance; attack: number; best: boolean; defense?: number }[]; defense: number }) {
-  const max = Math.max(defense, ...rows.map((r) => Math.max(r.attack, r.defense ?? 0)), 1);
-  return (
-    <div className="preview" aria-label="Your attack for each stance against their last-known defense">
-      <div className="b-row">
-        <span>Their defense</span>
-        <div className="b-track">
-          <div className="b-fill def" style={{ width: `${(defense / max) * 100}%` }} />
-        </div>
-        <strong>{n(defense)}</strong>
-      </div>
-      {rows.map((r) => (
-        <div className="b-row" key={r.stance}>
-          <span>
-            {STANCE_NAMES[r.stance]}
-            {r.best ? ' ★' : ''}
-          </span>
-          <div className="b-track">
-            <div className={`b-fill atk${r.attack > (r.defense ?? defense) ? ' wins' : ''}`} style={{ width: `${(r.attack / max) * 100}%` }} />
-          </div>
-          <strong>
-            {n(r.attack)}
-            {r.defense !== undefined && r.defense !== defense ? <span className="muted small"> vs {n(r.defense)}</span> : null}
-          </strong>
-        </div>
-      ))}
-      <p className="muted small">Your attack must be higher than their defense to win. A tie goes to the defender. ★ is the stance that counters this base.</p>
-    </div>
-  );
-}
-
 // ---------------- units ----------------
 
 const UNIT_ART: Record<UnitKindName, ReactElement> = {
