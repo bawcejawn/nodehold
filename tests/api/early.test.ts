@@ -58,14 +58,25 @@ describe('early-game safety net', () => {
 
   it('no refund against a real player, or after the first 3 days', async () => {
     const vsPlayer = await pair({ walls_lvl: 3, turrets_lvl: 3, node_core_lvl: 3 });
-    const r1 = await vsPlayer.a.client.call<{ refunded: boolean }>('POST', '/api/raids', { defenderId: vsPlayer.d.id, stance: 'strike', idempotencyKey: key() });
+    // The first lost raid of the day is a second chance (attempt kept); the next one uses the attempt.
+    const r1 = await vsPlayer.a.client.call<{ refunded: boolean; secondChance: boolean }>('POST', '/api/raids', { defenderId: vsPlayer.d.id, stance: 'strike', idempotencyKey: key() });
     expect(r1.body.refunded).toBe(false);
+    expect(r1.body.secondChance).toBe(true);
+    expect(await raidsLeft(vsPlayer.a.client)).toBe(3);
+    await api.db.prepare("INSERT OR REPLACE INTO army (player_id, strike, siege, swarm, queue) VALUES (?, 2, 0, 2, '[]')").bind(vsPlayer.a.id).run();
+    await api.db.prepare('UPDATE players SET last_raid_req_at = 0 WHERE id = ?').bind(vsPlayer.a.id).run();
+    const r1b = await vsPlayer.a.client.call<{ refunded: boolean; secondChance: boolean }>('POST', '/api/raids', {
+      defenderId: vsPlayer.d.id,
+      drops: [{ kind: 'swarm', x: -1, y: 0, n: 1 }],
+      idempotencyKey: key(),
+    });
+    expect(r1b.body.secondChance).toBe(false);
     expect(await raidsLeft(vsPlayer.a.client)).toBe(2);
 
     const old = await pair({ is_bot: 1, walls_lvl: 3, turrets_lvl: 3, node_core_lvl: 3 }, { created_at: Date.now() - 4 * 86_400_000 });
     const r2 = await old.a.client.call<{ refunded: boolean }>('POST', '/api/raids', { defenderId: old.d.id, stance: 'strike', idempotencyKey: key() });
     expect(r2.body.refunded).toBe(false);
-    expect(await raidsLeft(old.a.client)).toBe(2);
+    expect(await raidsLeft(old.a.client)).toBe(3);
   });
 
   it('a win on an outpost pays up to 250 Core x Raid Camp (what it holds) and shields it for 4 hours', async () => {

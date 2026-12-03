@@ -266,6 +266,8 @@ export interface RaidResponse {
   ok: boolean;
   replayed: boolean;
   refunded?: boolean;
+  /** Your first lost raid each day did not use the attempt. */
+  secondChance?: boolean;
   bounty?: number;
   report: Omit<Report, 'id' | 'unread' | 'createdAt' | 'revengeAvailable'>;
 }

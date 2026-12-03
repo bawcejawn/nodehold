@@ -47,6 +47,7 @@ async function core(id: string) {
 interface RaidRes {
   ok: boolean;
   replayed: boolean;
+  secondChance?: boolean;
   report: { winner: string; stars: number; destruction: number; lootCore: number; lootPulse: number; defenseRewardCore: number };
 }
 
@@ -132,8 +133,9 @@ assert.equal(resB.body.report.defenseRewardCore, 120);
 const afterB = await core(d2.id);
 assert.ok(afterB.core - beforeB.core >= 120 && afterB.core - beforeB.core < 125, 'defender reward 120 Core');
 const me2 = await a2.client.call<{ player: { raidsLeft: number } }>('GET', '/api/me');
-assert.equal(me2.body.player.raidsLeft, 2, 'the attempt was still spent');
-console.log('ok  example B: defender wins, reward 120 Core, attempt spent');
+assert.equal(resB.body.secondChance, true, 'first lost raid of the day is a second chance');
+assert.equal(me2.body.player.raidsLeft, 3, 'second chance: the attempt is kept');
+console.log('ok  example B: defender wins, reward 120 Core, second chance keeps the attempt');
 
 await api.dispose();
 console.log('smoke: all raid checks passed');

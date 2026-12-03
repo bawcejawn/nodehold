@@ -15,14 +15,14 @@ export function RaidResult({
   report,
   onClose,
   closeLabel = "Close",
-  refunded = false,
+  refunded = null,
   battle: given,
   watched = false,
 }: {
   report: R;
   onClose: () => void;
   closeLabel?: string;
-  refunded?: boolean;
+  refunded?: 'rookie' | 'second' | null;
   battle?: RaidBattle;
   /** The player just fought it live, so jump to the end. */
   watched?: boolean;
@@ -150,9 +150,11 @@ export function RaidResult({
         <ul className="result-list">
           <li>
             {mine
-              ? refunded
+              ? refunded === 'rookie'
                 ? "No loot this time. Rookie retry: you got the attempt back."
-                : "No loot this time. The attempt is spent."
+                : refunded === 'second'
+                  ? "No loot this time. Second chance: your first lost raid each day keeps the attempt, so try again. The troops you dropped are spent."
+                  : "No loot this time. The attempt is spent."
               : `Your defense earned ${n(report.defenseRewardCore)} Core.`}
           </li>
           {mine && (

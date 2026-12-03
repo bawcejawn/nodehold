@@ -33,7 +33,7 @@ export const HOW_IT_WORKS: readonly { title: string; body: string }[] = [
   },
   {
     title: 'Come back later',
-    body: 'You get 3 raids a day, new missions and new shards. They refill at the daily reset. Collect your Core before your Vault fills up.',
+    body: 'You get 3 raids a day, new missions and new shards. Your first lost raid each day does not count against them. They refill at the daily reset. Collect your Core before your Vault fills up.',
   },
 ];
 
