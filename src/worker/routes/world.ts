@@ -343,8 +343,10 @@ world.post('/raids', async (c) => {
   const db = c.env.DB;
   const now = c.var.now;
   const { defenderId, idempotencyKey } = body;
-  const drops = Array.isArray(body.drops) ? parseDrops(body.drops) : null;
-  const stance = drops ? mainKind(drops) : body.stance;
+  // Every raid is a troop-drop battle: the server replays your drops, and the troops are spent.
+  if (!Array.isArray(body.drops)) throw new ApiError(400, 'bad_drops', 'Drop at least one squad to attack.');
+  const drops = parseDrops(body.drops);
+  const stance = mainKind(drops);
   const revengeRaidId = typeof body.revengeRaidId === 'string' ? body.revengeRaidId : null;
   if (typeof defenderId !== 'string' || defenderId === '') throw new ApiError(400, 'bad_target', 'Pick a base to raid.');
   if (!isStance(stance)) throw new ApiError(400, 'bad_stance', 'Pick Strike, Siege or Swarm.');

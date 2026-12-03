@@ -44,10 +44,11 @@ You only do this once. Each numbered step is one thing to do.
    cd $HOME
    git clone https://github.com/bawcejawn/nodehold.git
    cd nodehold
-   git checkout game/nodehold
+   git checkout main
+   git pull
    ```
 
-   You should see `Switched to a new branch 'game/nodehold'` (or `Already on`).
+   You should see `Already on 'main'` and then `Already up to date` (or a list of updated files). `main` has the latest game; the old `game/nodehold` branch is out of date.
 
 7. Install the game's parts (this takes a minute or two):
 
@@ -141,7 +142,7 @@ if the RPC is down, the last numbers stay and the Pulse screen says how old they
 4. In PowerShell in the `nodehold` folder, run `npx wrangler login` and click **Allow** in the browser.
 5. Run `npx wrangler d1 create nodehold`. Copy the `database_id` it prints into `wrangler.toml` (it replaces the zeros). A database id is not a secret.
 6. Run `npx wrangler d1 migrations apply nodehold --remote`.
-7. Put secrets in Wrangler only. Run `npx wrangler secret put SESSION_SECRET` and, when it asks, paste a long random value you made yourself on your PC (for example the output of `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). Later, the producer settings the same way. Never paste keys into chat, GitHub, or the repo.
+8. The game lives on `main` (merged pull requests). Deploy from `main` only after you say go.
 8. Approve the push of branch `game/nodehold` and the merge into `main` when you are happy. Nobody pushes or deploys without your yes.
 9. Deploy only when you decide to publish: `npm run build` then `npx wrangler deploy`. Point a subdomain later if you want (`nodehold.knodegames.com`).
 10. Guest play must work with **no** on-chain game id and no VHP transfer. On-chain purchase wiring is a later, separate step you own, after legal review.

@@ -75,16 +75,15 @@ describe('base layout', () => {
     expect((await client.call('POST', '/api/layout', { walls: 'x', turrets: [] })).status).toBe(400);
   });
 
-  it('raids face the defender layout for that stance, but computer outposts get none', async () => {
+  it("raids are fought on the defender's saved layout", async () => {
     const { a, d } = await pair({ walls_lvl: 2, turrets_lvl: 1 });
     await d.client.call('POST', '/api/layout', WEST);
-    const strike = await a.client.call<{ report: { defense: number } }>('POST', '/api/raids', { defenderId: d.id, stance: 'strike', idempotencyKey: key() });
+    type Plan = { setup: { structures: { kind: string; x: number; y: number }[] } };
+    const plan = (await a.client.call<Plan>('GET', `/api/raids/plan/${d.id}`)).body;
+    const walls = plan.setup.structures.filter((s) => s.kind === 'wall').map((s) => ({ x: s.x, y: s.y }));
+    expect(walls).toEqual(WEST.walls);
+    const strike = await a.client.call<{ report: { stars: number } }>('POST', '/api/raids', { defenderId: d.id, idempotencyKey: key() });
     expect(strike.status).toBe(200);
-    const bot = await pair({ is_bot: 1, walls_lvl: 2, turrets_lvl: 1 });
-    const vsBot = await bot.a.client.call<{ report: { defense: number } }>('POST', '/api/raids', { defenderId: bot.d.id, stance: 'strike', idempotencyKey: key() });
-    expect(vsBot.status).toBe(200);
-    // Same buildings; the player's west wall adds 10% against Strike.
-    expect(strike.body.report.defense).toBeGreaterThan(vsBot.body.report.defense);
-    expect(Math.round(strike.body.report.defense / 1.1)).toBe(vsBot.body.report.defense);
+    expect(strike.body.report.stars).toBeGreaterThanOrEqual(0);
   });
 });

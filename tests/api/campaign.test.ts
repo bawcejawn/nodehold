@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CAMPAIGN_ENERGY_MAX, WORLD_EVENTS, campaignStage, withEventBonus } from '../../src/game';
+import { CAMPAIGN_ENERGY_MAX, WORLD_EVENTS, buildWorld, campaignStage, withEventBonus } from '../../src/game';
 import { type LocalApi, startLocalApi } from '../support/local-api';
 import { LOSING_DROPS, bestDrops } from '../support/battles';
 import type { BattleSetup } from '../../src/game';
@@ -79,6 +79,15 @@ describe('node gyms', () => {
     expect(lost.body.winner).toBe('defender');
     expect(lost.body.rewardCore).toBe(0);
     expect(lost.body.energy).toBe(CAMPAIGN_ENERGY_MAX);
+  });
+
+  it('refuses a gym your scout could not have walked to yet', async () => {
+    const { client, id } = await guest();
+    const far = buildWorld().gyms[39]!;
+    await api.db.prepare('INSERT INTO world_pos (player_id, x, y, at) VALUES (?, ?, ?, ?)').bind(id, far.x, far.y, Date.now()).run();
+    const r = await win(client, 1);
+    expect(r.status).toBe(400);
+    expect(r.body.error).toBe('too_fast');
   });
 
   it('rejects drops it did not lend you', async () => {
