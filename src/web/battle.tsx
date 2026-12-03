@@ -15,6 +15,7 @@ import {
   RING_MAX,
   RING_MIN,
   type StructureKind,
+  type TickState,
   TROOP_INFO,
   TROOP_KINDS,
   type TroopKind,
@@ -40,6 +41,7 @@ interface Frame {
   troops: { x: number; y: number; alive: boolean; on: boolean; hp: number; hitting: number | null }[];
   hp: number[];
   shots: { turret: number; troop: number }[];
+  blasts: TickState['blasts'];
 }
 
 export function recordBattle(
@@ -60,6 +62,7 @@ export function recordBattle(
       troops: s.troops.map((t) => ({ x: t.x, y: t.y, alive: t.alive, on: t.spawned, hp: t.hp, hitting: t.hitting })),
       hp: [...s.hp],
       shots: s.shots,
+      blasts: s.blasts,
     });
   }, opts);
   return { frames, result, kinds, maxHp };
@@ -80,6 +83,11 @@ function Structures({ setup, hp }: { setup: BattleSetup; hp: readonly number[] }
               <rect x={cx - 15} y={cy - 15} width={30} height={30} rx={4} />
             ) : s.kind === 'core' ? (
               <polygon points={[0, 1, 2, 3, 4, 5].map((i) => `${cx + 16 * [0, 0.87, 0.87, 0, -0.87, -0.87][i]!},${cy + 16 * [-1, -0.5, 0.5, 1, 0.5, -0.5][i]!}`).join(' ')} />
+            ) : s.kind === 'tower' ? (
+              <>
+                <polygon points={`${cx},${cy - 16} ${cx + 14},${cy} ${cx},${cy + 16} ${cx - 14},${cy}`} />
+                <path d={`M${cx + 2} ${cy - 9} L${cx - 4} ${cy + 1} L${cx + 1} ${cy + 1} L${cx - 2} ${cy + 9} L${cx + 5} ${cy - 2} L${cx} ${cy - 2} Z`} className="bt-tower-bolt" />
+              </>
             ) : s.kind === 'turret' ? (
               <>
                 <circle cx={cx} cy={cy} r={13} />
@@ -199,7 +207,7 @@ function useBattleFx(svgRef: React.RefObject<SVGSVGElement | null>, setup: Battl
     for (const st of setup.structures) {
       if ((a.hp[st.id] ?? 1) > 0 && (b.hp[st.id] ?? 1) <= 0) {
         const p = at(st.x, st.y);
-        const color = st.kind === 'core' ? '#7ff5d6' : st.kind === 'wall' ? '#6aa7e6' : st.kind === 'turret' ? '#ff7a59' : '#f2b84b';
+        const color = st.kind === 'core' ? '#7ff5d6' : st.kind === 'wall' ? '#6aa7e6' : st.kind === 'turret' ? '#ff7a59' : st.kind === 'tower' ? '#8fd3ff' : '#f2b84b';
         fx.burst(p.x, p.y, color, st.kind === 'core' ? 40 : st.kind === 'wall' ? 8 : 18);
         if (st.kind !== 'wall') {
           fx.float(p.x, p.y - 10, st.kind === 'core' ? 'CORE DOWN!' : 'Destroyed!', color);
@@ -214,6 +222,15 @@ function useBattleFx(svgRef: React.RefObject<SVGSVGElement | null>, setup: Battl
         fx.burst(p.x, p.y, TROOP_COLORS[rec.kinds[k]!], 5);
       }
     });
+    for (let j = from + 1; j <= i; j++) {
+      for (const bl of rec.frames[j]?.blasts ?? []) {
+        if (bl.kind !== 'mine') continue;
+        const p = at(bl.x, bl.y);
+        fx.burst(p.x, p.y, '#ffd166', 26);
+        fx.float(p.x, p.y - 10, 'Mine!', '#ffd166');
+        big = true;
+      }
+    }
     if (big) play('boom');
     else if (b.shots.length && performance.now() - lastZap.current > 450) {
       lastZap.current = performance.now();
@@ -278,8 +295,20 @@ function Field({
       {frame?.shots.map((sh, k) => {
         const tur = setup.structures[sh.turret]!;
         const tr = frame.troops[sh.troop]!;
-        return <line key={k} x1={px(tur.x)} y1={px(tur.y)} x2={px(tr.x)} y2={px(tr.y)} className="bt-shot" />;
+        return <line key={k} x1={px(tur.x)} y1={px(tur.y)} x2={px(tr.x)} y2={px(tr.y)} className={tur.kind === 'tower' ? 'bt-shot bt-arc' : 'bt-shot'} />;
       })}
+      {[0, 1, 2].flatMap((back) =>
+        (rec.frames[i - back]?.blasts ?? []).map((bl, k) => (
+          <circle
+            key={`b${back}-${k}`}
+            cx={px(bl.x)}
+            cy={px(bl.y)}
+            r={bl.r * C * (0.6 + 0.2 * back)}
+            className={`bt-blast bt-blast-${bl.kind}`}
+            style={{ opacity: 0.8 - 0.25 * back }}
+          />
+        )),
+      )}
       {frame &&
         nextF &&
         frame.troops.map((tr, k) => {

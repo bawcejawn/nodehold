@@ -21,6 +21,6 @@ export function crewSetup(p: PlayerRow, layout: Layout, defensePct: number, plan
     defensePct,
     attackerCampLevel: grow,
     attackPct,
-    owned: crewTroops(armyFor(grow, attackPct), grow),
+    owned: crewTroops(armyFor(grow, attackPct), grow, layout),
   });
 }

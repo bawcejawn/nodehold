@@ -193,3 +193,7 @@ Check: pass (275 tests, raid smoke).
 ## 2026-12-03 — playtest review, fix 10 (O34)
 Server checks for multiplayer: raids need drops, gyms have a reach check. Smoke test rewritten for troop battles (example A: 3 stars, 1,320 Core, troops spent; example B: one Mite, defender holds). No migration.
 Check: pass (276 tests, raid smoke).
+
+## 2026-12-03 — unlock ladder, defenses (O35)
+Arc Tower and Mines unlock with Node Core. Battle engine: optional setup.tower / setup.mines (old replays unaffected), blasts in each tick for the board effects. Layout editor shows tools only once unlocked. Tuned so a camp two levels up still wins stars but loses more troops; crews get +45% troops per tower and +10% per mine. No migration.
+Check: pass (285 tests, raid smoke).

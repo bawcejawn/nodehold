@@ -93,7 +93,9 @@ export interface MeResponse {
   layout: {
     walls: { x: number; y: number }[];
     turrets: { x: number; y: number }[];
-    max: { walls: number; turrets: number };
+    towers?: { x: number; y: number }[];
+    mines?: { x: number; y: number }[];
+    max: { walls: number; turrets: number; towers: number; mines: number };
     bonus: Record<Stance, number>;
   };
   units: {

@@ -430,7 +430,7 @@ world.post('/raids', async (c) => {
   let destruction: number | null = null;
   let armyBefore: ArmyState | null = null;
   if (drops) {
-    const [layout, owned] = await Promise.all([loadLayout(db, defender.id, defender.walls_lvl, defender.turrets_lvl), loadArmy(db, attacker.id, now)]);
+    const [layout, owned] = await Promise.all([loadLayout(db, defender.id, defender.walls_lvl, defender.turrets_lvl, defender.node_core_lvl), loadArmy(db, attacker.id, now)]);
     armyBefore = owned;
     const setup = battleSetup({
       layout,
@@ -659,7 +659,7 @@ world.get('/raids/plan/:defenderId', async (c) => {
   const [aPower, dPower, layout, owned] = await Promise.all([
     loadPower(db, attacker.id),
     loadPower(db, d.id),
-    loadLayout(db, d.id, d.walls_lvl, d.turrets_lvl),
+    loadLayout(db, d.id, d.walls_lvl, d.turrets_lvl, d.node_core_lvl),
     loadArmy(db, attacker.id, c.var.now),
   ]);
   const setup = battleSetup({

@@ -11,7 +11,17 @@ type Test = { key: string; sides: SideTest[]; worst: Side; battle: { setup: Batt
 
 const SIDE_LABEL: Record<Side, string> = { north: 'North', south: 'South', west: 'West', east: 'East' };
 
-type Tool = 'wall' | 'turret' | 'erase';
+type Piece = 'wall' | 'turret' | 'tower' | 'mine';
+type Tool = Piece | 'erase';
+const PIECES: Piece[] = ['wall', 'turret', 'tower', 'mine'];
+const FIELD = { wall: 'walls', turret: 'turrets', tower: 'towers', mine: 'mines' } as const;
+const PIECE_NAME: Record<Piece, string> = { wall: 'Wall', turret: 'Turret', tower: 'Arc Tower', mine: 'Mine' };
+const FULL: Record<Piece, string> = {
+  wall: 'Erase one first, or upgrade Walls.',
+  turret: 'Erase one first, or upgrade Turrets.',
+  tower: 'Erase one first. Node Core 7 gives a second one.',
+  mine: 'Erase one first. Node Core 8 gives more.',
+};
 
 export function LayoutEditor() {
   const { me, refresh, say } = useGame();
@@ -23,37 +33,39 @@ export function LayoutEditor() {
   const [watch, setWatch] = useState(false);
   const [watched, setWatched] = useState(false);
   const saved = me?.layout;
-  const savedKey = saved ? JSON.stringify({ w: saved.walls, t: saved.turrets }) : '';
+  const savedKey = saved ? JSON.stringify([saved.walls, saved.turrets, saved.towers, saved.mines]) : '';
   useEffect(() => setDraft(null), [savedKey]);
   if (!me || !saved) return null;
-  const lay: Layout = draft ?? { walls: saved.walls, turrets: saved.turrets };
+  const lay: Required<Layout> = {
+    walls: draft?.walls ?? saved.walls,
+    turrets: draft?.turrets ?? saved.turrets,
+    towers: (draft ? draft.towers : saved.towers) ?? [],
+    mines: (draft ? draft.mines : saved.mines) ?? [],
+  };
   const max = saved.max;
+  const levels = me.player.levels;
+  const tools: Tool[] = [...PIECES.filter((pc) => max[FIELD[pc]] > 0), 'erase'];
   const layKey = JSON.stringify(lay);
   const result = test && test.key === layKey ? test : null;
-  const at = (x: number, y: number) =>
-    lay.walls.some((c) => c.x === x && c.y === y) ? 'wall' : lay.turrets.some((c) => c.x === x && c.y === y) ? 'turret' : null;
+  const at = (x: number, y: number): Piece | null => PIECES.find((pc) => lay[FIELD[pc]].some((c) => c.x === x && c.y === y)) ?? null;
 
   function tap(x: number, y: number) {
     if (x === LAYOUT_CENTER && y === LAYOUT_CENTER) return;
-    const without = {
-      walls: lay.walls.filter((c) => c.x !== x || c.y !== y),
-      turrets: lay.turrets.filter((c) => c.x !== x || c.y !== y),
-    };
+    const off = (list: { x: number; y: number }[]) => list.filter((c) => c.x !== x || c.y !== y);
+    const without = { walls: off(lay.walls), turrets: off(lay.turrets), towers: off(lay.towers), mines: off(lay.mines) };
     const here = at(x, y);
     let next = without;
-    if (tool === 'wall' && here !== 'wall') {
-      if (without.walls.length >= max.walls) return say(`All ${max.walls} wall pieces are placed. Erase one first, or upgrade Walls.`);
-      next = { ...without, walls: [...without.walls, { x, y }] };
-    } else if (tool === 'turret' && here !== 'turret') {
-      if (without.turrets.length >= max.turrets) return say(`All ${max.turrets} turrets are placed. Erase one first, or upgrade Turrets.`);
-      next = { ...without, turrets: [...without.turrets, { x, y }] };
+    if (tool !== 'erase' && here !== tool) {
+      const f = FIELD[tool];
+      if (without[f].length >= max[f]) return say(`All ${max[f]} ${PIECE_NAME[tool]} pieces are placed. ${FULL[tool]}`);
+      next = { ...without, [f]: [...without[f], { x, y }] };
     }
     play('tap');
     setDraft(next);
   }
 
   async function runTest() {
-    const problem = checkLayout(lay, me!.player.levels.walls, me!.player.levels.turrets);
+    const problem = checkLayout(lay, levels.walls, levels.turrets, levels.node_core);
     if (problem) return say(problem);
     setTesting(true);
     try {
@@ -69,7 +81,7 @@ export function LayoutEditor() {
   }
 
   async function save() {
-    const problem = checkLayout(lay, me!.player.levels.walls, me!.player.levels.turrets);
+    const problem = checkLayout(lay, levels.walls, levels.turrets, levels.node_core);
     if (problem) return say(problem);
     setBusy(true);
     try {
@@ -99,6 +111,8 @@ export function LayoutEditor() {
         >
           {what === 'wall' && <span className="lc-wall" />}
           {what === 'turret' && <span className="lc-turret" />}
+          {what === 'tower' && <span className="lc-tower" />}
+          {what === 'mine' && <span className="lc-mine" />}
           {core && <span className="lc-core" />}
         </button>,
       );
@@ -124,12 +138,19 @@ export function LayoutEditor() {
         <div className="layout-grid">{cells}</div>
       </div>
       <div className="layout-tools" role="radiogroup" aria-label="Tool">
-        {(['wall', 'turret', 'erase'] as Tool[]).map((t) => (
+        {tools.map((t) => (
           <button key={t} type="button" role="radio" aria-checked={tool === t} className={`btn${tool === t ? ' selected' : ''}`} onClick={() => setTool(t)}>
-            {t === 'wall' ? `Wall ${lay.walls.length}/${max.walls}` : t === 'turret' ? `Turret ${lay.turrets.length}/${max.turrets}` : 'Erase'}
+            {t === 'erase' ? 'Erase' : `${PIECE_NAME[t]} ${lay[FIELD[t]].length}/${max[FIELD[t]]}`}
           </button>
         ))}
       </div>
+      {(max.towers > 0 || max.mines > 0) && (
+        <p className="muted small">
+          {max.towers > 0 && 'Arc Towers blast a whole group of troops at once. '}
+          {max.mines > 0 && 'Mines stay hidden from attackers and go off once under the first troop that steps close. '}
+          Any you leave off the grid are placed for you.
+        </p>
+      )}
       {result && (
         <p className={`note${result.sides.every((x) => x.stars === 0) ? '' : ' warn'}`}>
           {result.sides.every((x) => x.stars === 0)
@@ -150,7 +171,7 @@ export function LayoutEditor() {
         </p>
       )}
       <div className="layout-actions">
-        <button type="button" className="btn" onClick={() => setDraft(defaultLayout(me.player.levels.walls, me.player.levels.turrets))}>
+        <button type="button" className="btn" onClick={() => setDraft(defaultLayout(levels.walls, levels.turrets, levels.node_core))}>
           Balanced
         </button>
         <button type="button" className="btn" disabled={testing} onClick={runTest}>
