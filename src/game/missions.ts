@@ -47,12 +47,12 @@ export function missionsForDay(day: number): MissionDef[] {
 
 /** Core for one mission scales with Node Core so it stays worth doing. */
 export function missionRewardCore(nodeCoreLevel: number): number {
-  return 100 * nodeCoreLevel;
+  return 60 * nodeCoreLevel;
 }
 export const MISSION_REWARD_PULSE = 2;
 
 export function bonusRewardCore(nodeCoreLevel: number): number {
-  return 250 * nodeCoreLevel;
+  return 150 * nodeCoreLevel;
 }
 export const BONUS_REWARD_PULSE = 5;
 

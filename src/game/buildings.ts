@@ -27,7 +27,7 @@ export const BUILDING_NAMES: Record<BuildingType, string> = {
 /** Cost to reach level n = round(150 * 2.2^(n-2)), n = 2..8, precomputed as integers. */
 const UPGRADE_COSTS: readonly number[] = [150, 330, 726, 1597, 3514, 7730, 17007];
 
-const VAULT_CAPACITY: readonly number[] = [2000, 3500, 5500, 8500, 13000, 20000, 32000, 50000];
+const VAULT_CAPACITY: readonly number[] = [3000, 4500, 6500, 9500, 14000, 21000, 33000, 50000];
 const VAULT_PROTECT_PCT: readonly number[] = [30, 32, 34, 36, 40, 44, 50, 55];
 
 export function isBuildingType(value: string): value is BuildingType {

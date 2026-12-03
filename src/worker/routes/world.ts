@@ -453,7 +453,7 @@ world.post('/raids', async (c) => {
     const unprotectedPulse = Math.floor((defender.pulse * (100 - dProtect)) / 100);
     if (result.stars > 0) {
       outcome.winner = 'attacker';
-      outcome.lootCore = Math.floor((Math.min(200 * attacker.raid_camp_lvl, Math.floor((unprotectedCore * 20) / 100)) * result.destruction) / 100);
+      outcome.lootCore = Math.floor((Math.min(300 * attacker.raid_camp_lvl, Math.floor((unprotectedCore * 20) / 100)) * result.destruction) / 100);
       outcome.lootPulse = Math.floor((Math.min(10 * attacker.raid_camp_lvl, Math.floor((unprotectedPulse * 8) / 100)) * result.destruction) / 100);
       outcome.defenseRewardCore = 0;
     } else {
@@ -468,7 +468,7 @@ world.post('/raids', async (c) => {
   const refunded = outcome.winner === 'defender' && dRow.is_bot === 1 && isRookie(attacker.created_at, now);
   // Outposts always pay a fair amount when beaten (never taken from a real player).
   if (outcome.winner === 'attacker' && dRow.is_bot === 1) {
-    outcome.lootCore = Math.min(defender.core, boosted(Math.max(outcome.lootCore, outpostLootFloor(attacker.raid_camp_lvl)), aPower.salvagePct));
+    outcome.lootCore = Math.min(defender.core, boosted(Math.max(outcome.lootCore, outpostLootFloor(attacker.raid_camp_lvl, destruction ?? 100)), aPower.salvagePct));
   }
 
   const a: PlayerRow = {

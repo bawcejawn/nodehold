@@ -1,10 +1,8 @@
 // The core loop, shown plainly: grow Core, get stronger, win Core, hold your base.
-// Also the Strength number in the top bar and its "+Strength" pop.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { nodeStrength, type Strength } from '../game';
 import type { MeResponse } from './api';
 import { n } from './format';
-import { centerOf, fx } from './fx';
 import { useGame } from './game';
 import { isMuted, play, setMuted } from './sfx';
 
@@ -18,33 +16,6 @@ export function strengthOf(me: MeResponse): Strength {
     defensePct: me.power.defensePct,
     layoutPct: me.layout.bonus,
   });
-}
-
-/** Strength in the top bar. It pops "+N" every time it goes up. */
-export function StrengthStat() {
-  const { me } = useGame();
-  const last = useRef<number | null>(null);
-  const [bump, setBump] = useState(0);
-  const power = me ? strengthOf(me).power : null;
-  useEffect(() => {
-    if (power === null) return;
-    const before = last.current;
-    last.current = power;
-    if (before !== null && power > before) {
-      const at = centerOf(document.getElementById('stat-strength'));
-      fx.float(Math.max(90, at.x), at.y + 24, `+${n(power - before)} Strength`, '#7ff5d6');
-      setBump((b) => b + 1);
-    }
-  }, [power]);
-  if (power === null) return null;
-  return (
-    <div className="stat stat-strength" title="Strength: your attack plus defense" id="stat-strength">
-      <dt>Strength</dt>
-      <dd key={bump} className={bump ? 'bump' : undefined}>
-        {n(power)}
-      </dd>
-    </div>
-  );
 }
 
 /** A speaker button to turn sound on or off. */
@@ -117,7 +88,7 @@ export function LoopCard() {
       n: 4,
       key: 'defend',
       title: 'Hold your base',
-      body: `Other players raid you too. Walls, Turrets and your layout defend ${n(s.defense)}. The first ${p.vault.protectPct}% of your Core is always safe.`,
+      body: `Rival crews attack your real layout while you are away. Test it on the Base to find your weak side. The first ${p.vault.protectPct}% of your Core is always safe.`,
       action: { label: 'Layout', run: () => scrollTo('layout') },
     },
   ];

@@ -94,6 +94,7 @@ export interface MeResponse {
   starBonus: { stars: number; goal: number; claimed: boolean; reward: { core: number; pulse: number } };
   league: { trophies: number; id: string; name: string; bonusPct: number; next: { name: string; min: number } | null };
   army: { ready: number; training: number };
+  nextCrewRaidAt: number | null;
   builders: { total: number; busy: number; nextAt: number | null; builds: { type: BuildingType; level: number; doneAt: number }[] };
   fork: { forks: number; badge: string | null; can: boolean; unlockAt: number; max: number; coreBp: number; attackPct: number };
   player: {

@@ -181,3 +181,7 @@ Check: pass (lint, typecheck, 275 tests, raid smoke). Practice build: layout tes
 ## 2026-12-03 — playtest review, fixes 1 and 2 (O31.1–O31.2)
 Carl's playtest bot dead-ended after one raid: the guide hid the troop card and waited on an unread report. Fixed, and the guide is now one loop (practice battle, Node Core, Vault, raid, train). Gyms and the drill now use troop drops (new GET /campaign/:stage/plan). No migration.
 Check: pass (lint, typecheck, 276 tests, raid smoke). Practice build: practice battle won 3 stars, troop card visible during the guide.
+
+## 2026-12-03 — playtest review, fixes 3 to 7 (O32.1–O32.2)
+Economy rebalanced so upgrades cost more than they pay back and raids are the best Core. Top bar trimmed, reset shown as a clock time, Vault warning, rival crew countdown (`nextCrewRaidAt` on /me). No migration.
+Check: pass (277 tests, raid smoke).

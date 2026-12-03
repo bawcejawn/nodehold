@@ -81,3 +81,13 @@ export function crewRaidKept(slot: number, realNeighbours: number): boolean {
   if (realNeighbours >= CREW_STEP_BACK_AT) return false;
   return (((slot * 7919) % CREW_STEP_BACK_AT) + CREW_STEP_BACK_AT) % CREW_STEP_BACK_AT >= realNeighbours;
 }
+
+/** When the next planned crew raid lands (looking up to two days ahead), or null. Crews may still step back. */
+export function nextRivalRaidAt(playerId: string, now: number): number | null {
+  const cur = rivalSlot(now);
+  for (let s = cur; s <= cur + 6; s++) {
+    const plan = rivalRaidPlan(playerId, s);
+    if (plan && plan.at > now) return plan.at;
+  }
+  return null;
+}

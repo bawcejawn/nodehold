@@ -45,3 +45,17 @@ describe('rival crew battles', () => {
     expect(total(empty)).toBeGreaterThan(total(full));
   });
 });
+
+describe('next crew raid countdown', () => {
+  it('is the first planned raid still to come', async () => {
+    const { nextRivalRaidAt, rivalRaidPlan, rivalSlot } = await import('../../src/game');
+    const now = Date.UTC(2026, 11, 3, 1, 0);
+    const at = nextRivalRaidAt('player-x', now);
+    expect(at).not.toBeNull();
+    expect(at!).toBeGreaterThan(now);
+    for (let s = rivalSlot(now); s < rivalSlot(at!); s++) {
+      const p = rivalRaidPlan('player-x', s);
+      if (p) expect(p.at).toBeLessThanOrEqual(now);
+    }
+  });
+});
