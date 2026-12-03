@@ -213,3 +213,6 @@ Check: pass (292 tests, raid smoke).
 ## 2026-12-03 — leftover stance and scouting code (O39)
 Deleted GET /map, POST /scout/move, loadScout/scoutMovesLeft, PowerPreview. resolveRaid still builds the raid outcome object inside POST /raids (the battle overrides winner and loot); a later refactor can replace it. No migration.
 Check: pass (290 tests, raid smoke).
+
+## 2026-12-03 — playtest of untested areas (O40)
+Scripted Playwright run on the practice build: 1 lost raid (second chance kept the attempt), 3 wins, then the limit; gym 1 beaten (+180 Core, +4 Pulse with 3 stars); 9 hours away showed a crew raid held off with a Watch button. Two small UI fixes. No migration.

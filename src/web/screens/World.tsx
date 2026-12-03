@@ -36,7 +36,7 @@ import { ApiFailure, api, type MapBase, type RaidResponse } from '../api';
 import { Stars, UnitArt } from '../art';
 import { LiveBattle } from '../battle';
 import { Sheet } from '../chrome';
-import { duration, n } from '../format';
+import { clockTime, duration, n } from '../format';
 import { centerOf, fx } from '../fx';
 import { useGame } from '../game';
 import { EventBanner } from '../events';
@@ -930,10 +930,16 @@ export function WorldScreen() {
         >
           ⚔ Army {armyCount}
         </button>
-        {attackable && (
-          <button type="button" className="btn small primary attack-near" onClick={() => tapTile(attackable.x, attackable.y)}>
-            Attack nearest base
-          </button>
+        {attackable && me && me.player.raidsLeft <= 0 ? (
+          <span className="hud-chip raids-out" title="Raids refill at the daily reset. Gyms still work.">
+            No raids left · back at {clockTime(me.resetAt)}
+          </span>
+        ) : (
+          attackable && (
+            <button type="button" className="btn small primary attack-near" onClick={() => tapTile(attackable.x, attackable.y)}>
+              Attack nearest base
+            </button>
+          )
         )}
       </div>
       {chasedBy && (
@@ -1362,7 +1368,7 @@ function GymSheet({
           <p className="small">
             {gym.stars === 0 ? (
               <>
-                First win: <strong>+{n(gym.rewardCore)} Core</strong> and <strong>+{gym.rewardPulse} Pulse</strong>.
+                First win: <strong>+{n(gym.rewardCore)} Core</strong> and <strong>+{gym.rewardPulse} Pulse</strong>, plus +{n(Math.floor(gym.rewardCore / 4))} Core and +1 Pulse for each extra star.
               </>
             ) : (
               <>Each new star: +{n(Math.floor(gym.rewardCore / 4))} Core and +1 Pulse.</>
