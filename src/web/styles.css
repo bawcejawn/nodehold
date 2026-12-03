@@ -1019,3 +1019,8 @@ body.shake .app { animation: shake 0.4s; }
 .bt-boost-surge { fill: #ffd47922; stroke: #ffd479; stroke-width: 2; stroke-dasharray: 6 4; }
 .bt-boost-emp { fill: #8fd0ff22; stroke: #8fd0ff; stroke-width: 2; }
 .battle-board.aiming { cursor: crosshair; outline: 2px dashed #ffd479; outline-offset: 2px; border-radius: 6px; }
+.ut-row.ut-ladder { border-color: #7ff5d6; }
+.nc-ladder { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
+.nc-ladder li { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; background: #0f1d29; border: 1px solid #1b2d3b; }
+.nc-ladder li.done { opacity: 0.65; }
+.nc-ladder li.next { border-color: #7ff5d6; box-shadow: 0 0 0 1px #7ff5d633; }
