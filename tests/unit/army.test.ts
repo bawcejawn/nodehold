@@ -16,7 +16,7 @@ describe('army', () => {
   });
   it('spends troops and costs a little more at higher camps', () => {
     const a = spendTroops(parseArmy(null), { strike: 2, siege: 1, swarm: 0 });
-    expect(a.troops).toEqual({ strike: 3, siege: 0, swarm: 8 });
+    expect(a.troops).toEqual({ strike: 3, siege: 0, swarm: 8, arcer: 0, mender: 0 });
     expect(trainCost('strike', 5)).toBeGreaterThan(trainCost('strike', 1));
   });
 });

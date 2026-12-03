@@ -47,6 +47,7 @@ import {
   battleSetup,
   checkDrops,
   mainKind,
+  noTroops,
   simulate,
 } from '../../game';
 import { parseBoosts, parseDrops, parseEndAt } from '../battleinput';
@@ -624,7 +625,7 @@ world.post('/raids', async (c) => {
   }
   // Troops dropped are spent, win or lose (a rookie retry gives them back).
   if (armyBefore && drops && !refunded) {
-    const used = { strike: 0, siege: 0, swarm: 0 };
+    const used = noTroops();
     for (const dr of drops) used[dr.kind] += dr.n;
     statements.push(saveArmyStatement(db, a.id, spendTroops(armyBefore, used), now));
   }

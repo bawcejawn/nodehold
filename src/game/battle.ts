@@ -4,14 +4,27 @@
 import type { Stance } from './combat';
 import { LAYOUT_CENTER, LAYOUT_SIZE, type Cell, type Layout } from './layout';
 
-export type TroopKind = Stance;
-export const TROOP_KINDS: readonly TroopKind[] = ['strike', 'siege', 'swarm'];
+export type TroopKind = 'strike' | 'siege' | 'swarm' | 'arcer' | 'mender';
+export const TROOP_KINDS: readonly TroopKind[] = ['strike', 'siege', 'swarm', 'arcer', 'mender'];
 
 export const TROOP_INFO: Record<TroopKind, { name: string; text: string }> = {
   strike: { name: 'Sparks', text: 'Quick fighters. Go for the nearest building.' },
   siege: { name: 'Rams', text: 'Slow and tough. Go for turrets and smash walls.' },
   swarm: { name: 'Mites', text: 'Tiny and many. Crawl over walls to reach your Generator and Vault.' },
+  arcer: { name: 'Arcers', text: 'Shoot from range, so they can hit buildings from behind your other troops.' },
+  mender: { name: 'Menders', text: 'Heal the troops around them. They never attack.' },
 };
+
+/** Node Core level where each troop unlocks for training. */
+export const TROOP_UNLOCK: Record<TroopKind, number> = { strike: 1, siege: 1, swarm: 1, arcer: 3, mender: 6 };
+
+/** Which attack bonus (from mods, units and forks) each troop uses. */
+export const TROOP_STANCE: Record<TroopKind, Stance> = { strike: 'strike', siege: 'siege', swarm: 'swarm', arcer: 'strike', mender: 'siege' };
+
+/** An empty count for every troop kind. */
+export function noTroops(): Record<TroopKind, number> {
+  return { strike: 0, siege: 0, swarm: 0, arcer: 0, mender: 0 };
+}
 
 export type StructureKind = 'core' | 'turret' | 'tower' | 'wall' | 'generator' | 'vault' | 'raid_camp' | 'pulse_beacon';
 
@@ -28,13 +41,18 @@ export interface TroopStats {
   hp: number;
   dps: number;
   speed: number;
+  /** Arcers: how far they shoot. Others hit up close. */
+  range?: number;
+  /** Menders: hit points healed per second for each troop in range. */
+  heal?: number;
 }
 
 export interface BattleSetup {
   v: 1;
   structures: Structure[];
   turret: { dps: number; range: number };
-  army: Record<TroopKind, TroopStats>;
+  /** Replays from before Arcers and Menders may lack their entries. */
+  army: Partial<Record<TroopKind, TroopStats>> & Record<Stance, TroopStats>;
   /** Arc Towers (Node Core 4+): a blast every `every` seconds hits all troops near the target. */
   tower?: { dps: number; range: number; splash: number; every: number };
   /** Hidden mines (Node Core 5+): each goes off once when a troop steps close. */
@@ -121,30 +139,39 @@ export interface SetupInput {
   levels: { node_core: number; generator: number; vault: number; walls: number; turrets: number; raid_camp: number; pulse_beacon: number };
   defensePct: number;
   attackerCampLevel: number;
-  attackPct: Record<TroopKind, number>;
+  attackPct: Record<Stance, number>;
   revenge?: boolean;
   /** Trained troops ready to fight. Without it, a full camp for the level. */
-  owned?: Record<TroopKind, number>;
+  owned?: Partial<Record<TroopKind, number>>;
+  /** The attacker's Node Core: a full camp only brings the troops unlocked by then. Default 1. */
+  attackerNodeCore?: number;
 }
 
-export function armyFor(campLevel: number, attackPct: Record<TroopKind, number>, revenge = false): Record<TroopKind, TroopStats> {
+/** A full camp at this level. Arcers and Menders come only once the attacker's Node Core unlocks them. */
+export function armyFor(campLevel: number, attackPct: Record<Stance, number>, revenge = false, nodeCore = 1): Record<TroopKind, TroopStats> {
   const c = Math.max(1, campLevel);
   const grow = 100 + 15 * (c - 1);
-  const mult = (k: TroopKind) => (grow * (100 + (attackPct[k] ?? 0) + (revenge ? 10 : 0))) / 10000;
+  const mult = (k: TroopKind) => (grow * (100 + (attackPct[TROOP_STANCE[k]] ?? 0) + (revenge ? 10 : 0))) / 10000;
+  const open = (k: TroopKind, n: number) => (nodeCore >= TROOP_UNLOCK[k] ? n : 0);
   return {
     strike: { count: 4 + c, hp: Math.round(60 * mult('strike')), dps: Math.round(16 * mult('strike')), speed: 2 },
     siege: { count: 1 + Math.ceil(c / 2), hp: Math.round(240 * mult('siege')), dps: Math.round(24 * mult('siege')), speed: 1 },
     swarm: { count: 6 + 2 * c, hp: Math.round(22 * mult('swarm')), dps: Math.round(7 * mult('swarm')), speed: 2.6 },
+    arcer: { count: open('arcer', 1 + Math.floor(c / 2)), hp: Math.round(40 * mult('arcer')), dps: Math.round(13 * mult('arcer')), speed: 1.8, range: 2.5 },
+    mender: { count: open('mender', Math.max(1, Math.floor(c / 3))), hp: Math.round(110 * mult('mender')), dps: 0, speed: 1.8, range: 1.8, heal: Math.round(12 * mult('mender')) },
   };
 }
 
-function withCounts(army: Record<TroopKind, TroopStats>, owned?: Record<TroopKind, number>): Record<TroopKind, TroopStats> {
+function withCounts(army: Record<TroopKind, TroopStats>, owned?: Partial<Record<TroopKind, number>>): Record<TroopKind, TroopStats> {
   if (!owned) return army;
-  return {
-    strike: { ...army.strike, count: Math.max(0, owned.strike) },
-    siege: { ...army.siege, count: Math.max(0, owned.siege) },
-    swarm: { ...army.swarm, count: Math.max(0, owned.swarm) },
-  };
+  const out = { ...army };
+  for (const k of TROOP_KINDS) out[k] = { ...army[k], count: Math.max(0, owned[k] ?? 0) };
+  return out;
+}
+
+/** How many of a kind this battle's attacker brought (0 for kinds an old replay never had). */
+export function countOf(setup: BattleSetup, k: TroopKind): number {
+  return setup.army[k]?.count ?? 0;
 }
 
 export function battleSetup(input: SetupInput): BattleSetup {
@@ -179,7 +206,7 @@ export function battleSetup(input: SetupInput): BattleSetup {
     v: 1,
     structures,
     turret: { dps: Math.round((32 + 8 * L.turrets) * m), range: 3 },
-    army: withCounts(armyFor(input.attackerCampLevel, input.attackPct, input.revenge), input.owned),
+    army: withCounts(armyFor(input.attackerCampLevel, input.attackPct, input.revenge, input.attackerNodeCore ?? 1), input.owned),
   };
   if (structures.some((s) => s.kind === 'tower')) setup.tower = { dps: Math.round((10 + 3 * L.turrets) * m), range: 3.5, splash: 1, every: 1.5 };
   if (mines.length) {
@@ -193,7 +220,7 @@ export function battleSetup(input: SetupInput): BattleSetup {
 export function checkDrops(setup: BattleSetup, drops: Drop[]): string | null {
   if (!Array.isArray(drops) || drops.length === 0) return 'Drop at least one squad.';
   if (drops.length > MAX_DROPS) return `Up to ${MAX_DROPS} drops.`;
-  const used: Record<TroopKind, number> = { strike: 0, siege: 0, swarm: 0 };
+  const used = noTroops();
   const timed = drops.filter((d) => d && d.at !== undefined).length;
   if (timed !== 0 && timed !== drops.length) return 'Bad drop times.';
   for (const d of drops) {
@@ -204,7 +231,7 @@ export function checkDrops(setup: BattleSetup, drops: Drop[]): string | null {
       return 'Bad drop time.';
     }
     used[d.kind] += d.n;
-    if (used[d.kind] > setup.army[d.kind].count) return `You only have ${setup.army[d.kind].count} ${TROOP_INFO[d.kind].name}.`;
+    if (used[d.kind] > countOf(setup, d.kind)) return `You only have ${countOf(setup, d.kind)} ${TROOP_INFO[d.kind].name}.`;
   }
   return null;
 }
@@ -223,11 +250,11 @@ export function checkBoosts(boosts: Boost[]): string | null {
   return null;
 }
 
-/** The troop kind with the most troops dropped (ties: strike, siege, swarm). */
-export function mainKind(drops: Drop[]): TroopKind {
-  const sum: Record<TroopKind, number> = { strike: 0, siege: 0, swarm: 0 };
-  for (const d of drops) sum[d.kind] += d.n;
-  return TROOP_KINDS.reduce((best, k) => (sum[k] > sum[best] ? k : best), 'strike' as TroopKind);
+/** The main style of the attack, by troops dropped (ties: strike, siege, swarm). Arcers count as strike, Menders as siege. */
+export function mainKind(drops: Drop[]): Stance {
+  const sum: Record<Stance, number> = { strike: 0, siege: 0, swarm: 0 };
+  for (const d of drops) sum[TROOP_STANCE[d.kind]] += d.n;
+  return (['strike', 'siege', 'swarm'] as const).reduce((best, k) => (sum[k] > sum[best] ? k : best), 'strike' as Stance);
 }
 
 export function starsFor(destruction: number, coreDown: boolean): number {
@@ -256,6 +283,8 @@ export interface TickState {
   shots: { turret: number; troop: number }[];
   /** Area hits this tick: Arc Tower blasts and mines going off. */
   blasts: { kind: 'tower' | 'mine'; x: number; y: number; r: number }[];
+  /** Menders healing this tick (troop ids). */
+  heals: number[];
 }
 
 const NEIGHBOURS: Cell[] = [
@@ -281,6 +310,7 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
   const troops: Troop[] = [];
   drops.forEach((d, i) => {
     const st = setup.army[d.kind];
+    if (!st) return;
     for (let j = 0; j < d.n; j++) {
       troops.push({
         id: troops.length,
@@ -358,7 +388,7 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
 
   const totalTargets = targets.length;
   let destroyed = 0;
-  const lost: Record<TroopKind, number> = { strike: 0, siege: 0, swarm: 0 };
+  const lost = noTroops();
   const hurt = (tr: Troop, dmg: number) => {
     if (!tr.alive) return;
     tr.hp = Math.max(0, tr.hp - dmg);
@@ -366,6 +396,39 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
       tr.alive = false;
       lost[tr.kind]++;
     }
+  };
+  // Menders float to the nearest fighting troop and heal everyone close by. They never attack.
+  const mend = (m: Troop, now: number, heals: number[]) => {
+    const st = setup.army.mender!;
+    let friend: Troop | null = null;
+    let bestD = Infinity;
+    for (const o of troops) {
+      if (!o.alive || !o.spawned || o.kind === 'mender') continue;
+      const d = (o.x - m.x) ** 2 + (o.y - m.y) ** 2;
+      if (d < bestD - 1e-9) {
+        bestD = d;
+        friend = o;
+      }
+    }
+    if (!friend) return;
+    const reach = st.range ?? 1.8;
+    if (bestD > (reach * 0.6) ** 2) {
+      const len = Math.sqrt(bestD);
+      const sp = st.speed * (active('surge', now, m.x, m.y) ? 1.4 : 1);
+      const step = Math.min(len - reach * 0.5, sp * BATTLE_DT);
+      if (step > 0) {
+        m.x = Math.round((m.x + ((friend.x - m.x) / len) * step) * 1000) / 1000;
+        m.y = Math.round((m.y + ((friend.y - m.y) / len) * step) * 1000) / 1000;
+      }
+    }
+    let healed = false;
+    for (const o of troops) {
+      if (!o.alive || !o.spawned || o.kind === 'mender' || o.hp >= o.maxHp) continue;
+      if ((o.x - m.x) ** 2 + (o.y - m.y) ** 2 > reach * reach) continue;
+      o.hp = Math.min(o.maxHp, Math.round((o.hp + (st.heal ?? 0) * BATTLE_DT) * 1000) / 1000);
+      healed = true;
+    }
+    if (healed) heals.push(m.id);
   };
   const near = (x: number, y: number, r: number) =>
     troops.filter((tr) => tr.alive && tr.spawned && (tr.x - x) ** 2 + (tr.y - y) ** 2 <= r * r);
@@ -380,6 +443,7 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
     t = Math.round((t + BATTLE_DT) * 1000) / 1000;
     const shots: { turret: number; troop: number }[] = [];
     const blasts: TickState['blasts'] = [];
+    const heals: number[] = [];
     for (const tr of troops) {
       if (!tr.alive) continue;
       if (!tr.spawned) {
@@ -387,9 +451,13 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
         tr.spawned = true;
       }
       tr.hitting = null;
+      if (tr.kind === 'mender') {
+        mend(tr, t, heals);
+        continue;
+      }
       if (tr.target === null || hp[tr.target]! <= 0) tr.target = pickTarget(tr);
       if (tr.target === null) continue;
-      const base = setup.army[tr.kind];
+      const base = setup.army[tr.kind]!;
       const surged = active('surge', t, tr.x, tr.y);
       const stats = surged ? { ...base, dps: base.dps * 1.6, speed: base.speed * 1.4 } : base;
       const tg = S[tr.target]!;
@@ -399,7 +467,7 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
         hp[id] = Math.max(0, hp[id]! - stats.dps * mult * BATTLE_DT);
         if (hp[id] === 0) destroy(id);
       };
-      if (dt2 <= MELEE) {
+      if (dt2 <= Math.max(MELEE, base.range ?? 0)) {
         strike(tr.target);
         continue;
       }
@@ -481,13 +549,14 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
       const r2 = setup.turret.range ** 2;
       let cur = turretTarget.get(s.id);
       const curT = cur !== undefined ? troops[cur] : undefined;
-      if (!curT || !curT.alive || (curT.x - s.x) ** 2 + (curT.y - s.y) ** 2 > r2) {
+      // Turrets shoot fighters first: a Mender is only a target when no other troop is in range.
+      if (!curT || !curT.alive || (curT.x - s.x) ** 2 + (curT.y - s.y) ** 2 > r2 || curT.kind === 'mender') {
         cur = undefined;
         let bestD = Infinity;
         for (const tr of troops) {
           if (!tr.alive || !tr.spawned) continue;
-          const d = (tr.x - s.x) ** 2 + (tr.y - s.y) ** 2;
-          if (d <= r2 && d < bestD - 1e-9) {
+          const d = (tr.x - s.x) ** 2 + (tr.y - s.y) ** 2 + (tr.kind === 'mender' ? 1000 : 0);
+          if (d <= r2 + (tr.kind === 'mender' ? 1000 : 0) && d < bestD - 1e-9) {
             bestD = d;
             cur = tr.id;
           }
@@ -506,10 +575,10 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
         lost[tr.kind]++;
       }
     }
-    onTick?.({ t, troops, hp, shots, blasts });
+    onTick?.({ t, troops, hp, shots, blasts, heals });
     if (destroyed >= totalTargets) break;
     if (opts.endAt !== undefined && t >= opts.endAt) break;
-    if (!opts.live && t > lastSpawn && troops.every((tr) => !tr.alive)) break;
+    if (!opts.live && t > lastSpawn && troops.every((tr) => !tr.alive || tr.kind === 'mender')) break;
   }
 
   const destruction = totalTargets ? Math.floor((100 * destroyed) / totalTargets) : 0;
@@ -521,5 +590,5 @@ export function simulate(setup: BattleSetup, drops: Drop[], onTick?: (s: TickSta
 export function autoDrops(setup: BattleSetup, from: Stance): Drop[] {
   const side: Record<Stance, Cell> = { strike: { x: RING_MIN, y: LAYOUT_CENTER }, siege: { x: LAYOUT_CENTER, y: RING_MAX }, swarm: { x: RING_MAX, y: LAYOUT_CENTER } };
   const at = side[from];
-  return TROOP_KINDS.filter((k) => setup.army[k].count > 0).map((k) => ({ kind: k, x: at.x, y: at.y, n: Math.min(setup.army[k].count, 40) }));
+  return TROOP_KINDS.filter((k) => countOf(setup, k) > 0).map((k) => ({ kind: k, x: at.x, y: at.y, n: Math.min(countOf(setup, k), 40) }));
 }

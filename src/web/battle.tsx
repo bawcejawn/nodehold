@@ -18,7 +18,9 @@ import {
   type TickState,
   TROOP_INFO,
   TROOP_KINDS,
+  TROOP_UNLOCK,
   type TroopKind,
+  countOf,
   isRingCell,
   simulate,
   starsFor,
@@ -30,9 +32,9 @@ const C = 36;
 const SPAN = RING_MAX - RING_MIN + 1;
 const px = (v: number) => (v - RING_MIN) * C + C / 2;
 
-export const TROOP_COLORS: Record<TroopKind, string> = { strike: '#f2b84b', siege: '#ff7a59', swarm: '#c9a7ff' };
+export const TROOP_COLORS: Record<TroopKind, string> = { strike: '#f2b84b', siege: '#ff7a59', swarm: '#c9a7ff', arcer: '#6fe0ff', mender: '#7dffa1' };
 /** How many troops one tap drops. */
-export const SQUAD: Record<TroopKind, number> = { strike: 3, siege: 1, swarm: 5 };
+export const SQUAD: Record<TroopKind, number> = { strike: 3, siege: 1, swarm: 5, arcer: 2, mender: 1 };
 
 const LABEL: Partial<Record<StructureKind, string>> = { generator: 'G', vault: 'V', raid_camp: 'R', pulse_beacon: 'P' };
 
@@ -42,6 +44,7 @@ interface Frame {
   hp: number[];
   shots: { turret: number; troop: number }[];
   blasts: TickState['blasts'];
+  heals: number[];
 }
 
 export function recordBattle(
@@ -63,6 +66,7 @@ export function recordBattle(
       hp: [...s.hp],
       shots: s.shots,
       blasts: s.blasts,
+      heals: s.heals,
     });
   }, opts);
   return { frames, result, kinds, maxHp };
@@ -317,7 +321,7 @@ function Field({
           const x = tr.x + (n2.x - tr.x) * frac;
           const y = tr.y + (n2.y - tr.y) * frac;
           const kind = rec.kinds[k]!;
-          const r = kind === 'siege' ? 7 : kind === 'swarm' ? 3.5 : 5;
+          const r = kind === 'siege' ? 7 : kind === 'swarm' ? 3.5 : kind === 'mender' ? 6 : 5;
           return (
             <circle
               key={k}
@@ -325,7 +329,7 @@ function Field({
               cy={px(y) + ((k * 5) % 9) - 4}
               r={r}
               fill={TROOP_COLORS[kind]}
-              className={tr.hitting !== null ? 'bt-troop hitting' : 'bt-troop'}
+              className={tr.hitting !== null ? 'bt-troop hitting' : frame.heals.includes(k) ? 'bt-troop healing' : 'bt-troop'}
             />
           );
         })}
@@ -411,7 +415,7 @@ export function LiveBattle({
 }) {
   const [drops, setDrops] = useState<Drop[]>([]);
   const [boosts, setBoosts] = useState<Boost[]>([]);
-  const [pick, setPick] = useState<TroopKind>(() => TROOP_KINDS.find((k) => setup.army[k].count > 0) ?? 'strike');
+  const [pick, setPick] = useState<TroopKind>(() => TROOP_KINDS.find((k) => countOf(setup, k) > 0) ?? 'strike');
   const [aim, setAim] = useState<BoostKind | null>(null);
   const [n, setN] = useState(0); // ticks since the first drop
   const [frac, setFrac] = useState(0);
@@ -421,7 +425,7 @@ export function LiveBattle({
   const nRef = useRef(0);
   nRef.current = n;
   const overRef = useRef(false);
-  const left = (k: TroopKind) => setup.army[k].count - drops.filter((d) => d.kind === k).reduce((s, d) => s + d.n, 0);
+  const left = (k: TroopKind) => countOf(setup, k) - drops.filter((d) => d.kind === k).reduce((s, d) => s + d.n, 0);
   const allPlaced = TROOP_KINDS.every((k) => left(k) <= 0);
 
   // The clock: 1.5x speed, starting at the first drop.
@@ -560,8 +564,8 @@ export function TroopPicker({
 }) {
   return (
     <div className="troop-picker" role="radiogroup" aria-label="Troops">
-      {TROOP_KINDS.map((k) => {
-        const left = setup.army[k].count - drops.filter((d) => d.kind === k).reduce((s, d) => s + d.n, 0);
+      {TROOP_KINDS.filter((k) => countOf(setup, k) > 0 || TROOP_UNLOCK[k] === 1).map((k) => {
+        const left = countOf(setup, k) - drops.filter((d) => d.kind === k).reduce((s, d) => s + d.n, 0);
         return (
           <button
             key={k}

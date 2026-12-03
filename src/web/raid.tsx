@@ -1,7 +1,7 @@
 // The raid sheet: see their base, drop your troops around it, then attack. The battle plays out on its own.
 import { useEffect, useRef, useState } from 'react';
 import { api, newIdempotencyKey, type MapBase, type RaidResponse } from './api';
-import { type BattleSetup, type Boost, type Drop, TROOP_KINDS, WANTED_SIGNAL_POINTS } from '../game';
+import { type BattleSetup, type Boost, type Drop, TROOP_KINDS, WANTED_SIGNAL_POINTS, countOf } from '../game';
 import { Sheet } from './chrome';
 import { localTime } from './format';
 import { useGame } from './game';
@@ -67,7 +67,7 @@ export function RaidConfirm({
       return true;
     }
   })();
-  const empty = setup ? TROOP_KINDS.every((k) => setup.army[k].count === 0) : false;
+  const empty = setup ? TROOP_KINDS.every((k) => countOf(setup, k) === 0) : false;
   return (
     <Sheet
       title={`Attack ${target.name}`}

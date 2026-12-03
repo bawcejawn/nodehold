@@ -957,6 +957,8 @@ body.shake .app { animation: shake 0.4s; }
 .bt-shot { stroke: #ffb36b; stroke-width: 1.5; opacity: 0.85; }
 .bt-troop { stroke: #0008; stroke-width: 1; }
 .bt-troop.hitting { stroke: #fff; stroke-width: 1.5; }
+.bt-troop.healing { stroke: #7dffa1; stroke-width: 4; stroke-opacity: 0.6; }
+.army-row.locked { opacity: 0.75; }
 .battle-wrap .bt-top { display: flex; gap: 12px; align-items: center; justify-content: center; }
 .bt-stars span { color: #3a4b5a; font-size: 1.4rem; }
 .bt-stars span.on { color: #f2b84b; text-shadow: 0 0 8px #f2b84b88; }
