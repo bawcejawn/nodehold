@@ -189,3 +189,7 @@ Check: pass (277 tests, raid smoke).
 ## 2026-12-03 — playtest review, fix 8 (O33)
 Fork math, stale-revision retry, no stacked pop-ups, mod Pick now, hunters stun instead of draining Core, more explanations. No migration (hunter_hits stays, unused).
 Check: pass (275 tests, raid smoke).
+
+## 2026-12-03 — playtest review, fix 10 (O34)
+Server checks for multiplayer: raids need drops, gyms have a reach check. Smoke test rewritten for troop battles (example A: 3 stars, 1,320 Core, troops spent; example B: one Mite, defender holds). No migration.
+Check: pass (276 tests, raid smoke).

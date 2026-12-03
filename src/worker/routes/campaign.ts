@@ -3,6 +3,7 @@
 import { Hono } from 'hono';
 import {
   CAMPAIGN_ENERGY_MAX,
+  buildWorld,
   CAMPAIGN_STAGES,
   SHARDS_PER_DAY,
   ZONE_COUNT,
@@ -152,6 +153,9 @@ campaign.post('/campaign/:stage/attack', async (c) => {
   if (before.energy <= 0) {
     throw new ApiError(400, 'no_energy', 'Out of gym energy. One comes back every 20 minutes.', { nextEnergyAt: before.nextAt });
   }
+  // Anti-cheat: your scout must have had time to walk to the gym since the server last saw it.
+  const gymAt = buildWorld().gyms[stage - 1];
+  const reach = gymAt ? await checkReach(db, live.id, gymAt, now) : null;
   // A troop-drop battle against the gym's base, with the full camp it lends you.
   const played = playBattle(gymSetup(stage, live.raid_camp_lvl, power.attackPct), body);
   const outcome = { winner: played.result.stars > 0 ? ('attacker' as const) : ('defender' as const), stars: played.result.stars };
@@ -195,6 +199,7 @@ campaign.post('/campaign/:stage/attack', async (c) => {
       updatePlayerStatement(db, row, after),
       guardStatement(db),
       ...(drop ? [grantUnitStatement(db, live.id, drop, units)] : []),
+      ...(reach ? [reach] : []),
     ]);
   } catch (err) {
     if (stale(err)) throw new ApiError(409, 'stale', 'That just changed. Please try again.');

@@ -249,11 +249,19 @@ describe('map and raid rules', () => {
     }
     await api.db.prepare('UPDATE players SET y = 9, x = 10 WHERE id = ?').bind(targets[0]).run();
     await api.db.prepare('UPDATE players SET raid_camp_lvl = 4, node_core_lvl = 4 WHERE id = ?').bind(a.id).run(); // range 2
+    // Each raid spends the troops it drops: give the attacker a fresh army every time.
+    const refill = () =>
+      api.db
+        .prepare("INSERT INTO army (player_id, strike, siege, swarm, queue) VALUES (?, 9, 3, 14, '[]') ON CONFLICT(player_id) DO UPDATE SET strike = 9, siege = 3, swarm = 14, queue = '[]'")
+        .bind(a.id)
+        .run();
     for (let i = 0; i < 3; i++) {
+      await refill();
       await api.db.prepare('UPDATE players SET last_raid_req_at = 0 WHERE id = ?').bind(a.id).run();
       const r = await a.client.call('POST', '/api/raids', { defenderId: targets[i], stance: 'swarm', idempotencyKey: key() });
       expect(r.status).toBe(200);
     }
+    await refill();
     await api.db.prepare('UPDATE players SET last_raid_req_at = 0 WHERE id = ?').bind(a.id).run();
     const fourth = await a.client.call<{ error: string }>('POST', '/api/raids', { defenderId: targets[3], stance: 'swarm', idempotencyKey: key() });
     expect(fourth.body.error).toBe('no_attempts');

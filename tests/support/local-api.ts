@@ -1,5 +1,7 @@
 // Runs the real Worker app in Node against a throwaway local D1 database
 // (Miniflare, via wrangler's getPlatformProxy). Nothing leaves this machine.
+import type { BattleSetup } from '../../src/game';
+import { LOSING_DROPS, bestDrops } from './battles';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { getPlatformProxy } from 'wrangler';
@@ -40,6 +42,13 @@ export async function startLocalApi(): Promise<LocalApi> {
       let cookie = '';
       return {
         async call(method, path, body) {
+          // Older tests send a raid without drops: plan it with the best crew wave (or one lone Mite for { lose: true }).
+          if (method === 'POST' && path === '/api/raids' && body && typeof body === 'object' && !('drops' in body)) {
+            const b = body as { defenderId?: string; revengeRaidId?: string; lose?: boolean };
+            const plan = await this.call<{ setup?: BattleSetup }>('GET', `/api/raids/plan/${b.defenderId}${b.revengeRaidId ? '?revenge=1' : ''}`);
+            const drops = !plan.body.setup ? [] : b.lose ? LOSING_DROPS : bestDrops(plan.body.setup);
+            body = { ...body, drops };
+          }
           const headers: Record<string, string> = { 'content-type': 'application/json' };
           if (cookie) headers.cookie = cookie;
           const req = new Request(`https://nodehold.test${path}`, {
