@@ -197,3 +197,7 @@ Check: pass (276 tests, raid smoke).
 ## 2026-12-03 — unlock ladder, defenses (O35)
 Arc Tower and Mines unlock with Node Core. Battle engine: optional setup.tower / setup.mines (old replays unaffected), blasts in each tick for the board effects. Layout editor shows tools only once unlocked. Tuned so a camp two levels up still wins stars but loses more troops; crews get +45% troops per tower and +10% per mine. No migration.
 Check: pass (285 tests, raid smoke).
+
+## 2026-12-03 — unlock ladder, troops (O36)
+TroopKind is no longer the same as Stance: five kinds, each mapped to a stance for attack bonuses (TROOP_STANCE). setup.army entries for new kinds are optional so old battle JSON replays. Battles with only Menders left end early. Migration 0021_army_more.sql (not deployed).
+Check: pass (291 tests, raid smoke).

@@ -5,6 +5,8 @@ import {
   TRAIN_SECONDS,
   TROOP_KINDS,
   TROOP_SPACE,
+  TROOP_INFO,
+  TROOP_UNLOCK,
   type TroopKind,
   type ArmyState,
   campCapacity,
@@ -19,22 +21,25 @@ import { loadArmy, saveArmyStatement } from '../army';
 
 export const army = new Hono<AppEnv>();
 
-function armyView(a: ArmyState, campLevel: number) {
+function armyView(a: ArmyState, campLevel: number, nodeCore: number) {
   return {
     troops: a.troops,
     queue: a.queue,
     capacity: campCapacity(campLevel),
     used: spaceUsed(a),
     kinds: Object.fromEntries(
-      TROOP_KINDS.map((k) => [k, { space: TROOP_SPACE[k], seconds: TRAIN_SECONDS[k], core: trainCost(k, campLevel) }]),
-    ) as Record<TroopKind, { space: number; seconds: number; core: number }>,
+      TROOP_KINDS.map((k) => [
+        k,
+        { space: TROOP_SPACE[k], seconds: TRAIN_SECONDS[k], core: trainCost(k, campLevel), unlockAt: TROOP_UNLOCK[k], open: nodeCore >= TROOP_UNLOCK[k] },
+      ]),
+    ) as Record<TroopKind, { space: number; seconds: number; core: number; unlockAt: number; open: boolean }>,
   };
 }
 
 /** GET /api/army: your troops, what is training, camp space and costs. Never writes. */
 army.get('/army', async (c) => {
   const { live } = await loadLive(c);
-  return c.json(armyView(await loadArmy(c.env.DB, live.id, c.var.now), live.raid_camp_lvl));
+  return c.json(armyView(await loadArmy(c.env.DB, live.id, c.var.now), live.raid_camp_lvl, live.node_core_lvl));
 });
 
 /** POST /api/army/train { kind, n }: pay Core now, troops join one after another. */
@@ -49,6 +54,7 @@ army.post('/army/train', async (c) => {
   const now = c.var.now;
   const { row, live } = await loadLive(c, true);
   const a = await loadArmy(db, live.id, now);
+  if (live.node_core_lvl < TROOP_UNLOCK[k]) throw new ApiError(400, 'locked', `${TROOP_INFO[k].name} unlock at Node Core ${TROOP_UNLOCK[k]}.`);
   const cap = campCapacity(live.raid_camp_lvl);
   if (spaceUsed(a) + TROOP_SPACE[k] * n > cap) throw new ApiError(400, 'camp_full', 'Your Raid Camp is full. Attack to make room, or upgrade the Raid Camp.');
   if (a.queue.length + n > MAX_QUEUE) throw new ApiError(400, 'queue_full', 'The training line is full.');
@@ -61,5 +67,5 @@ army.post('/army/train', async (c) => {
     if (err instanceof StaleRevisionError) throw new ApiError(409, 'stale', 'Something changed. Please try again.');
     throw err;
   }
-  return c.json({ ok: true, cost, ...armyView(after, live.raid_camp_lvl), revision: row.revision + 1 });
+  return c.json({ ok: true, cost, ...armyView(after, live.raid_camp_lvl, live.node_core_lvl), revision: row.revision + 1 });
 });

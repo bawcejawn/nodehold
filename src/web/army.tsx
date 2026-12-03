@@ -12,7 +12,7 @@ export interface ArmyView {
   queue: { kind: TroopKind; at: number }[];
   capacity: number;
   used: number;
-  kinds: Record<TroopKind, { space: number; seconds: number; core: number }>;
+  kinds: Record<TroopKind, { space: number; seconds: number; core: number; unlockAt?: number; open?: boolean }>;
 }
 
 /** Your army, kept fresh when troops finish or get spent. */
@@ -87,6 +87,17 @@ export function ArmyCard() {
           const info = army.kinds[k];
           const training = army.queue.filter((q) => q.kind === k).length;
           const fits = Math.floor(free / info.space);
+          if (info.open === false) {
+            return (
+              <li key={k} className="army-row locked">
+                <span className="troop-dot" style={{ background: TROOP_COLORS[k], opacity: 0.4 }} />
+                <div className="army-text">
+                  <strong>🔒 {TROOP_INFO[k].name}</strong>
+                  <span className="muted small"> Unlock at Node Core {info.unlockAt}. {TROOP_INFO[k].text}</span>
+                </div>
+              </li>
+            );
+          }
           return (
             <li key={k} className="army-row">
               <span className="troop-dot" style={{ background: TROOP_COLORS[k] }} />

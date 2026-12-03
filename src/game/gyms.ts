@@ -1,6 +1,7 @@
 // Gyms and the training drill use the same troop-drop battle as raids. One combat system.
 // In a gym the outpost lends you a full camp of troops for free: energy is the limit, not your army.
-import { type BattleSetup, type TroopKind, battleSetup } from './battle';
+import { type BattleSetup, battleSetup } from './battle';
+import type { Stance } from './combat';
 import { campaignStage } from './campaign';
 import { type Cell, type Layout, LAYOUT_SIZE, defaultLayout } from './layout';
 
@@ -30,7 +31,7 @@ export function gymDefensePct(stage: number): number {
 }
 
 /** The gym's base and the full camp it lends you. */
-export function gymSetup(stage: number, campLevel: number, attackPct: Record<TroopKind, number>): BattleSetup {
+export function gymSetup(stage: number, campLevel: number, attackPct: Record<Stance, number>, nodeCore = 1): BattleSetup {
   const L = gymLevel(stage);
   return battleSetup({
     layout: gymLayout(stage),
@@ -38,6 +39,7 @@ export function gymSetup(stage: number, campLevel: number, attackPct: Record<Tro
     defensePct: gymDefensePct(stage),
     attackerCampLevel: campLevel,
     attackPct,
+    attackerNodeCore: nodeCore,
   });
 }
 

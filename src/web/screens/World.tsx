@@ -861,7 +861,7 @@ export function WorldScreen() {
   }, [x0, x1, y0, y1, fogV]);
 
   const army = useArmy();
-  const armyCount = army ? army.troops.strike + army.troops.siege + army.troops.swarm : 0;
+  const armyCount = army ? Object.values(army.troops).reduce((s, v) => s + (v ?? 0), 0) : 0;
   const firstAttackDone = (me?.starBonus.stars ?? 0) > 0 || (me?.league.trophies ?? 0) > 0 || localFlag('nodehold.firstAttack');
   const attackable = (() => {
     let best: { x: number; y: number; d: number } | null = null;

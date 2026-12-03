@@ -70,7 +70,7 @@ describe('planned attacks', () => {
     expect(row?.stars).toBe(expected.stars);
     // Every dropped troop is spent.
     const army = await a.client.call<{ troops: Record<string, number> }>('GET', '/api/army');
-    expect(army.body.troops).toEqual({ strike: 0, siege: 0, swarm: 0 });
+    expect(army.body.troops).toEqual({ strike: 0, siege: 0, swarm: 0, arcer: 0, mender: 0 });
     const empty = await a.client.call<Plan>('GET', `/api/raids/plan/${d.id}`);
     expect(empty.body.setup.army.siege.count).toBe(0);
   });

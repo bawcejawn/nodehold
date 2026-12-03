@@ -129,7 +129,7 @@ campaign.get('/campaign/:stage/plan', async (c) => {
   if (!isCampaignStage(stage)) throw new ApiError(404, 'no_stage', 'There is no gym with that number.');
   const { live } = await loadLive(c);
   const power = await loadPower(c.env.DB, live.id);
-  return c.json({ setup: gymSetup(stage, live.raid_camp_lvl, power.attackPct) });
+  return c.json({ setup: gymSetup(stage, live.raid_camp_lvl, power.attackPct, live.node_core_lvl) });
 });
 
 /**
@@ -157,7 +157,7 @@ campaign.post('/campaign/:stage/attack', async (c) => {
   const gymAt = buildWorld().gyms[stage - 1];
   const reach = gymAt ? await checkReach(db, live.id, gymAt, now) : null;
   // A troop-drop battle against the gym's base, with the full camp it lends you.
-  const played = playBattle(gymSetup(stage, live.raid_camp_lvl, power.attackPct), body);
+  const played = playBattle(gymSetup(stage, live.raid_camp_lvl, power.attackPct, live.node_core_lvl), body);
   const outcome = { winner: played.result.stars > 0 ? ('attacker' as const) : ('defender' as const), stars: played.result.stars };
   const base = {
     ok: true,
